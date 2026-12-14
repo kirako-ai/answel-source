@@ -398,10 +398,21 @@ test.describe("Widget Email Capture", () => {
     // Wait for email capture prompt
     await expect(widget.locator(".answel-email-capture")).toBeVisible({ timeout: 10000 });
 
+    // Dismiss any proactive survey overlay triggered by parallel E2E tests
+    const surveyOverlay = page.getByTestId("survey-overlay-gate");
+    if (await surveyOverlay.isVisible({ timeout: 500 }).catch(() => false)) {
+      const dismissSurvey = surveyOverlay
+        .locator("button[aria-label*='Close' i], button[aria-label*='Dismiss' i], .oc-survey-close")
+        .first();
+      if (await dismissSurvey.isVisible({ timeout: 500 }).catch(() => false)) {
+        await dismissSurvey.click().catch(() => {});
+      }
+    }
+
     // Fill and submit email
     const emailInput = widget.locator(".answel-email-input");
     await emailInput.fill(`visitor+${Date.now()}@example.com`);
-    await widget.locator(".answel-email-submit").click();
+    await widget.locator(".answel-email-submit").click({ force: true });
 
     // Prompt should disappear after submission; retry submit once if UI lagged.
     const capturePrompt = widget.locator(".answel-email-capture");

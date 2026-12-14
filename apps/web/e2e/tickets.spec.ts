@@ -41,7 +41,7 @@ test.describe("Tickets", () => {
 
     await expect(page.getByPlaceholder(/brief description of the issue/i)).toBeVisible();
     await expect(page.locator(".fixed textarea, [role='dialog'] textarea").first()).toBeVisible();
-    await expect(page.getByText("Priority")).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Priority")).toBeVisible();
   });
 
   test("should create a new ticket", async ({ page }) => {

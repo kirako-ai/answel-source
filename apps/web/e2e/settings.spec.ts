@@ -18,7 +18,7 @@ async function openSettings(page: import("@playwright/test").Page): Promise<void
 }
 
 async function openInviteDialog(page: import("@playwright/test").Page): Promise<void> {
-  const trigger = page.getByRole("button", { name: /invite team member/i });
+  const trigger = page.locator("#team-members").getByRole("button", { name: /^invite$/i }).first();
   await expect(trigger).toBeVisible({ timeout: 15000 });
   await trigger.click();
   await expect(page.getByRole("dialog")).toBeVisible({ timeout: 10000 });

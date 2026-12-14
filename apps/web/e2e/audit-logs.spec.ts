@@ -48,18 +48,6 @@ async function openAuditLogsTable(page: import("@playwright/test").Page): Promis
       continue;
     }
 
-    const alreadyVisible = await page
-      .locator("tbody tr[aria-selected]")
-      .first()
-      .isVisible({ timeout: 4000 })
-      .catch(() => false);
-    if (!alreadyVisible) {
-      const viewLogsButton = page.getByRole("button", { name: /view logs|show logs/i }).first();
-      if (await viewLogsButton.isVisible({ timeout: 3000 }).catch(() => false)) {
-        await viewLogsButton.click();
-      }
-    }
-
     if (
       isAuthRoute(page) ||
       (await isAuthUiVisible(page)) ||
@@ -77,7 +65,7 @@ async function openAuditLogsTable(page: import("@playwright/test").Page): Promis
     }
 
     const hasRows = await page
-      .locator("tbody tr[aria-selected]")
+      .getByRole("button", { name: /show details/i })
       .first()
       .isVisible({ timeout: 12000 })
       .catch(() => false);
@@ -88,7 +76,9 @@ async function openAuditLogsTable(page: import("@playwright/test").Page): Promis
     await page.waitForTimeout(600);
   }
 
-  await expect(page.locator("tbody tr[aria-selected]").first()).toBeVisible({ timeout: 25000 });
+  await expect(page.getByRole("button", { name: /show details/i }).first()).toBeVisible({
+    timeout: 25000,
+  });
 }
 
 test.describe.serial("Web Admin - Audit Logs", () => {
@@ -116,7 +106,7 @@ test.describe.serial("Web Admin - Audit Logs", () => {
     testState,
   }) => {
     const workspaceId = testState.workspaceId as Id<"workspaces">;
-    const marker = `audit-e2e-${Date.now()}`;
+    const marker = `${Date.now().toString(36)}-audit`;
 
     await createTestAuditLog(workspaceId, {
       action: "workspace.security.changed",
@@ -131,15 +121,15 @@ test.describe.serial("Web Admin - Audit Logs", () => {
 
     await openAuditLogsTable(page);
 
-    await page.getByPlaceholder(/resource id/i).fill(marker);
+    await page.getByPlaceholder(/search audit logs/i).fill(marker.slice(0, 8));
 
-    const matchingRow = page.locator("tbody tr[aria-selected]").first();
-    await expect(matchingRow).toBeVisible({ timeout: 15000 });
-    await matchingRow.click();
+    const expandButton = page.getByRole("button", { name: /show details/i }).first();
+    await expect(expandButton).toBeVisible({ timeout: 15000 });
+    await expandButton.click();
 
-    await expect(page.getByText(/event details/i)).toBeVisible({ timeout: 5000 });
-    await expect(page.getByText(/allowedOrigins/i)).toBeVisible({ timeout: 5000 });
-    await expect(page.locator("pre").filter({ hasText: marker })).toBeVisible({ timeout: 5000 });
+    const detailsPre = page.locator("pre").filter({ hasText: marker });
+    await expect(detailsPre).toBeVisible({ timeout: 5000 });
+    await expect(detailsPre).toContainText(/allowedOrigins/i);
   });
 
   test("should filter audit logs by resource type", async ({ page, testState }) => {
@@ -164,17 +154,15 @@ test.describe.serial("Web Admin - Audit Logs", () => {
 
     await openAuditLogsTable(page);
 
-    const actionFilter = page.locator("select").first();
-    await expect(actionFilter).toBeVisible({ timeout: 5000 });
-    await actionFilter.selectOption(keepAction);
+    const searchInput = page.getByPlaceholder(/search audit logs/i);
+    await expect(searchInput).toBeVisible({ timeout: 5000 });
+    await searchInput.fill("Workspace → Security → Changed");
 
     const tableRows = page.locator("tbody tr");
     await expect(
-      tableRows.filter({ hasText: /Security settings changed|Workspace → Security → Changed/i }).first()
+      tableRows.filter({ hasText: /Workspace → Security → Changed/i }).first()
     ).toBeVisible({ timeout: 15000 });
-    await expect(
-      tableRows.filter({ hasText: /Role changed|User → Role → Changed/i })
-    ).toHaveCount(0);
+    await expect(tableRows.filter({ hasText: /User → Role → Changed/i })).toHaveCount(0);
   });
 
   test("should trigger filtered export", async ({ page, testState }) => {
@@ -191,8 +179,7 @@ test.describe.serial("Web Admin - Audit Logs", () => {
 
     await openAuditLogsTable(page);
 
-    await page.getByPlaceholder(/resource type/i).fill("workspaceMember");
-    await page.getByPlaceholder(/resource id/i).fill(marker);
+    await page.getByPlaceholder(/search audit logs/i).fill("workspaceMember");
 
     await page.getByRole("button", { name: /export json/i }).click();
     await expect(page.getByText(/Exported \d+ matching audit entries\./i)).toBeVisible({
