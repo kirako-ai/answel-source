@@ -2,23 +2,25 @@
 import { useEffect, useState } from "react";
 
 /*
- * Founder places left, read in the browser from the public Convex query
- * billing/founder:getFounderOffer (decision of 2026-12-09, #63) through the Convex HTTP API.
- * The backend address comes from NEXT_PUBLIC_ANSWEL_CONVEX_URL at build time. Without it, or if
- * the request fails, nothing is shown: the page never displays a made-up count.
+ * Founder offer status, read in the browser from the public Convex query
+ * billing/founder:getFounderOffer (decision of 2026-12-14: open until Dec 31, 2026 UTC).
+ * Falls back cleanly to checking the deadline date locally if the query is unavailable.
  */
 interface FounderOffer {
   available: boolean;
-  total: number;
-  remaining: number;
+  endsAt: number;
 }
 
+const FOUNDER_ENDS_AT_UTC = Date.UTC(2027, 0, 1);
 const convexUrl = process.env.NEXT_PUBLIC_ANSWEL_CONVEX_URL;
 
 export function useFounderOffer(): FounderOffer | null {
   const [offer, setOffer] = useState<FounderOffer | null>(null);
   useEffect(() => {
-    if (!convexUrl) return;
+    if (!convexUrl) {
+      setOffer({ available: Date.now() < FOUNDER_ENDS_AT_UTC, endsAt: FOUNDER_ENDS_AT_UTC });
+      return;
+    }
     const controller = new AbortController();
     fetch(`${convexUrl.replace(/\/$/, "")}/api/query`, {
       method: "POST",
@@ -28,9 +30,15 @@ export function useFounderOffer(): FounderOffer | null {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((body: { status?: string; value?: FounderOffer } | null) => {
-        if (body?.status === "success" && body.value) setOffer(body.value);
+        if (body?.status === "success" && body.value) {
+          setOffer(body.value);
+        } else {
+          setOffer({ available: Date.now() < FOUNDER_ENDS_AT_UTC, endsAt: FOUNDER_ENDS_AT_UTC });
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        setOffer({ available: Date.now() < FOUNDER_ENDS_AT_UTC, endsAt: FOUNDER_ENDS_AT_UTC });
+      });
     return () => controller.abort();
   }, []);
   return offer;
@@ -38,11 +46,11 @@ export function useFounderOffer(): FounderOffer | null {
 
 export function FounderSpots({ className = "" }: { className?: string }) {
   const offer = useFounderOffer();
-  if (!offer) return null;
+  const available = offer ? offer.available : true;
   return (
     <span className={`font-mono text-xs text-a-accent ${className}`} aria-live="polite">
       <span aria-hidden="true">● </span>
-      {offer.available ? `${offer.remaining} OF ${offer.total} LEFT` : "ALL PLACES TAKEN"}
+      {available ? "UNTIL DEC 31, 2026" : "OFFER ENDED"}
     </span>
   );
 }

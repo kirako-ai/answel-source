@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
-import { Button, Input } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, Input } from "@answel/ui";
 import type { AudienceRule } from "@/components/AudienceRuleBuilder";
 import { toAudienceRule } from "@/lib/audienceRules";
 import {
@@ -140,45 +140,40 @@ function SurveyBuilderContent() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="border-b bg-background px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
+      <div className="sticky top-0 z-10 border-b border-border bg-background/85 px-6 py-4 backdrop-blur">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
             <Link href="/surveys">
               <Button variant="ghost" size="sm">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             </Link>
-            <div>
+            <div className="min-w-0">
               <Input
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
                   setHasChanges(true);
                 }}
-                className="text-lg font-semibold border-none p-0 h-auto focus:ring-0"
+                className="h-auto border-none bg-transparent p-0 text-lg font-semibold shadow-none focus-visible:ring-0"
                 placeholder="Survey name"
               />
-              <div className="flex items-center gap-2 mt-1">
-                <span
-                  className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${
+              <div className="mt-1 flex items-center gap-2">
+                <Badge
+                  variant="status"
+                  dotColor={
                     survey.status === "active"
-                      ? "bg-green-100 text-green-800"
+                      ? "open"
                       : survey.status === "paused"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : "bg-gray-100 text-gray-800"
-                  }`}
+                        ? "snoozed"
+                        : "neutral"
+                  }
                 >
                   {survey.status}
-                </span>
-                <span
-                  className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${
-                    format === "small"
-                      ? "bg-primary/10 text-primary"
-                      : "bg-purple-100 text-purple-800"
-                  }`}
-                >
+                </Badge>
+                <Badge variant="status" dotColor={format === "small" ? "ai" : "neutral"}>
                   {format} format
-                </span>
+                </Badge>
               </div>
             </div>
           </div>
@@ -206,20 +201,14 @@ function SurveyBuilderContent() {
         {(saveError || statusError) && (
           <div className="mt-3 space-y-2">
             {saveError && (
-              <div
-                data-testid="survey-save-error"
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-              >
-                {saveError}
-              </div>
+              <Alert variant="destructive" data-testid="survey-save-error" className="py-2">
+                <AlertDescription className="text-foreground">{saveError}</AlertDescription>
+              </Alert>
             )}
             {statusError && (
-              <div
-                data-testid="survey-status-error"
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-              >
-                {statusError}
-              </div>
+              <Alert variant="destructive" data-testid="survey-status-error" className="py-2">
+                <AlertDescription className="text-foreground">{statusError}</AlertDescription>
+              </Alert>
             )}
           </div>
         )}
@@ -236,10 +225,10 @@ function SurveyBuilderContent() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
               data-testid={`survey-tab-${tab.id}`}
-              className={`flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-md ${
+              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
                 activeTab === tab.id
-                  ? "bg-primary/5 text-primary"
-                  : "text-gray-600 hover:bg-gray-50"
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
               }`}
             >
               <tab.icon className="h-4 w-4" />
@@ -250,7 +239,7 @@ function SurveyBuilderContent() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-auto p-6 bg-gray-50">
+      <div className="flex-1 overflow-auto bg-surface-2/40 p-6">
         {activeTab === "builder" && (
           <SurveyBuilderTab
             format={format}

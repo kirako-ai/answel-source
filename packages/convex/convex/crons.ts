@@ -42,4 +42,12 @@ crons.interval("webhooks dispatch", { minutes: 1 }, internal.webhooks.dispatcher
 // Expired OAuth tokens, codes and authorization requests, and clients unused for long (#270)
 crons.interval("MCP OAuth cleanup", { hours: 1 }, internal.oauth.purgeExpired, {});
 
+// Snoozed conversations whose wake-up time has passed go back to open
+crons.interval(
+  "reopen due snoozed conversations",
+  { minutes: 5 },
+  internal.conversations.reopenDueSnoozed,
+  {}
+);
+
 export default crons;

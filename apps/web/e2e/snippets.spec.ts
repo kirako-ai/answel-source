@@ -34,7 +34,7 @@ test.describe("Web Admin - Saved Reply Snippets", () => {
     await createButton.click();
 
     // Modal should appear and stay mounted while we fill fields
-    const modal = page.locator("div.fixed.inset-0.bg-black\\/50").first();
+    const modal = page.getByRole("dialog").first();
     await expect(modal.getByRole("heading", { name: /new snippet/i })).toBeVisible({
       timeout: 5000,
     });

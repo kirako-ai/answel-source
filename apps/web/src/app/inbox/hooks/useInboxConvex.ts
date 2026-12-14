@@ -84,7 +84,8 @@ type MarkConversationReadArgs = {
 
 type UpdateConversationStatusArgs = {
   id: Id<"conversations">;
-  status: "open" | "closed";
+  status: "open" | "closed" | "snoozed";
+  snoozedUntil?: number;
 };
 
 type ConvertConversationToTicketArgs = {
@@ -108,6 +109,19 @@ type UpdateSnippetArgs = {
   name: string;
   content: string;
   shortcut?: string;
+};
+
+type RunAiDraftArgs = {
+  workspaceId: Id<"workspaces">;
+  message: string;
+  mode: "support";
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+};
+
+/** What the inbox needs from a read-only AI test run: the draft text, or why there is none. */
+export type InboxAiDraftResult = {
+  answer: string;
+  diagnostic: { code: string; message: string } | null;
 };
 
 type KnowledgeSearchArgs = {
@@ -167,6 +181,10 @@ const GET_SUGGESTIONS_FOR_CONVERSATION_REF = webActionRef<
 const CREATE_SNIPPET_REF = webMutationRef<CreateSnippetArgs, Id<"snippets">>("snippets:create");
 const UPDATE_SNIPPET_REF = webMutationRef<UpdateSnippetArgs, unknown>("snippets:update");
 const SNIPPETS_LIST_QUERY_REF = webQueryRef<WorkspaceArgs, InboxSnippet[]>("snippets:list");
+// Support mode only reads knowledge and writes a draft: it never sends or stores a message
+const RUN_AI_DRAFT_REF = webActionRef<RunAiDraftArgs, InboxAiDraftResult>(
+  "aiAgentActions:runPlaygroundTest"
+);
 const KNOWLEDGE_SEARCH_ACTION_REF = webActionRef<KnowledgeSearchArgs, InboxKnowledgeItem[]>(
   "knowledge:searchWithEmbeddings"
 );
@@ -183,6 +201,37 @@ const ASSIGN_CONVERSATION_REF = webMutationRef<AssignConversationArgs, null>(
 const WORKSPACE_MEMBERS_QUERY_REF = webQueryRef<WorkspaceArgs, InboxWorkspaceMember[]>(
   "workspaceMembers:listByWorkspace"
 );
+
+type MentionedConversationsArgs = {
+  workspaceId: Id<"workspaces">;
+  limit?: number;
+};
+
+type MentionedConversationsResult = {
+  conversations: InboxConversation[];
+  nextCursor?: string | null;
+};
+
+const MENTIONED_CONVERSATIONS_QUERY_REF = webQueryRef<
+  MentionedConversationsArgs,
+  MentionedConversationsResult
+>("conversationNotes:listMentionedForCurrentUser");
+
+/**
+ * Conversations where the current member was @mentioned in an internal note.
+ * Skips the query unless the Mentions view is open and a workspace is selected.
+ * The server returns `{ conversations }`, same row shape as the inbox list.
+ */
+export function useMentionedConversationsConvex(
+  workspaceId: Id<"workspaces"> | null | undefined,
+  enabled: boolean
+): InboxConversation[] | undefined {
+  const result = useWebQuery(
+    MENTIONED_CONVERSATIONS_QUERY_REF,
+    enabled && workspaceId ? { workspaceId, limit: 50 } : "skip"
+  );
+  return result?.conversations;
+}
 
 type UseInboxConvexOptions = {
   workspaceId?: Id<"workspaces"> | null;
@@ -277,6 +326,7 @@ export function useInboxConvex({
       workspaceId && userId ? { userId, workspaceId, limit: 5 } : "skip"
     ),
     removeNote: useWebMutation(REMOVE_NOTE_REF),
+    runAiDraft: useWebAction(RUN_AI_DRAFT_REF),
     sendMessage: useWebMutation(SEND_MESSAGE_REF),
     trackAccess: useWebMutation(TRACK_KNOWLEDGE_ACCESS_REF),
     updateSnippet: useWebMutation(UPDATE_SNIPPET_REF),

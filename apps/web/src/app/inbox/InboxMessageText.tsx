@@ -101,14 +101,35 @@ export function InboxMessageText({
   );
 }
 
-/** The preview of a conversation's last message, in the team's language. */
+/** Markdown syntax removed, so a preview reads as plain text. */
+export function stripMarkdown(text: string): string {
+  return text
+    .replace(/```[^\n]*\n?([\s\S]*?)```/g, "$1")
+    .replace(/<[^>]*>/g, "")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s{0,3}>\s?/gm, "")
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, "")
+    .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "$2")
+    .replace(/\*(?=\S)([^*]*?\S)\*/g, "$1")
+    .replace(/(^|[^\w])_(?=\S)([^_]*?\S)_(?![\w])/g, "$1$2")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** The preview of a conversation's last message, in the team's language, as plain text. */
 export function inboxPreviewText(lastMessage: {
   content: string;
   senderType?: string;
   translation?: { text: string } | null;
 }): string {
-  if ((lastMessage.senderType === "visitor" || lastMessage.senderType === "bot") && lastMessage.translation) {
-    return lastMessage.translation.text;
+  if (
+    (lastMessage.senderType === "visitor" || lastMessage.senderType === "bot") &&
+    lastMessage.translation
+  ) {
+    return stripMarkdown(lastMessage.translation.text);
   }
-  return lastMessage.content;
+  return stripMarkdown(lastMessage.content);
 }

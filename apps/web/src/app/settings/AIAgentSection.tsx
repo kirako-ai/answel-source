@@ -1,17 +1,53 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button, Card, Input } from "@answel/ui";
-import { AlertTriangle, Bot } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Input,
+  SettingGroup,
+  SettingRow,
+  Slider,
+  Switch,
+  Textarea,
+  cn,
+  toast,
+} from "@answel/ui";
+import {
+  AlertTriangle,
+  BookOpen,
+  Bot,
+  CheckCircle2,
+  Gauge,
+  Languages,
+  Loader2,
+  MessageSquareText,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { DEFAULT_WIDGET_LANGUAGE, WIDGET_LANGUAGES, type WidgetLanguage } from "@answel/types";
+import { AgentMasterCard } from "@/app/ai-agent/AgentMasterCard";
+import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { countryOptions } from "./BillingSettingsSection";
-import {
-  useAIAgentSectionConvex,
-  type AIReplyPackOffer,
-} from "./hooks/useSettingsSectionsConvex";
+import { useAIAgentSectionConvex, type AIReplyPackOffer } from "./hooks/useSettingsSectionsConvex";
+
+/**
+ * True once mounted in a browser with ResizeObserver, which the Radix slider needs to measure its
+ * track (jsdom has none). Every supported browser has it; the slider is then simply left out.
+ */
+function useCanMeasure(): boolean {
+  const [canMeasure, setCanMeasure] = useState(false);
+  useEffect(() => {
+    setCanMeasure(typeof window.ResizeObserver !== "undefined");
+  }, []);
+  return canMeasure;
+}
 
 function formatUsageDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -22,6 +58,50 @@ function formatPackPrice(amount: number, currency: AIReplyPackOffer["currency"])
   if (currency === "usd") return `$${amount}`;
   return `${amount} € / $${amount}`;
 }
+
+const KNOWLEDGE_SOURCES = [
+  { id: "articles", label: "Public Articles" },
+  { id: "internalArticles", label: "Internal Articles" },
+  { id: "snippets", label: "Snippets" },
+] as const;
+
+const TEAM_LANGUAGE_LABELS: Record<WidgetLanguage, string> = {
+  en: "English",
+  fr: "Français",
+  es: "Español",
+  de: "Deutsch",
+};
+
+const PERSONA_PRESETS = [
+  {
+    id: "concise-dev",
+    label: "Concise Dev",
+    description: "Short, direct answers with code snippets and doc links. No filler.",
+    prompt:
+      "Answer like a senior engineer: short, direct, technically exact. Lead with the answer, then add a minimal code snippet or the exact steps when useful. Link the relevant documentation page instead of paraphrasing it. No greetings, no filler, no apologies. If something is unclear, ask one precise question.",
+  },
+  {
+    id: "friendly-saas",
+    label: "Friendly SaaS",
+    description: "Warm, clear, founder-friendly guidance with step-by-step clarity.",
+    prompt:
+      "Be warm, friendly and encouraging, as a helpful teammate would be. Use plain language, avoid jargon, and explain things step by step with short numbered lists. Acknowledge the customer's goal first, then guide them to it. Keep answers short and finish with a clear next step. If you are unsure, say so and offer to bring in a human.",
+  },
+  {
+    id: "strict-technical",
+    label: "Strict Technical",
+    description: "High-precision answers strictly grounded in docs; hands off early when unsure.",
+    prompt:
+      "Answer only from the provided knowledge base. Be precise and unambiguous, and never guess, speculate or invent details, limits or prices. Quote product names, settings and values exactly as documented. If the documentation does not clearly cover the question, say so and hand off to a human agent right away instead of improvising.",
+  },
+  {
+    id: "formal-enterprise",
+    label: "Formal Enterprise",
+    description: "Structured, polished, SLA-conscious tone for business teams.",
+    prompt:
+      "Use a formal, polished and courteous tone suited to business teams. Structure answers clearly: a one-line summary, then the details in short sections or bullet points. Be precise about scope, timelines and responsibilities, and mindful of service commitments. Never make promises you cannot confirm. For account-specific, billing or contractual questions, hand off to the team.",
+  },
+] as const;
 
 /** Prepaid packs of AI replies beyond the included quota (#49). */
 function AIReplyPacks({
@@ -59,49 +139,58 @@ function AIReplyPacks({
   };
 
   return (
-    <div className="space-y-2 pt-2" data-testid="ai-reply-packs">
-      <p className="text-sm font-medium">Buy AI replies</p>
-      <p className="text-xs text-muted-foreground">
-        Prepaid, used once the included replies run out, valid {offer.validityMonths} months.
-      </p>
-      {needsCountry && (
-        <select
-          aria-label="Billing country"
-          value={billingCountry}
-          onChange={(event) => setBillingCountry(event.target.value)}
-          className="block px-3 py-2 border rounded-md text-sm bg-background"
-        >
-          <option value="">Select your billing country</option>
-          {countryOptions(offer.euroBillingCountries).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      )}
+    <div className="space-y-3 px-5 py-4" data-testid="ai-reply-packs">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-foreground">Buy AI replies</p>
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            Prepaid, used once the included replies run out, valid {offer.validityMonths} months.
+          </p>
+        </div>
+        {needsCountry && (
+          <NativeSelect
+            aria-label="Billing country"
+            value={billingCountry}
+            onChange={(event) => setBillingCountry(event.target.value)}
+            wrapperClassName="w-full sm:w-64"
+          >
+            <option value="">Select your billing country</option>
+            {countryOptions(offer.euroBillingCountries).map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2">
         {offer.packs.map((pack) => (
           <Button
             key={pack.key}
             variant="outline"
+            size="sm"
+            className="rounded-full font-mono text-xs tabular-nums hover:border-status-ai/60 hover:text-foreground hover:shadow-[inset_0_1px_0_var(--card-highlight),var(--glow-ai)]"
             disabled={pendingPack !== null || (needsCountry && !billingCountry)}
             onClick={() => void purchase(pack.key)}
           >
-            {pack.responses.toLocaleString("en-US")} replies, {formatPackPrice(pack.amount, offer.currency)}
+            {pendingPack === pack.key ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Zap className="h-3.5 w-3.5 text-status-ai" />
+            )}
+            {pack.responses.toLocaleString("en-US")} replies,{" "}
+            {formatPackPrice(pack.amount, offer.currency)}
           </Button>
         ))}
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
     </div>
   );
 }
-
-const TEAM_LANGUAGE_LABELS: Record<WidgetLanguage, string> = {
-  en: "English",
-  fr: "Français",
-  es: "Español",
-  de: "Deutsch",
-};
 
 export function AIAgentSection({
   workspaceId,
@@ -111,6 +200,7 @@ export function AIAgentSection({
   const { aiSettings, aiUsage, packOffer, createAIPackCheckout, isSaving, saveSettings } =
     useAIAgentSectionConvex(workspaceId);
   const packResult = useSearchParams().get("pack");
+  const canMeasure = useCanMeasure();
 
   const [enabled, setEnabled] = useState(false);
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.6);
@@ -148,6 +238,11 @@ export function AIAgentSection({
     });
   };
 
+  const applyPersonaPreset = (prompt: string) => {
+    setPersonality(prompt);
+    toast.info("Persona preset applied — save to activate");
+  };
+
   const toggleKnowledgeSource = (source: string) => {
     if (knowledgeSources.includes(source)) {
       setKnowledgeSources(knowledgeSources.filter((s) => s !== source));
@@ -158,70 +253,89 @@ export function AIAgentSection({
 
   if (!workspaceId) return null;
 
+  const usageRatio =
+    aiUsage && aiUsage.included > 0 ? Math.min(aiUsage.responses / aiUsage.included, 1) : 0;
+  const thresholdPercent = Math.round(confidenceThreshold * 100);
+
   return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-4">
-        <Bot className="h-5 w-5" />
-        <h2 className="text-base font-medium">AI Agent</h2>
-        <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">Beta</span>
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">
-        Enable an AI-powered agent to automatically respond to customer messages using your
-        knowledge base.
-      </p>
+    <div className="space-y-5">
+      <AgentMasterCard
+        icon={<Bot />}
+        title="AI Agent"
+        badge={<Badge variant="ai">Beta</Badge>}
+        description="Enable an AI-powered agent to automatically respond to customer messages using your knowledge base."
+        toggleLabel="Enable AI Agent"
+        toggleDescription="Automatically respond to visitor messages"
+        checked={enabled}
+        onCheckedChange={setEnabled}
+      />
 
       {aiSettings?.lastConfigError && (
-        <div
-          className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-900"
-          data-testid="ai-config-diagnostic"
-        >
-          <p className="text-sm font-medium flex items-center gap-1">
-            <AlertTriangle className="h-4 w-4" />
-            Runtime configuration issue detected
-          </p>
-          <p className="mt-1 text-sm">{aiSettings.lastConfigError.message}</p>
-          <p className="mt-1 text-xs text-amber-800/80">
-            Code: {aiSettings.lastConfigError.code}
-            {aiSettings.lastConfigError.provider
-              ? ` • Provider: ${aiSettings.lastConfigError.provider}`
-              : ""}
-            {aiSettings.lastConfigError.model
-              ? ` • Model: ${aiSettings.lastConfigError.model}`
-              : ""}
-          </p>
-        </div>
+        <Alert variant="warning" data-testid="ai-config-diagnostic">
+          <AlertTriangle />
+          <AlertTitle>Runtime configuration issue detected</AlertTitle>
+          <AlertDescription>
+            <p>
+              {/convex|anthropic|haiku|sonnet|opus|openai/i.test(aiSettings.lastConfigError.message)
+                ? "AI generation is temporarily unavailable due to a configuration issue."
+                : aiSettings.lastConfigError.message}
+            </p>
+            <p className="mt-1.5 font-mono text-xs text-muted-foreground/80">
+              Code: {aiSettings.lastConfigError.code}
+            </p>
+          </AlertDescription>
+        </Alert>
       )}
 
-      <div className="space-y-4">
-        {/* Enable Toggle */}
-        <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-          <div>
-            <p className="font-medium">Enable AI Agent</p>
-            <p className="text-sm text-muted-foreground">
-              Automatically respond to visitor messages
-            </p>
-          </div>
-          <button
-            onClick={() => setEnabled(!enabled)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              enabled ? "bg-primary" : "bg-gray-300"
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-background transition-transform ${
-                enabled ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
-          </button>
-        </div>
-
-        {/* AI replies of the running period (#44) */}
-        {aiUsage && (
-          <div className="space-y-1 rounded-lg border p-3" data-testid="ai-usage">
-            <p className="text-sm font-medium">
-              AI replies this period: {aiUsage.responses} / {aiUsage.included} included
-            </p>
-            <p className="text-xs text-muted-foreground">
+      {/* AI replies of the running period (#44) */}
+      {aiUsage && (
+        <SettingGroup
+          title="Usage"
+          description="Replies sent by the AI agent during the current billing period."
+          icon={<Gauge />}
+          data-testid="ai-usage"
+          headerAction={
+            aiUsage.quotaReached ? (
+              <Badge variant="destructive" dotColor="error" className="label-mono">
+                QUOTA REACHED
+              </Badge>
+            ) : (
+              <Badge variant="status" dotColor="ai">
+                {Math.round(usageRatio * 100)}% USED
+              </Badge>
+            )
+          }
+        >
+          <div className="space-y-3 px-5 py-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm font-medium tabular-nums text-foreground">
+                AI replies this period: {aiUsage.responses} / {aiUsage.included} included
+              </p>
+              <span className="font-mono text-xs text-muted-foreground">
+                Resets {formatUsageDate(aiUsage.periodEnd)}
+              </span>
+            </div>
+            {aiUsage.available !== null && (
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2 shadow-[inset_0_0_0_1px_rgb(var(--border))]"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={aiUsage.included}
+                aria-valuenow={aiUsage.responses}
+                aria-label="AI replies used this period"
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none",
+                    aiUsage.quotaReached
+                      ? "bg-status-error shadow-[var(--glow-error)]"
+                      : "bg-status-ai shadow-[var(--glow-range)]"
+                  )}
+                  style={{ width: `${usageRatio * 100}%` }}
+                />
+              </div>
+            )}
+            <p className="text-[13px] leading-5 text-muted-foreground">
               Resets on {formatUsageDate(aiUsage.periodEnd)}.
               {aiUsage.packCredits > 0 && aiUsage.packCreditsExpireAt !== null
                 ? ` ${aiUsage.packCredits.toLocaleString("en-US")} prepaid replies left, the first ones expire on ${formatUsageDate(aiUsage.packCreditsExpireAt)}.`
@@ -230,189 +344,249 @@ export function AIAgentSection({
                   : ` Beyond ${aiUsage.included}, new conversations go to your team unless you buy a pack of replies.`}
             </p>
             {packResult === "success" && (
-              <p className="text-sm text-green-700">
-                Thank you. Your replies are added as soon as Stripe confirms the payment.
-              </p>
+              <Alert variant="success">
+                <CheckCircle2 />
+                <AlertDescription>
+                  Thank you. Your replies are added as soon as the payment is confirmed.
+                </AlertDescription>
+              </Alert>
             )}
             {aiUsage.quotaReached && (
-              <p className="text-sm text-amber-700 flex items-center gap-1">
-                <AlertTriangle className="h-4 w-4" />
-                No AI replies left: new conversations go to your team until{" "}
-                {formatUsageDate(aiUsage.periodEnd)}, or until you buy a pack.
-              </p>
-            )}
-            {workspaceId && packOffer?.canBuy && (
-              <AIReplyPacks workspaceId={workspaceId} offer={packOffer} buy={createAIPackCheckout} />
+              <Alert variant="warning">
+                <AlertTriangle />
+                <AlertDescription>
+                  No AI replies left: new conversations go to your team until{" "}
+                  {formatUsageDate(aiUsage.periodEnd)}, or until you buy a pack.
+                </AlertDescription>
+              </Alert>
             )}
           </div>
-        )}
+          {packOffer?.canBuy && (
+            <AIReplyPacks workspaceId={workspaceId} offer={packOffer} buy={createAIPackCheckout} />
+          )}
+        </SettingGroup>
+      )}
 
-        {enabled && (
-          <>
+      {enabled && (
+        <>
+          <SettingGroup
+            title="Model & knowledge"
+            description="What the agent runs on and the content it is allowed to answer from."
+            icon={<BookOpen />}
+          >
             {/* Model: fixed, supplied by answel */}
-            <div className="space-y-1">
-              <p className="text-sm font-medium">AI Model</p>
-              <p className="text-sm text-muted-foreground">
-                Claude Haiku 5.5 (Anthropic), provided by answel. No API key needed.
-              </p>
-            </div>
+            <SettingRow
+              label="AI Engine"
+              description="Powered by Claude, provided by answel. No API key needed."
+            >
+              <Badge variant="status" dotColor="ai">
+                CLAUDE
+              </Badge>
+            </SettingRow>
 
-            {/* Knowledge Sources */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Knowledge Sources</label>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  { id: "articles", label: "Public Articles" },
-                  { id: "internalArticles", label: "Internal Articles" },
-                  { id: "snippets", label: "Snippets" },
-                ].map((source) => (
-                  <button
-                    key={source.id}
-                    onClick={() => toggleKnowledgeSource(source.id)}
-                    className={`px-3 py-1.5 text-sm rounded-full border transition-colors ${
-                      knowledgeSources.includes(source.id)
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-background border-gray-300 hover:border-gray-400"
-                    }`}
-                  >
-                    {source.label}
-                  </button>
-                ))}
+            <SettingRow
+              label="Knowledge Sources"
+              description="Select which content sources the AI can use to answer questions."
+            >
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Knowledge Sources">
+                {KNOWLEDGE_SOURCES.map((source) => {
+                  const active = knowledgeSources.includes(source.id);
+                  return (
+                    <button
+                      key={source.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleKnowledgeSource(source.id)}
+                      className={cn(
+                        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-[color,background-color,border-color,box-shadow] duration-150",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                        active
+                          ? "border-status-ai/45 bg-status-ai/[0.08] text-status-ai shadow-[var(--glow-ai)]"
+                          : "border-border-strong/80 bg-surface-2/40 text-muted-foreground hover:border-border-strong hover:text-foreground"
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          active ? "glow-dot-ai" : "h-1.5 w-1.5 rounded-full bg-muted-foreground/50"
+                        )}
+                      />
+                      {source.label}
+                    </button>
+                  );
+                })}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Select which content sources the AI can use to answer questions.
-              </p>
-            </div>
+            </SettingRow>
 
-            {/* Confidence Threshold */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Confidence Threshold: {Math.round(confidenceThreshold * 100)}%
-              </label>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={confidenceThreshold * 100}
-                onChange={(e) => setConfidenceThreshold(Number(e.target.value) / 100)}
-                className="w-full"
-              />
-              <p className="text-xs text-muted-foreground">
-                Hand off to human agents when AI confidence is below this threshold.
-              </p>
-            </div>
+            <SettingRow
+              label="Confidence threshold"
+              description="Hand off to human agents when AI confidence is below this threshold."
+            >
+              <div className="flex w-full items-center gap-3 sm:w-72">
+                {canMeasure && (
+                  <Slider
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={[thresholdPercent]}
+                    onValueChange={([next]) => setConfidenceThreshold((next ?? 0) / 100)}
+                    thumbLabel="Confidence threshold"
+                  />
+                )}
+                <span className="min-w-[3.25rem] rounded-full border border-status-ai/35 bg-status-ai/[0.08] px-2 py-0.5 text-center font-mono text-xs tabular-nums text-status-ai shadow-[var(--glow-ai)]">
+                  {thresholdPercent}%
+                </span>
+              </div>
+            </SettingRow>
+          </SettingGroup>
 
-            {/* Personality */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">AI Personality (Optional)</label>
-              <textarea
+          <SettingGroup
+            title="Behavior"
+            description="How the agent speaks and how it hands a conversation over."
+            icon={<MessageSquareText />}
+          >
+            <SettingRow
+              label="AI Personality (Optional)"
+              htmlFor="ai-personality"
+              description="Customize how the AI communicates with customers."
+              className="sm:flex-col sm:items-stretch sm:gap-3"
+            >
+              <div className="space-y-2.5">
+                <div
+                  role="group"
+                  aria-label="Quick persona presets"
+                  className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+                >
+                  {PERSONA_PRESETS.map((preset) => {
+                    const selected = personality.trim() === preset.prompt;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={selected}
+                        data-testid={`persona-preset-${preset.id}`}
+                        onClick={() => applyPersonaPreset(preset.prompt)}
+                        className={cn(
+                          "terminal-card terminal-card-interactive flex flex-col gap-1 rounded-xl px-3.5 py-3 text-left transition-[border-color,box-shadow] duration-150",
+                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                          selected && "border-status-ai/60 shadow-[var(--glow-ai)]"
+                        )}
+                      >
+                        <span className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+                          <span
+                            aria-hidden="true"
+                            className={
+                              selected
+                                ? "glow-dot-ai"
+                                : "h-1.5 w-1.5 rounded-full bg-muted-foreground/50"
+                            }
+                          />
+                          {preset.label}
+                        </span>
+                        <span className="text-xs leading-5 text-muted-foreground">
+                          {preset.description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              <Textarea
+                id="ai-personality"
                 value={personality}
                 onChange={(e) => setPersonality(e.target.value)}
                 placeholder="e.g., Be friendly and professional. Use simple language."
-                className="w-full px-3 py-2 border rounded-md text-sm min-h-[60px] bg-background"
+                aria-describedby="ai-personality-description"
+                className="min-h-[84px] rounded-lg border-border-strong/80 bg-surface-2/40 focus-visible:border-primary/60 focus-visible:ring-ring/40 focus-visible:ring-offset-0"
               />
-              <p className="text-xs text-muted-foreground">
-                Customize how the AI communicates with customers.
-              </p>
-            </div>
+              </div>
+            </SettingRow>
 
-            {/* Handoff Message */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Handoff Message</label>
+            <SettingRow
+              label="Handoff Message"
+              htmlFor="ai-handoff-message"
+              description="Message shown when transferring to a human agent. Leave the default to show it in the visitor's language; a message you write is translated like your replies."
+              className="sm:flex-col sm:items-stretch sm:gap-3"
+            >
               <Input
+                id="ai-handoff-message"
                 value={handoffMessage}
                 onChange={(e) => setHandoffMessage(e.target.value)}
                 placeholder="Let me connect you with a human agent..."
+                aria-describedby="ai-handoff-message-description"
+                className="rounded-lg border-border-strong/80 bg-surface-2/40 focus-visible:border-primary/60 focus-visible:ring-ring/40 focus-visible:ring-offset-0"
               />
-              <p className="text-xs text-muted-foreground">
-                Message shown when transferring to a human agent. Leave the default to show it in
-                the visitor&apos;s language; a message you write is translated like your replies.
-              </p>
-            </div>
+            </SettingRow>
 
-            {/* AI Suggestions */}
-            <div className="border-t pt-4 mt-4">
-              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                <div>
-                  <p className="font-medium">AI Article Suggestions</p>
-                  <p className="text-sm text-muted-foreground">
-                    Show AI-powered content suggestions in the inbox
-                  </p>
-                </div>
-                <button
-                  onClick={() => setSuggestionsEnabled(!suggestionsEnabled)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    suggestionsEnabled ? "bg-primary" : "bg-gray-300"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-background transition-transform ${
-                      suggestionsEnabled ? "translate-x-6" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Automatic translation (#69): independent of the AI agent */}
-        <div className="border-t pt-4 mt-4" data-testid="translation-settings">
-          <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-            <div>
-              <p className="font-medium">Automatic translation</p>
-              <p className="text-sm text-muted-foreground">
-                Read visitors in your team&apos;s language and reply in theirs. Your replies are
-                translated before they reach the visitor.
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={translationEnabled}
-              aria-label="Automatic translation"
-              onClick={() => setTranslationEnabled(!translationEnabled)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                translationEnabled ? "bg-primary" : "bg-gray-300"
-              }`}
+            <SettingRow
+              label="AI Article Suggestions"
+              htmlFor="ai-suggestions-enabled"
+              description="Show AI-powered content suggestions in the inbox"
             >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-background transition-transform ${
-                  translationEnabled ? "translate-x-6" : "translate-x-1"
-                }`}
+              <Switch
+                id="ai-suggestions-enabled"
+                checked={suggestionsEnabled}
+                onCheckedChange={setSuggestionsEnabled}
+                aria-describedby="ai-suggestions-enabled-description"
               />
-            </button>
-          </div>
+            </SettingRow>
+          </SettingGroup>
+        </>
+      )}
 
-          {translationEnabled && (
-            <div className="mt-3 space-y-2">
-              <label htmlFor="team-language" className="text-sm font-medium">
-                Team language
-              </label>
-              <select
-                id="team-language"
-                value={teamLanguage}
-                onChange={(e) => setTeamLanguage(e.target.value)}
-                className="w-full px-3 py-2 border rounded-md text-sm bg-background"
-              >
-                {WIDGET_LANGUAGES.map((language) => (
-                  <option key={language} value={language}>
-                    {TEAM_LANGUAGE_LABELS[language]}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-muted-foreground">
-                The language your team reads and writes in. Messages in another language are
-                translated into it.
-              </p>
-            </div>
-          )}
-        </div>
+      {/* Automatic translation (#69): independent of the AI agent */}
+      <SettingGroup
+        title="Translation"
+        description="Independent of the AI agent: applies to every conversation."
+        icon={<Languages />}
+        data-testid="translation-settings"
+      >
+        <SettingRow
+          label="Automatic translation"
+          htmlFor="ai-translation-enabled"
+          description="Read visitors in your team's language and reply in theirs. Your replies are translated before they reach the visitor."
+        >
+          <Switch
+            id="ai-translation-enabled"
+            checked={translationEnabled}
+            onCheckedChange={setTranslationEnabled}
+            aria-label="Automatic translation"
+            aria-describedby="ai-translation-enabled-description"
+          />
+        </SettingRow>
 
-        <Button onClick={handleSave} disabled={isSaving}>
+        {translationEnabled && (
+          <SettingRow
+            label="Team language"
+            htmlFor="team-language"
+            description="The language your team reads and writes in. Messages in another language are translated into it."
+          >
+            <NativeSelect
+              id="team-language"
+              value={teamLanguage}
+              onChange={(e) => setTeamLanguage(e.target.value)}
+              aria-describedby="team-language-description"
+              wrapperClassName="w-full sm:w-48"
+            >
+              {WIDGET_LANGUAGES.map((language) => (
+                <option key={language} value={language}>
+                  {TEAM_LANGUAGE_LABELS[language]}
+                </option>
+              ))}
+            </NativeSelect>
+          </SettingRow>
+        )}
+      </SettingGroup>
+
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface/60 px-5 py-3 shadow-[inset_0_1px_0_var(--card-highlight)]">
+        <p className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
+          <Sparkles className="h-3.5 w-3.5 text-status-ai" aria-hidden="true" />
+          Changes apply to new conversations once saved.
+        </p>
+        <Button onClick={handleSave} disabled={isSaving} className="ml-auto">
+          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
           {isSaving ? "Saving..." : "Save AI Settings"}
         </Button>
       </div>
-    </Card>
+    </div>
   );
 }

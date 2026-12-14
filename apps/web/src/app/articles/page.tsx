@@ -92,13 +92,13 @@ function ArticlesContent() {
   });
 
   const handleCreateArticle = useCallback(
-    async (visibility: "public" | "internal" = "public") => {
+    async (visibility: "public" | "internal" = "public", title?: string) => {
       if (!activeWorkspace?._id) {
         return;
       }
       const articleId = await createArticle({
         workspaceId: activeWorkspace._id,
-        title: "Untitled Article",
+        title: title?.trim() || "Untitled Article",
         content: "",
         visibility,
       });
@@ -118,7 +118,10 @@ function ArticlesContent() {
     }
 
     createQueryHandledRef.current = true;
-    void handleCreateArticle(createMode === "internal" ? "internal" : "public");
+    void handleCreateArticle(
+      createMode === "internal" ? "internal" : "public",
+      createMode === "article" ? (searchParams.get("title") ?? undefined) : undefined
+    );
   }, [activeWorkspace?._id, handleCreateArticle, searchParams]);
 
   const handleDeleteRequest = (id: ArticleEditorId, title: string) => {

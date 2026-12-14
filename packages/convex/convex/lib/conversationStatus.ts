@@ -17,6 +17,7 @@ export async function applyConversationStatus(
   const patch: Partial<Doc<"conversations">> = {
     status,
     updatedAt: now,
+    snoozedUntil: undefined,
   };
 
   if (status === "closed") {

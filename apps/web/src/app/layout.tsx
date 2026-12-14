@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "@answel/ui/globals.css";
+import { Toaster } from "@answel/ui";
 import { ConvexClientProvider } from "@/components/convex-provider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <ConvexClientProvider>{children}</ConvexClientProvider>
+        <Toaster />
       </body>
     </html>
   );

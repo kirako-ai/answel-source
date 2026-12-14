@@ -21,13 +21,13 @@ function assertNever(value: never, context: string): never {
 export function getOutboundMessageStatusBadgeClass(status: OutboundMessageStatus): string {
   switch (status) {
     case "active":
-      return "bg-green-100 text-green-800";
+      return "border border-status-open/30 bg-status-open/10 text-status-open";
     case "draft":
-      return "bg-gray-100 text-gray-800";
+      return "border border-border bg-surface-2 text-muted-foreground";
     case "paused":
-      return "bg-yellow-100 text-yellow-800";
+      return "border border-status-snoozed/30 bg-status-snoozed/10 text-status-snoozed";
     case "archived":
-      return "bg-red-100 text-red-800";
+      return "border border-status-error/30 bg-status-error/10 text-status-error";
   }
 
   return assertNever(status, "outbound message status");

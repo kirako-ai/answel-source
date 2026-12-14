@@ -81,9 +81,20 @@ describe("InboxMessageText, answers of the AI agent (#305)", () => {
         senderType: "bot",
         translation: { text: AI_EN },
       })
-    ).toBe(AI_EN);
+    ).toBe("Tracking is in Account > Orders. Source: How to track my order");
     expect(inboxPreviewText({ content: "Hi", senderType: "agent", translation: { text: "Salut" } })).toBe(
       "Hi"
     );
+  });
+
+  it("strips Markdown syntax from previews", () => {
+    const preview = (content: string) => inboxPreviewText({ content });
+    expect(preview("Open **Knowledge → Collections** now")).toBe("Open Knowledge → Collections now");
+    expect(preview("Go to `https://answel.com/docs`")).toBe("Go to https://answel.com/docs");
+    expect(preview("See [the guide](https://answel.com/g) and __this__")).toBe(
+      "See the guide and this"
+    );
+    expect(preview("# Title\n> quoted *text* and _more_")).toBe("Title quoted text and more");
+    expect(preview("keep snake_case_names and 2 * 3")).toBe("keep snake_case_names and 2 * 3");
   });
 });

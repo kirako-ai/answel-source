@@ -53,7 +53,7 @@ interface SeriesSettingsPanelProps {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h4 className="font-mono text-xs font-medium uppercase tracking-wider text-gray-500">
+    <h4 className="font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground">
       {children}
     </h4>
   );
@@ -72,15 +72,15 @@ export function SeriesSettingsPanel({
   return (
     <div className="space-y-6" data-testid="series-settings">
       <div>
-        <h3 className="font-medium">Series settings</h3>
-        <p className="text-sm text-gray-500">
+        <h3 className="font-medium text-foreground">Series settings</h3>
+        <p className="text-sm text-muted-foreground">
           When contacts enter the series, and when they leave it. Saved with the Save button.
         </p>
       </div>
 
       <section className="space-y-2">
         <SectionTitle>Entry triggers</SectionTitle>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-muted-foreground">
           A contact enters when one of these happens. Contacts are not enrolled when you activate
           the series, only on a trigger.
         </p>
@@ -99,7 +99,7 @@ export function SeriesSettingsPanel({
         return (
           <section key={section.key} className="space-y-2" data-testid={`series-${section.key}`}>
             <SectionTitle>{section.title}</SectionTitle>
-            <p className="text-xs text-gray-500">{section.help}</p>
+            <p className="text-xs text-muted-foreground">{section.help}</p>
             <AudienceRuleBuilder
               value={rules[section.key]}
               onChange={(rule) => onRuleChange(section.key, rule)}
@@ -108,7 +108,7 @@ export function SeriesSettingsPanel({
               toggleLabel={section.toggleLabel}
             />
             {problems.map((problem) => (
-              <p key={problem} className="text-xs text-red-700" role="alert">
+              <p key={problem} className="text-xs text-status-error" role="alert">
                 {problem}
               </p>
             ))}

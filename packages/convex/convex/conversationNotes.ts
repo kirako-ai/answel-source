@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authMutation, authQuery } from "./lib/authWrappers";
+import { enrichInboxConversations } from "./lib/inboxConversations";
 import { createError } from "./utils/errors";
 import {
   loadMentionNames,
@@ -162,5 +163,68 @@ export const remove = authMutation({
     }
     await ctx.db.delete(note._id);
     return null;
+  },
+});
+
+const DEFAULT_MENTIONS_LIMIT = 50;
+const MAX_MENTIONS_LIMIT = 100;
+const MENTIONS_CONVERSATION_SCAN = 300;
+
+/**
+ * Inbox "Mentions" view: conversations where the current member was mentioned with @ in an
+ * internal note (#187), most recent mention first. Same row shape as `conversations:listForInbox`.
+ *
+ * Kept in this member-only module so no visitor-facing module ever queries `conversationNotes`.
+ */
+export const listMentionedForCurrentUser = authQuery({
+  args: {
+    workspaceId: v.id("workspaces"),
+    limit: v.optional(v.number()),
+  },
+  permission: "conversations.read",
+  deniedResult: { conversations: [], nextCursor: null },
+  handler: async (ctx, args) => {
+    const limit = Math.min(
+      Math.max(args.limit ?? DEFAULT_MENTIONS_LIMIT, 1),
+      MAX_MENTIONS_LIMIT
+    );
+
+    const recentConversations = await ctx.db
+      .query("conversations")
+      .withIndex("by_last_message", (q) => q.eq("workspaceId", args.workspaceId))
+      .order("desc")
+      .take(MENTIONS_CONVERSATION_SCAN);
+
+    const lastMentionAt = new Map<string, number>();
+    await Promise.all(
+      recentConversations.map(async (conversation) => {
+        const notes = await ctx.db
+          .query("conversationNotes")
+          .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
+          .collect();
+        for (const note of notes) {
+          if (note.workspaceId !== args.workspaceId) continue;
+          if (!note.mentionedUserIds?.includes(ctx.user._id)) continue;
+          const key = conversation._id.toString();
+          lastMentionAt.set(key, Math.max(lastMentionAt.get(key) ?? 0, note.createdAt));
+        }
+      })
+    );
+
+    const mentioned = recentConversations
+      .filter((conversation) => lastMentionAt.has(conversation._id.toString()))
+      .sort(
+        (left, right) =>
+          (lastMentionAt.get(right._id.toString()) ?? 0) -
+          (lastMentionAt.get(left._id.toString()) ?? 0)
+      )
+      .slice(0, limit);
+
+    if (mentioned.length === 0) {
+      return { conversations: [], nextCursor: null };
+    }
+
+    const enriched = await enrichInboxConversations(ctx, mentioned);
+    return { conversations: enriched, nextCursor: null };
   },
 });

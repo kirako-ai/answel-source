@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useAuthOptional } from "@/contexts/AuthContext";
-import { Input } from "@answel/ui";
-import { Search, FileText, FolderOpen } from "lucide-react";
+import { FileText, FolderOpen } from "lucide-react";
 import Link from "next/link";
 import { useHelpCenterPageConvex } from "./hooks/useHelpCenterConvex";
 import { HelpPreviewSignInNotice } from "./HelpPreviewSignInNotice";
+import { HelpSearchBox } from "./HelpSearchBox";
+import { HighlightedText, getSearchSnippet } from "./HighlightedText";
 
 export default function HelpCenterPage() {
   const auth = useAuthOptional();
@@ -30,33 +31,25 @@ export default function HelpCenterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background">
-      <header className="bg-primary text-primary-foreground py-16">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="terminal-glow border-b border-border py-16">
         <div className="container mx-auto px-4 text-center">
-          <h1 className="text-4xl font-bold mb-4">Help Center</h1>
-          <p className="text-primary-foreground/80 mb-8 text-lg">Find answers to your questions</p>
-          <div className="max-w-xl mx-auto relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <Input
-              placeholder="Search for articles..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-12 py-3 text-lg bg-background text-gray-900"
-            />
-          </div>
+          <h1 className="mb-3 text-4xl font-bold tracking-tight">Help Center</h1>
+          <p className="mb-8 text-lg text-muted-foreground">Find answers to your questions</p>
+          <HelpSearchBox value={searchQuery} onChange={setSearchQuery} />
         </div>
       </header>
 
       <main className="container mx-auto px-4 py-12">
         {searchQuery.length >= 2 ? (
           <div>
-            <h2 className="text-xl font-semibold mb-6">
+            <h2 className="mb-6 text-xl font-semibold">
               Search results for &ldquo;{searchQuery}&rdquo;
             </h2>
             {searchResults?.length === 0 ? (
               <div className="text-center py-12">
-                <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                <p className="text-gray-500">No articles found</p>
+                <FileText className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+                <p className="text-muted-foreground">No articles found</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -64,11 +57,16 @@ export default function HelpCenterPage() {
                   <Link
                     key={article._id}
                     href={`/help/${article.slug}`}
-                    className="block bg-background border rounded-lg p-4 hover:shadow-md transition-shadow"
+                    className="terminal-card terminal-card-interactive block rounded-lg p-4"
                   >
-                    <h3 className="font-medium text-primary hover:underline">{article.title}</h3>
-                    <p className="text-gray-500 text-sm mt-1 line-clamp-2">
-                      {article.content.substring(0, 150)}...
+                    <h3 className="font-medium text-foreground">
+                      <HighlightedText text={article.title} query={searchQuery} />
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                      <HighlightedText
+                        text={getSearchSnippet(article.content, searchQuery)}
+                        query={searchQuery}
+                      />
                     </p>
                   </Link>
                 ))}
@@ -84,22 +82,22 @@ export default function HelpCenterPage() {
                     <Link
                       key={collection._id}
                       href={`/help?collection=${collection.slug}`}
-                      className="bg-background border rounded-lg p-6 hover:shadow-md transition-shadow"
+                      className="terminal-card terminal-card-interactive rounded-lg p-6"
                     >
                       <div className="flex items-center gap-4 mb-3">
-                        <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center text-2xl">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-surface-2 text-2xl">
                           {collection.icon || "📁"}
                         </div>
                         <div>
                           <h3 className="font-semibold text-lg">{collection.name}</h3>
-                          <p className="text-sm text-gray-500">
+                          <p className="text-sm text-muted-foreground">
                             {collection.publishedArticleCount} article
                             {collection.publishedArticleCount !== 1 ? "s" : ""}
                           </p>
                         </div>
                       </div>
                       {collection.description && (
-                        <p className="text-gray-600 text-sm">{collection.description}</p>
+                        <p className="text-sm text-muted-foreground">{collection.description}</p>
                       )}
                     </Link>
                   )
@@ -107,24 +105,24 @@ export default function HelpCenterPage() {
               </div>
             ) : (
               <div className="text-center py-12">
-                <FolderOpen className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                <h3 className="text-lg font-medium mb-2">No articles yet</h3>
-                <p className="text-gray-500">Check back soon for helpful articles</p>
+                <FolderOpen className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+                <h3 className="mb-2 text-lg font-medium">No articles yet</h3>
+                <p className="text-muted-foreground">Check back soon for helpful articles</p>
               </div>
             )}
 
             {publishedArticles && publishedArticles.length > 0 && (
               <div className="mt-12">
-                <h2 className="text-xl font-semibold mb-6">All Articles</h2>
+                <h2 className="mb-6 text-xl font-semibold">All Articles</h2>
                 <div className="space-y-3">
                   {publishedArticles.map(
                     (article: NonNullable<typeof publishedArticles>[number]) => (
                       <Link
                         key={article._id}
                         href={`/help/${article.slug}`}
-                        className="block bg-background border rounded-lg p-4 hover:shadow-md transition-shadow"
+                        className="terminal-card terminal-card-interactive block rounded-lg p-4"
                       >
-                        <h3 className="font-medium text-primary hover:underline">
+                        <h3 className="font-medium text-foreground">
                           {article.title}
                         </h3>
                       </Link>

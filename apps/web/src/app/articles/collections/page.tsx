@@ -3,7 +3,23 @@
 import { useState } from "react";
 import { appConfirm } from "@/lib/appConfirm";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button, Input } from "@answel/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  DataTableShell,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Input,
+  PageHeader,
+  Textarea,
+  type AlertProps,
+} from "@answel/ui";
 import {
   ArrowLeft,
   Plus,
@@ -70,6 +86,16 @@ type PageNotice = {
 };
 
 const ROOT_COLLECTION_KEY = "__root__";
+
+const NOTICE_VARIANT: Record<NoticeTone, NonNullable<AlertProps["variant"]>> = {
+  info: "default",
+  success: "success",
+  warning: "warning",
+  error: "destructive",
+};
+
+const selectClassName =
+  "h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground";
 
 const getFriendlyCollectionError = (error: unknown) => {
   const message = getErrorMessage(error, "Something went wrong. Please try again.");
@@ -342,252 +368,258 @@ export default function CollectionsPage() {
     }
   };
 
-  const noticeToneClassNames: Record<NoticeTone, string> = {
-    info: "border-blue-200 bg-blue-50 text-blue-800",
-    success: "border-green-200 bg-green-50 text-green-800",
-    warning: "border-amber-200 bg-amber-50 text-amber-800",
-    error: "border-red-200 bg-red-50 text-red-800",
-  };
-
   return (
-    <div className="container mx-auto py-8 px-4">
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-4">
-          <Link href="/articles">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Articles
+    <div className="container mx-auto space-y-6 px-4 py-8">
+      <PageHeader
+        eyebrow="HELP CENTER"
+        title="Collections"
+        description="Organize your articles into categories"
+        actions={
+          <>
+            <Link href="/articles">
+              <Button variant="outline" size="sm">
+                <ArrowLeft className="h-4 w-4" />
+                Back to Articles
+              </Button>
+            </Link>
+            <Button onClick={() => handleOpenModal()}>
+              <Plus className="h-4 w-4" />
+              New Collection
             </Button>
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold">Collections</h1>
-            <p className="text-gray-500">Organize your articles into categories</p>
-          </div>
-        </div>
-        <Button onClick={() => handleOpenModal()}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Collection
-        </Button>
-      </div>
+          </>
+        }
+      />
 
       {notice && (
-        <div
-          className={`mb-4 flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${noticeToneClassNames[notice.tone]}`}
-        >
+        <Alert variant={NOTICE_VARIANT[notice.tone]}>
           {notice.tone === "success" ? (
-            <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
+            <CheckCircle2 />
           ) : notice.tone === "error" ? (
-            <CircleAlert className="h-4 w-4 mt-0.5 shrink-0" />
+            <CircleAlert />
           ) : (
-            <Info className="h-4 w-4 mt-0.5 shrink-0" />
+            <Info />
           )}
-          <p>{notice.message}</p>
-        </div>
+          <AlertDescription className="text-foreground">{notice.message}</AlertDescription>
+        </Alert>
       )}
 
       {collections?.length === 0 ? (
-        <div className="text-center py-12 border rounded-lg bg-background">
-          <FolderOpen className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-          <h3 className="text-lg font-medium mb-2">No collections yet</h3>
-          <p className="text-gray-500 mb-4">Create collections to organize your articles</p>
-          <Button onClick={() => handleOpenModal()}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Collection
-          </Button>
-        </div>
+        <EmptyState
+          icon={<FolderOpen />}
+          title="No collections yet"
+          description="Create collections to organize your articles"
+          action={
+            <Button onClick={() => handleOpenModal()}>
+              <Plus className="h-4 w-4" />
+              Create Collection
+            </Button>
+          }
+        />
       ) : (
-        <div className="border rounded-lg bg-background overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b">
-                <tr>
-                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">
-                    Collection
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Parent</th>
-                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">
-                    Children
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">
-                    Articles
-                  </th>
-                  <th className="px-4 py-3 w-[120px]"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {flattenedCollections.map((row) => (
-                  <tr key={row.collection._id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <div
-                        className="flex items-start gap-3"
-                        style={{ paddingLeft: `${row.depth * 20}px` }}
-                      >
-                        {row.depth > 0 && (
-                          <CornerDownRight className="h-4 w-4 mt-1 text-gray-400 shrink-0" />
-                        )}
-                        <div className="w-9 h-9 bg-primary/10 rounded-lg flex items-center justify-center text-base shrink-0">
-                          {row.collection.icon || "📁"}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-medium text-gray-900 truncate">
-                            {row.collection.name}
+        <DataTableShell>
+          <table>
+            <thead>
+              <tr>
+                <th>Collection</th>
+                <th>Parent</th>
+                <th>Children</th>
+                <th>Articles</th>
+                <th className="w-[120px]" />
+              </tr>
+            </thead>
+            <tbody>
+              {flattenedCollections.map((row) => (
+                <tr key={row.collection._id}>
+                  <td>
+                    <div
+                      className="flex items-start gap-3"
+                      style={{ paddingLeft: `${row.depth * 20}px` }}
+                    >
+                      {row.depth > 0 && (
+                        <CornerDownRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-base">
+                        {row.collection.icon || "📁"}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">{row.collection.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">{row.path}</p>
+                        {row.collection.description && (
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                            {row.collection.description}
                           </p>
-                          <p className="text-xs text-gray-500 truncate">{row.path}</p>
-                          {row.collection.description && (
-                            <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                              {row.collection.description}
-                            </p>
-                          )}
-                        </div>
+                        )}
                       </div>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">{row.parentName}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">{row.childCount}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {row.collection.articleCount}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1 justify-end">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenModal(row.collection)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(row.collection)}
-                          className="text-red-600 hover:text-red-700"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                    </div>
+                  </td>
+                  <td className="text-muted-foreground">{row.parentName}</td>
+                  <td className="text-muted-foreground">{row.childCount}</td>
+                  <td className="text-muted-foreground">{row.collection.articleCount}</td>
+                  <td>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleOpenModal(row.collection)}
+                        aria-label={`Edit ${row.collection.name}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDelete(row.collection)}
+                        className="text-destructive hover:text-destructive"
+                        aria-label={`Delete ${row.collection.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </DataTableShell>
       )}
 
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-background rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4">
-              {editingId ? "Edit Collection" : "New Collection"}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                <Input
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="Collection name"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Optional description"
-                  className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                  rows={3}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Parent Collection
-                </label>
-                <select
-                  value={formData.parentId}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      parentId: e.target.value as Id<"collections"> | "",
-                    })
-                  }
-                  className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="">Root</option>
-                  {availableParentRows.map((row) => (
-                    <option key={row.collection._id} value={row.collection._id}>
-                      {row.path}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-gray-500">
-                  Choose Root for a top-level collection.
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if (!open) handleCloseModal();
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingId ? "Edit Collection" : "New Collection"}</DialogTitle>
+            <DialogDescription>
+              Name the collection and choose where it sits in the help center.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-foreground" htmlFor="collection-name">
+                Name
+              </label>
+              <Input
+                id="collection-name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="Collection name"
+                required
+              />
+            </div>
+            <div>
+              <label
+                className="mb-1 block text-sm font-medium text-foreground"
+                htmlFor="collection-description"
+              >
+                Description
+              </label>
+              <Textarea
+                id="collection-description"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="Optional description"
+                className="border-border bg-surface text-foreground"
+                rows={3}
+              />
+            </div>
+            <div>
+              <label
+                className="mb-1 block text-sm font-medium text-foreground"
+                htmlFor="collection-parent"
+              >
+                Parent Collection
+              </label>
+              <select
+                id="collection-parent"
+                value={formData.parentId}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    parentId: e.target.value as Id<"collections"> | "",
+                  })
+                }
+                className={selectClassName}
+              >
+                <option value="">Root</option>
+                {availableParentRows.map((row) => (
+                  <option key={row.collection._id} value={row.collection._id}>
+                    {row.path}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Choose Root for a top-level collection.
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-foreground" htmlFor="collection-icon">
+                Icon (emoji)
+              </label>
+              <Input
+                id="collection-icon"
+                value={formData.icon}
+                onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
+                placeholder="📁"
+                maxLength={2}
+              />
+            </div>
+            {editingId && (
+              <fieldset className="space-y-3" data-testid="collection-translations">
+                <legend className="mb-1 block text-sm font-medium text-foreground">
+                  Translations
+                </legend>
+                <p className="text-xs text-muted-foreground">
+                  Shown to visitors reading the help center in that language. Leave empty to use
+                  the name above.
                 </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Icon (emoji)</label>
-                <Input
-                  value={formData.icon}
-                  onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
-                  placeholder="📁"
-                  maxLength={2}
-                />
-              </div>
-              {editingId && (
-                <fieldset className="space-y-3" data-testid="collection-translations">
-                  <legend className="block text-sm font-medium text-gray-700 mb-1">
-                    Translations
-                  </legend>
-                  <p className="text-xs text-gray-500">
-                    Shown to visitors reading the help center in that language. Leave empty to use
-                    the name above.
-                  </p>
-                  {COLLECTION_LANGUAGES.filter(
-                    ({ value }) => value !== (workspace?.helpCenterDefaultLanguage ?? "en")
-                  ).map(({ value, label }) => (
-                    <div key={value} className="grid gap-2 sm:grid-cols-2">
-                      <Input
-                        aria-label={`Name in ${label}`}
-                        value={translationFields[value]?.name ?? ""}
-                        onChange={(e) =>
-                          setTranslationFields((current) => ({
-                            ...current,
-                            [value]: {
-                              name: e.target.value,
-                              description: current[value]?.description ?? "",
-                            },
-                          }))
-                        }
-                        placeholder={`Name in ${label}`}
-                      />
-                      <Input
-                        aria-label={`Description in ${label}`}
-                        value={translationFields[value]?.description ?? ""}
-                        onChange={(e) =>
-                          setTranslationFields((current) => ({
-                            ...current,
-                            [value]: {
-                              name: current[value]?.name ?? "",
-                              description: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder={`Description in ${label}`}
-                      />
-                    </div>
-                  ))}
-                </fieldset>
-              )}
-              <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="outline" onClick={handleCloseModal}>
-                  Cancel
-                </Button>
-                <Button type="submit">{editingId ? "Save Changes" : "Create Collection"}</Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                {COLLECTION_LANGUAGES.filter(
+                  ({ value }) => value !== (workspace?.helpCenterDefaultLanguage ?? "en")
+                ).map(({ value, label }) => (
+                  <div key={value} className="grid gap-2 sm:grid-cols-2">
+                    <Input
+                      aria-label={`Name in ${label}`}
+                      value={translationFields[value]?.name ?? ""}
+                      onChange={(e) =>
+                        setTranslationFields((current) => ({
+                          ...current,
+                          [value]: {
+                            name: e.target.value,
+                            description: current[value]?.description ?? "",
+                          },
+                        }))
+                      }
+                      placeholder={`Name in ${label}`}
+                    />
+                    <Input
+                      aria-label={`Description in ${label}`}
+                      value={translationFields[value]?.description ?? ""}
+                      onChange={(e) =>
+                        setTranslationFields((current) => ({
+                          ...current,
+                          [value]: {
+                            name: current[value]?.name ?? "",
+                            description: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder={`Description in ${label}`}
+                    />
+                  </div>
+                ))}
+              </fieldset>
+            )}
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={handleCloseModal}>
+                Cancel
+              </Button>
+              <Button type="submit">{editingId ? "Save Changes" : "Create Collection"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

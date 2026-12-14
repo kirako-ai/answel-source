@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, Input } from "@answel/ui";
-import { Download, Trash2 } from "lucide-react";
+import { Alert, AlertDescription, Button, Input, SettingGroup, SettingRow } from "@answel/ui";
+import { Database, Download, TriangleAlert, Trash2 } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { appConfirm } from "@/lib/appConfirm";
 import { downloadJson } from "@/lib/downloadJson";
@@ -77,51 +77,72 @@ export function WorkspaceDataSection({
   };
 
   return (
-    <Card className="p-6 space-y-6">
-      <div className="space-y-2">
-        <h3 className="font-medium">Export workspace data</h3>
-        <p className="text-sm text-muted-foreground">
-          Download contacts, conversations with their messages, tickets, content and settings as one
-          JSON file.
-        </p>
-        <Button
-          variant="outline"
-          onClick={startExport}
-          disabled={step !== null}
-          data-testid="workspace-data-export"
+    <div className="space-y-6">
+      <SettingGroup
+        icon={<Database />}
+        title="Workspace data"
+        description="Your data stays yours: take a full copy at any time."
+      >
+        <SettingRow
+          label="Export workspace data"
+          description="Download contacts, conversations with their messages, tickets, content and settings as one JSON file."
         >
-          <Download className="h-4 w-4 mr-2" />
-          {step ? `Exporting ${step.table ?? ""}...` : "Export data (JSON)"}
-        </Button>
-      </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={startExport}
+            disabled={step !== null}
+            data-testid="workspace-data-export"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {step ? `Exporting ${step.table ?? ""}...` : "Export data (JSON)"}
+          </Button>
+        </SettingRow>
+      </SettingGroup>
 
       {isOwner && (
-        <div className="space-y-2 border-t pt-6">
-          <h3 className="font-medium text-destructive">Delete workspace</h3>
-          <p className="text-sm text-muted-foreground">
-            Type the workspace name, <strong>{workspaceName}</strong>, to confirm.
-          </p>
-          <div className="flex gap-2">
-            <Input
-              value={confirmName}
-              onChange={(event) => setConfirmName(event.target.value)}
-              placeholder={workspaceName}
-              className="flex-1"
-              data-testid="workspace-delete-confirm-name"
-            />
-            <Button
-              variant="destructive"
-              onClick={() => void handleDelete()}
-              disabled={isDeleting || confirmName.trim() !== workspaceName.trim()}
-              data-testid="workspace-delete"
+        <SettingGroup
+          icon={<TriangleAlert />}
+          title="Delete workspace"
+          description="Deletes every conversation, contact, file and setting for good, and cancels the subscription."
+          className="border-status-error/30"
+        >
+          <div className="space-y-3 px-5 py-4">
+            <label
+              htmlFor="workspace-delete-confirm-name"
+              className="block text-sm text-muted-foreground"
             >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {isDeleting ? "Deleting..." : "Delete workspace"}
-            </Button>
+              Type the workspace name, <strong className="text-foreground">{workspaceName}</strong>,
+              to confirm.
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="workspace-delete-confirm-name"
+                value={confirmName}
+                onChange={(event) => setConfirmName(event.target.value)}
+                placeholder={workspaceName}
+                className="flex-1"
+                autoComplete="off"
+                data-testid="workspace-delete-confirm-name"
+              />
+              <Button
+                variant="destructive"
+                onClick={() => void handleDelete()}
+                disabled={isDeleting || confirmName.trim() !== workspaceName.trim()}
+                data-testid="workspace-delete"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {isDeleting ? "Deleting..." : "Delete workspace"}
+              </Button>
+            </div>
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">{error}</AlertDescription>
+              </Alert>
+            )}
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-        </div>
+        </SettingGroup>
       )}
-    </Card>
+    </div>
   );
 }

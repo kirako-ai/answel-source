@@ -1033,8 +1033,8 @@ Release readiness combines functional quality checks with security and operation
 
     if (existingSettings) {
       await ctx.db.patch(existingSettings._id, {
-        primaryColor: "#792cd4",
-        backgroundColor: "#792cd4",
+        primaryColor: "#0a0a0a",
+        backgroundColor: "#0a0a0a",
         welcomeMessage:
           "Hey there! Welcome to answel — the open-source customer messaging platform. Ask us anything or explore the widget features.",
         launcherPosition: "right",
@@ -1043,8 +1043,8 @@ Release readiness combines functional quality checks with security and operation
     } else {
       await ctx.db.insert("messengerSettings", {
         workspaceId,
-        primaryColor: "#792cd4",
-        backgroundColor: "#792cd4",
+        primaryColor: "#0a0a0a",
+        backgroundColor: "#0a0a0a",
         themeMode: "light",
         launcherPosition: "right",
         launcherSideSpacing: 20,

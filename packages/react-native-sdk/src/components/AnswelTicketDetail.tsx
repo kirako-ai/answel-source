@@ -27,7 +27,7 @@ interface AnswelTicketDetailProps {
 }
 
 const STATUS_COLORS: Record<TicketStatus, string> = {
-  submitted: "#792cd4",
+  submitted: "#0a0a0a",
   in_progress: "#F59E0B",
   waiting_on_customer: "#8B5CF6",
   resolved: "#10B981",
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 16,
-    color: "#792cd4",
+    color: "#0a0a0a",
     fontWeight: "500",
   },
   scrollView: {
@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
   sendButton: {
-    backgroundColor: "#792cd4",
+    backgroundColor: "#0a0a0a",
     borderRadius: 20,
     paddingHorizontal: 20,
     paddingVertical: 10,

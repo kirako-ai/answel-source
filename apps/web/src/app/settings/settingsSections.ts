@@ -1,36 +1,39 @@
-export type SettingsCategoryId =
-  | "workspace-access"
-  | "security"
-  | "messenger-experience"
-  | "automation-ai"
-  | "notifications"
-  | "integrations-channels";
+export type SettingsCategoryId = "workspace" | "channels" | "security-prefs";
 
-export type SettingsSectionId =
+export type CoreSettingsSectionId =
   | "workspace"
+  | "team-members"
   | "billing"
   | "data-privacy"
-  | "team-members"
+  | "messenger"
+  | "email"
+  | "security"
+  | "audit-logs"
+  | "notifications";
+
+export type LegacySettingsSectionId =
   | "signup-auth"
   | "allowed-origins"
   | "help-center-access"
-  | "security"
   | "messenger-customization"
   | "messenger-home"
   | "automation"
   | "ai-agent"
-  | "notifications"
+  | "visitor-agent"
   | "email-channel"
   | "email-domains"
   | "api-keys"
   | "webhooks"
   | "connected-apps"
   | "push-credentials"
+  | "mobile-push"
   | "mobile-devices"
   | "installations";
 
+export type SettingsSectionId = CoreSettingsSectionId | LegacySettingsSectionId;
+
 export interface SettingsSectionConfig {
-  id: SettingsSectionId;
+  id: CoreSettingsSectionId;
   label: string;
   description: string;
   category: SettingsCategoryId;
@@ -40,13 +43,18 @@ export interface SettingsSectionConfig {
   mobileOrder: number;
 }
 
+export interface SettingsMovedNotice {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+  actionLabel: string;
+}
+
 export const SETTINGS_CATEGORY_LABELS: Record<SettingsCategoryId, string> = {
-  "workspace-access": "Workspace & Access",
-  security: "Security",
-  "messenger-experience": "Messenger Experience",
-  "automation-ai": "Automation & AI",
-  notifications: "Notifications",
-  "integrations-channels": "Integrations & Channels",
+  workspace: "Workspace",
+  channels: "Channels",
+  "security-prefs": "Security & prefs",
 };
 
 export const SETTINGS_SECTION_CONFIG: SettingsSectionConfig[] = [
@@ -54,220 +62,213 @@ export const SETTINGS_SECTION_CONFIG: SettingsSectionConfig[] = [
     id: "workspace",
     label: "Workspace",
     description: "Name, ID, and workspace identity details",
-    category: "workspace-access",
+    category: "workspace",
     keywords: ["workspace", "id", "identity", "name"],
     defaultExpanded: true,
     priority: 1,
     mobileOrder: 1,
   },
   {
-    id: "billing",
-    label: "Billing",
-    description: "Trial, subscription, payment method, and invoices",
-    category: "workspace-access",
-    keywords: ["billing", "subscription", "trial", "plan", "invoice", "payment", "stripe"],
-    defaultExpanded: false,
-    priority: 15,
-    mobileOrder: 15,
-  },
-  {
-    id: "data-privacy",
-    label: "Data & Privacy",
-    description: "Export all workspace data or delete the workspace",
-    category: "workspace-access",
-    keywords: ["data", "privacy", "export", "delete", "gdpr", "rgpd", "erase", "json"],
-    defaultExpanded: false,
-    priority: 16,
-    mobileOrder: 16,
-  },
-  {
     id: "team-members",
-    label: "Team Members",
+    label: "Team",
     description: "Invite teammates and manage member roles",
-    category: "workspace-access",
+    category: "workspace",
     keywords: ["team", "members", "invite", "roles", "ownership"],
     defaultExpanded: false,
     priority: 2,
     mobileOrder: 2,
   },
   {
-    id: "signup-auth",
-    label: "Signup & Authentication",
-    description: "Control signup mode and authentication methods",
-    category: "workspace-access",
-    keywords: ["signup", "auth", "otp", "google", "github", "apple", "domains"],
+    id: "billing",
+    label: "Billing",
+    description: "Trial, subscription, payment method, and invoices",
+    category: "workspace",
+    keywords: ["billing", "subscription", "trial", "plan", "invoice", "payment", "stripe"],
     defaultExpanded: false,
     priority: 3,
     mobileOrder: 3,
   },
   {
-    id: "allowed-origins",
-    label: "Allowed Origins",
-    description: "Restrict widget embedding domains",
-    category: "workspace-access",
-    keywords: ["origin", "domain", "cors", "embedding", "widget"],
+    id: "data-privacy",
+    label: "Data & Privacy",
+    description: "Export all workspace data or delete the workspace",
+    category: "workspace",
+    keywords: ["data", "privacy", "export", "delete", "gdpr", "rgpd", "erase", "json"],
     defaultExpanded: false,
     priority: 4,
     mobileOrder: 4,
   },
   {
-    id: "help-center-access",
-    label: "Help Center Access",
-    description: "Set public vs restricted Help Center access",
-    category: "workspace-access",
-    keywords: ["help center", "public", "restricted", "articles"],
+    id: "messenger",
+    label: "Messenger & Home",
+    description: "Branding, theme, launcher, home cards, and live preview",
+    category: "channels",
+    keywords: ["messenger", "home", "branding", "theme", "launcher", "colors", "welcome", "cards"],
     defaultExpanded: false,
     priority: 5,
     mobileOrder: 5,
   },
   {
-    id: "security",
-    label: "Security",
-    description: "Identity verification, sessions, and audit retention",
-    category: "security",
-    keywords: ["security", "hmac", "identity", "sessions", "audit"],
+    id: "email",
+    label: "Email & Domains",
+    description: "Inbox email, sending domains, and campaign senders",
+    category: "channels",
+    keywords: [
+      "email",
+      "domain",
+      "dns",
+      "spf",
+      "dkim",
+      "forwarding",
+      "signature",
+      "sender",
+      "campaign",
+    ],
     defaultExpanded: false,
     priority: 6,
     mobileOrder: 6,
   },
   {
-    id: "messenger-customization",
-    label: "Messenger Customization",
-    description: "Branding, theme, launcher, and language preferences",
-    category: "messenger-experience",
-    keywords: ["messenger", "branding", "theme", "launcher", "colors"],
+    id: "security",
+    label: "Security & Auth",
+    description: "Identity verification, signup, sessions, and allowed origins",
+    category: "security-prefs",
+    keywords: [
+      "security",
+      "signup",
+      "auth",
+      "otp",
+      "hmac",
+      "identity",
+      "sessions",
+      "origin",
+      "domain",
+      "cors",
+    ],
     defaultExpanded: false,
     priority: 7,
     mobileOrder: 7,
   },
   {
-    id: "messenger-home",
-    label: "Messenger Home",
-    description: "Configure home cards and default landing experience",
-    category: "messenger-experience",
-    keywords: ["home", "cards", "welcome", "default space"],
+    id: "audit-logs",
+    label: "Audit Logs",
+    description: "Security events for this workspace",
+    category: "security-prefs",
+    keywords: ["audit", "logs", "history", "security", "export"],
     defaultExpanded: false,
     priority: 8,
     mobileOrder: 8,
   },
   {
-    id: "automation",
-    label: "Automation",
-    description: "Tune self-serve and conversation automation toggles",
-    category: "automation-ai",
-    keywords: ["automation", "self-serve", "csat", "reply time"],
+    id: "notifications",
+    label: "Notifications",
+    description: "Manage personal and workspace notification defaults",
+    category: "security-prefs",
+    keywords: ["notifications", "email", "push", "sound", "browser"],
     defaultExpanded: false,
     priority: 9,
     mobileOrder: 9,
   },
-  {
-    id: "ai-agent",
-    label: "AI Agent",
-    description: "Configure AI responses, model, and handoff behavior",
-    category: "automation-ai",
-    keywords: [
-      "ai",
-      "agent",
-      "model",
-      "handoff",
-      "suggestions",
-      "visitor",
-      "lead",
-      "booking",
-      "website",
-    ],
-    defaultExpanded: false,
-    priority: 10,
-    mobileOrder: 10,
-  },
-  {
-    id: "notifications",
-    label: "Notifications",
-    description: "Manage personal and workspace notification defaults",
-    category: "notifications",
-    keywords: ["notifications", "email", "push", "sound", "browser"],
-    defaultExpanded: false,
-    priority: 11,
-    mobileOrder: 11,
-  },
-  {
-    id: "email-channel",
-    label: "Email Channel",
-    description: "Set forwarding and outbound email behavior",
-    category: "integrations-channels",
-    keywords: ["email", "channel", "forwarding", "signature", "from"],
-    defaultExpanded: false,
-    priority: 12,
-    mobileOrder: 12,
-  },
-  {
-    id: "email-domains",
-    label: "Email Domains",
-    description: "Sending domain and sender of campaigns and series",
-    category: "integrations-channels",
-    keywords: ["email", "domain", "dns", "spf", "dkim", "sender", "campaign", "unsubscribe"],
-    defaultExpanded: false,
-    priority: 12,
-    mobileOrder: 12,
-  },
-  {
-    id: "api-keys",
-    label: "API keys",
-    description: "Keys for the answel API and AI agents",
-    category: "integrations-channels",
-    keywords: ["api", "key", "token", "developer", "mcp", "agent", "integration"],
-    defaultExpanded: false,
-    priority: 12,
-    mobileOrder: 12,
-  },
-  {
-    id: "webhooks",
-    label: "Webhooks",
-    description: "Events sent to your server as they happen",
-    category: "integrations-channels",
-    keywords: ["webhook", "event", "developer", "integration", "crm", "signature", "endpoint"],
-    defaultExpanded: false,
-    priority: 12,
-    mobileOrder: 12,
-  },
-  {
-    id: "connected-apps",
-    label: "Connected apps",
-    description: "Apps connected with OAuth, such as claude.ai or ChatGPT",
-    category: "integrations-channels",
-    keywords: ["oauth", "mcp", "claude", "chatgpt", "connector", "agent", "app", "integration"],
-    defaultExpanded: false,
-    priority: 12,
-    mobileOrder: 12,
-  },
-  {
-    id: "push-credentials",
-    label: "Mobile Push",
-    description: "Firebase (FCM) and Apple (APNs) credentials for native SDK push notifications",
-    category: "integrations-channels",
-    keywords: ["push", "fcm", "apns", "firebase", "apple", "ios", "android", "sdk", "notifications"],
-    defaultExpanded: false,
-    priority: 13,
-    mobileOrder: 13,
-  },
-  {
-    id: "mobile-devices",
-    label: "Connected Mobile Devices",
-    description: "View SDK-connected devices and push token stats",
-    category: "integrations-channels",
-    keywords: ["mobile", "sdk", "devices", "push"],
-    defaultExpanded: false,
-    priority: 13,
-    mobileOrder: 13,
-  },
-  {
-    id: "installations",
-    label: "Installations",
-    description: "Find setup guides in the onboarding workspace",
-    category: "integrations-channels",
-    keywords: ["install", "widget", "sdk", "onboarding", "setup"],
-    defaultExpanded: false,
-    priority: 14,
-    mobileOrder: 14,
-  },
 ];
+
+const CORE_ALIASES: Record<string, { sectionId: CoreSettingsSectionId; scrollId: string }> = {
+  workspace: { sectionId: "workspace", scrollId: "workspace" },
+  billing: { sectionId: "billing", scrollId: "billing" },
+  "data-privacy": { sectionId: "data-privacy", scrollId: "data-privacy" },
+  "team-members": { sectionId: "team-members", scrollId: "team-members" },
+  team: { sectionId: "team-members", scrollId: "team-members" },
+  messenger: { sectionId: "messenger", scrollId: "messenger" },
+  "messenger-customization": { sectionId: "messenger", scrollId: "messenger-customization" },
+  "messenger-home": { sectionId: "messenger", scrollId: "messenger-home" },
+  email: { sectionId: "email", scrollId: "email" },
+  "email-channel": { sectionId: "email", scrollId: "email-channel" },
+  "email-domains": { sectionId: "email", scrollId: "email-domains" },
+  security: { sectionId: "security", scrollId: "security" },
+  "signup-auth": { sectionId: "security", scrollId: "signup-auth" },
+  "allowed-origins": { sectionId: "security", scrollId: "allowed-origins" },
+  "audit-logs": { sectionId: "audit-logs", scrollId: "audit-logs" },
+  notifications: { sectionId: "notifications", scrollId: "notifications" },
+};
+
+const MOVED: Record<string, Omit<SettingsMovedNotice, "id">> = {
+  "ai-agent": {
+    title: "AI Agent has a dedicated hub",
+    description:
+      "Sources, confidence, handoff, and the visitor agent now live on the AI Agent page.",
+    href: "/ai-agent",
+    actionLabel: "Open AI Agent",
+  },
+  "visitor-agent": {
+    title: "Visitor agent has a dedicated hub",
+    description: "Visitor qualification now lives with the AI Agent.",
+    href: "/ai-agent",
+    actionLabel: "Open AI Agent",
+  },
+  automation: {
+    title: "Automation moved with the AI Agent",
+    description: "Self-serve and workflow toggles now live on the AI Agent page.",
+    href: "/ai-agent",
+    actionLabel: "Open AI Agent",
+  },
+  "api-keys": {
+    title: "API keys moved to Developers",
+    description: "Keys for the answel API now live in the Developers hub.",
+    href: "/developers",
+    actionLabel: "Open Developers",
+  },
+  webhooks: {
+    title: "Webhooks moved to Developers",
+    description: "Event delivery now lives in the Developers hub.",
+    href: "/developers",
+    actionLabel: "Open Developers",
+  },
+  "connected-apps": {
+    title: "Connected apps moved to Developers",
+    description: "OAuth apps such as claude.ai or ChatGPT now live in the Developers hub.",
+    href: "/developers",
+    actionLabel: "Open Developers",
+  },
+  "push-credentials": {
+    title: "Mobile push moved to Developers",
+    description: "Firebase and Apple push credentials now live in the Developers hub.",
+    href: "/developers",
+    actionLabel: "Open Developers",
+  },
+  "mobile-push": {
+    title: "Mobile push moved to Developers",
+    description: "Firebase and Apple push credentials now live in the Developers hub.",
+    href: "/developers",
+    actionLabel: "Open Developers",
+  },
+  "mobile-devices": {
+    title: "Mobile devices moved to Developers",
+    description: "SDK-connected devices now live in the Developers hub.",
+    href: "/developers",
+    actionLabel: "Open Developers",
+  },
+  installations: {
+    title: "Install guides moved to Developers",
+    description: "Widget and SDK setup now live in the Developers hub.",
+    href: "/developers",
+    actionLabel: "Open Developers",
+  },
+  "help-center-access": {
+    title: "Help Center access moved to Knowledge",
+    description: "The public address and who can read it now live with the help center site.",
+    href: "/knowledge?tab=site",
+    actionLabel: "Open Knowledge",
+  },
+};
+
+export function resolveSettingsLocation(
+  raw: string
+):
+  | { kind: "section"; sectionId: CoreSettingsSectionId; scrollId: string }
+  | { kind: "moved"; notice: SettingsMovedNotice }
+  | null {
+  const alias = CORE_ALIASES[raw];
+  if (alias) return { kind: "section", ...alias };
+  const moved = MOVED[raw];
+  if (moved) return { kind: "moved", notice: { id: raw, ...moved } };
+  return null;
+}

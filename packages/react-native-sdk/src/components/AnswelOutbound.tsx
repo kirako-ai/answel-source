@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#792cd4",
+    backgroundColor: "#0a0a0a",
     paddingTop: 48,
     paddingBottom: 12,
     paddingHorizontal: 16,
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
   },
   postButtonPrimary: {
-    backgroundColor: "#792cd4",
+    backgroundColor: "#0a0a0a",
   },
   postButtonText: {
     fontSize: 15,
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chatButton: {
-    backgroundColor: "#792cd4",
+    backgroundColor: "#0a0a0a",
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 20,

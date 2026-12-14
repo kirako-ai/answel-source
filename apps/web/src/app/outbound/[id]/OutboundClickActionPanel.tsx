@@ -29,12 +29,12 @@ export function OutboundClickActionPanel({
   setClickActionForm,
 }: OutboundClickActionPanelProps) {
   return (
-    <div className="bg-background border rounded-lg p-6">
-      <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+    <div className="terminal-card rounded-2xl border border-border bg-surface p-6">
+      <h2 className="mb-4 flex items-center gap-2 text-lg font-medium text-foreground">
         <MousePointerClick className="h-5 w-5" />
         Click Action
       </h2>
-      <p className="text-sm text-gray-500 mb-4">
+      <p className="mb-4 text-sm text-muted-foreground">
         Choose what happens when a visitor clicks the message body.
       </p>
       <div className="space-y-4">
@@ -48,7 +48,7 @@ export function OutboundClickActionPanel({
                 type: e.target.value as MessageClickActionType,
               }))
             }
-            className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+            className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             {CLICK_ACTION_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -80,7 +80,7 @@ export function OutboundClickActionPanel({
             <select
               value={clickActionForm.tabId}
               onChange={(e) => setClickActionForm((prev) => ({ ...prev, tabId: e.target.value }))}
-              className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="">Select a tab...</option>
               {WIDGET_TAB_OPTIONS.map((option) => (
@@ -100,7 +100,7 @@ export function OutboundClickActionPanel({
               onChange={(e) =>
                 setClickActionForm((prev) => ({ ...prev, articleId: e.target.value }))
               }
-              className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="">Select an article...</option>
               {articles?.map((article) => (

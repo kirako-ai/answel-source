@@ -26,6 +26,10 @@ export const authWorkspaceTables = {
   workspaces: defineTable({
     name: v.string(),
     createdAt: v.number(),
+    // Workspace logo shown in the app (settings > workspace). The file stays in Convex storage
+    // so it can be deleted when replaced or removed.
+    logoUrl: v.optional(v.string()),
+    logoStorageId: v.optional(v.id("_storage")),
     allowedOrigins: v.optional(v.array(v.string())),
     helpCenterAccessPolicy: v.optional(v.union(v.literal("public"), v.literal("restricted"))),
     // Public help center identifier: help.answel.com/<helpCenterSlug> (#188). Unique.

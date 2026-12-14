@@ -9,20 +9,26 @@ import {
   type StagedSupportAttachment,
   type SupportAttachmentDescriptor,
 } from "@answel/web-shared";
-import { Button, Card, Input } from "@answel/ui";
 import {
-  ArrowLeft,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  User,
-  Send,
-  Lock,
-  Unlock,
-  MessageSquare,
-  Paperclip,
-  X,
-} from "lucide-react";
+  Alert,
+  Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+  cn,
+} from "@answel/ui";
+import { ArrowLeft, CheckCircle2, User, Lock, MessageSquare, Paperclip, X } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -34,30 +40,15 @@ import { MentionPicker, mentionFieldProps } from "@/components/mentions/MentionP
 import { MentionText } from "@/components/mentions/MentionText";
 import { useMentionAutocomplete } from "@/components/mentions/useMentionAutocomplete";
 import { InboxMessageText } from "../../inbox/InboxMessageText";
-
-type TicketStatus = "submitted" | "in_progress" | "waiting_on_customer" | "resolved";
-type TicketPriority = "low" | "normal" | "high" | "urgent";
-
-const statusConfig: Record<
-  TicketStatus,
-  { label: string; color: string; icon: React.ElementType }
-> = {
-  submitted: { label: "Submitted", color: "bg-primary/10 text-primary", icon: Clock },
-  in_progress: { label: "In Progress", color: "bg-yellow-100 text-yellow-700", icon: AlertCircle },
-  waiting_on_customer: {
-    label: "Waiting on Customer",
-    color: "bg-purple-100 text-purple-700",
-    icon: User,
-  },
-  resolved: { label: "Resolved", color: "bg-green-100 text-green-700", icon: CheckCircle2 },
-};
-
-const priorityConfig: Record<TicketPriority, { label: string; color: string }> = {
-  low: { label: "Low", color: "bg-gray-100 text-gray-600" },
-  normal: { label: "Normal", color: "bg-primary/10 text-primary" },
-  high: { label: "High", color: "bg-orange-100 text-orange-700" },
-  urgent: { label: "Urgent", color: "bg-red-100 text-red-600" },
-};
+import { SharedComposer } from "@/components/SharedComposer";
+import {
+  TICKET_PRIORITY_OPTIONS,
+  TICKET_STATUS_OPTIONS,
+  TicketPriorityTag,
+  TicketStatusBadge,
+  type TicketPriority,
+  type TicketStatus,
+} from "../ticketUi";
 
 function renderAttachmentRow(attachment: SupportAttachmentDescriptor): React.JSX.Element {
   const content = (
@@ -79,7 +70,7 @@ function renderAttachmentRow(attachment: SupportAttachmentDescriptor): React.JSX
         href={attachment.url}
         target="_blank"
         rel="noreferrer"
-        className="flex items-center justify-between rounded-lg border bg-background px-3 py-2 text-sm"
+        className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm"
       >
         {content}
       </a>
@@ -90,12 +81,14 @@ function renderAttachmentRow(attachment: SupportAttachmentDescriptor): React.JSX
     <div
       key={attachment._id}
       aria-disabled="true"
-      className="flex items-center justify-between rounded-lg border bg-background px-3 py-2 text-sm opacity-80"
+      className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm opacity-80"
     >
       {content}
     </div>
   );
 }
+
+const UNASSIGNED_VALUE = "__unassigned__";
 
 function TicketDetailContent(): React.JSX.Element | null {
   const { user, activeWorkspace } = useAuth();
@@ -112,7 +105,7 @@ function TicketDetailContent(): React.JSX.Element | null {
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
-  const commentInputRef = useRef<HTMLInputElement | null>(null);
+  const commentInputRef = useRef<HTMLTextAreaElement | null>(null);
   const {
     addComment,
     finalizeSupportAttachmentUpload,
@@ -237,16 +230,20 @@ function TicketDetailContent(): React.JSX.Element | null {
     return null;
   }
 
+  const backButton = (
+    <Link href="/tickets">
+      <Button variant="ghost" size="icon" aria-label="Back to tickets">
+        <ArrowLeft className="h-4 w-4" />
+      </Button>
+    </Link>
+  );
+
   if (ticketResult === undefined) {
     return (
       <div className="h-full p-6">
-        <div className="flex items-center gap-4 mb-6">
-          <Link href="/tickets">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
-          <h1 className="text-2xl font-bold">Loading...</h1>
+        <div className="mb-6 flex items-center gap-3">
+          {backButton}
+          <h1 className="text-2xl font-medium tracking-[-0.02em]">Loading...</h1>
         </div>
       </div>
     );
@@ -265,17 +262,13 @@ function TicketDetailContent(): React.JSX.Element | null {
 
     return (
       <div className="h-full p-6" data-testid="tickets-detail-error-state">
-        <div className="flex items-center gap-4 mb-6">
-          <Link href="/tickets">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
-          <h1 className="text-2xl font-bold">{title}</h1>
+        <div className="mb-6 flex items-center gap-3">
+          {backButton}
+          <h1 className="text-2xl font-medium tracking-[-0.02em]">{title}</h1>
         </div>
         <Card className="p-6">
           <p className="font-medium">{title}</p>
-          <p className="text-sm text-muted-foreground mt-1">{message}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{message}</p>
         </Card>
       </div>
     );
@@ -289,48 +282,42 @@ function TicketDetailContent(): React.JSX.Element | null {
     email: ticket.visitor?.email,
   });
 
-  const status = statusConfig[ticket.status as TicketStatus];
-  const priority = priorityConfig[ticket.priority as TicketPriority];
-  const StatusIcon = status.icon;
+  const labelClass = "label-mono text-muted-foreground";
 
   return (
-    <div className="h-full p-6">
-      {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
-        <Link href="/tickets">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold" data-testid="ticket-detail-heading">
-            {ticket.subject}
-          </h1>
-          <div className="flex items-center gap-2 mt-1">
-            <span
-              className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full ${status.color}`}
-            >
-              <StatusIcon className="h-3 w-3" />
-              {status.label}
+    <div className="h-full overflow-y-auto p-4 lg:p-6">
+      <div className="mb-6 flex items-start gap-3">
+        {backButton}
+        <PageHeader
+          className="min-w-0 flex-1"
+          eyebrow="INBOX · TICKETS"
+          title={<span data-testid="ticket-detail-heading">{ticket.subject}</span>}
+          badge={
+            <span className="flex items-center gap-2">
+              <TicketStatusBadge status={ticket.status} />
+              <TicketPriorityTag priority={ticket.priority} />
             </span>
-            <span className={`text-xs px-2 py-0.5 rounded-full ${priority.color}`}>
-              {priority.label}
-            </span>
-          </div>
-        </div>
-        {ticket.status !== "resolved" && (
-          <Button onClick={() => setShowResolveModal(true)}>
-            <CheckCircle2 className="h-4 w-4 mr-2" />
-            Resolve
-          </Button>
-        )}
+          }
+          actions={
+            ticket.status !== "resolved" ? (
+              <Button variant="inverse" onClick={() => setShowResolveModal(true)}>
+                <CheckCircle2 className="h-4 w-4" />
+                Resolve
+              </Button>
+            ) : undefined
+          }
+        />
       </div>
 
-      <div className="grid grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Main Content - Timeline */}
-        <div className="col-span-8">
-          <Card className="p-4">
-            <h2 className="font-semibold mb-4">Timeline</h2>
+        <div className="lg:col-span-8">
+          <Card className="terminal-card relative overflow-hidden p-4">
+            <div
+              aria-hidden="true"
+              className="terminal-ambient-beam pointer-events-none absolute inset-x-0 top-0 h-24"
+            />
+            <h2 className={cn(labelClass, "relative mb-4")}>Timeline</h2>
             <input
               ref={attachmentInputRef}
               type="file"
@@ -346,17 +333,16 @@ function TicketDetailContent(): React.JSX.Element | null {
               }}
             />
 
-            {/* Description */}
             {ticket.description && (
-              <div className="mb-4 p-3 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Description</p>
-                <p>{ticket.description}</p>
+              <div className="mb-4 rounded-lg bg-surface-2 p-3">
+                <p className={cn(labelClass, "mb-1")}>Description</p>
+                <p className="text-sm">{ticket.description}</p>
               </div>
             )}
 
             {ticket.attachments && ticket.attachments.length > 0 && (
-              <div className="mb-4 p-3 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground mb-1">Attachments</p>
+              <div className="mb-4 rounded-lg bg-surface-2 p-3">
+                <p className={labelClass}>Attachments</p>
                 <div className="mt-2 space-y-2">
                   {ticket.attachments.map((attachment) => renderAttachmentRow(attachment))}
                 </div>
@@ -364,197 +350,166 @@ function TicketDetailContent(): React.JSX.Element | null {
             )}
 
             {/* Comments */}
-            <div className="space-y-4 mb-6">
+            <div className="mb-6 space-y-4">
               {ticket.comments?.map((comment) => (
-                  <div
-                    key={comment._id}
-                    className={`p-3 rounded-lg ${
-                      comment.isInternal
-                        ? "bg-yellow-50 border border-yellow-200"
-                        : comment.authorType === "visitor"
-                          ? "bg-muted"
-                          : "bg-primary/5"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1">
-                      {comment.isInternal && <Lock className="h-3 w-3 text-yellow-700" />}
-                      <span className="text-sm font-medium">
-                        {comment.authorType === "visitor"
-                          ? visitorIdentityLabel
-                          : comment.authorType === "system"
-                            ? "System"
-                            : "Agent"}
-                      </span>
-                      {comment.isInternal && (
-                        <span className="text-xs text-yellow-700">(Internal Note)</span>
-                      )}
-                      <span className="text-xs text-muted-foreground ml-auto">
-                        {new Date(comment.createdAt).toLocaleString()}
-                      </span>
-                    </div>
-                    {comment.content.trim().length > 0 &&
-                      (comment.translation || comment.translationStatus ? (
-                        // Automatic translation (#223), shown as in the inbox
-                        <div className="text-sm">
-                          {comment.systemEvent === "resolved" && (
-                            <p className="text-muted-foreground">Ticket resolved:</p>
-                          )}
-                          <InboxMessageText
-                            message={{
-                              _id: comment._id,
-                              content: comment.content,
-                              senderType: comment.authorType === "visitor" ? "visitor" : "agent",
-                              translation: comment.translation,
-                              translationStatus: comment.translationStatus,
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <p className="text-sm whitespace-pre-wrap">
-                          {comment.systemEvent === "resolved" && "Ticket resolved: "}
-                          <MentionText
-                            content={comment.content}
-                            mentions={comment.isInternal ? comment.mentions : undefined}
-                            currentUserId={user?._id ?? null}
-                          />
-                        </p>
-                      ))}
-                    {comment.attachments && comment.attachments.length > 0 && (
-                      <div className="mt-3 space-y-2">
-                        {comment.attachments.map((attachment) => renderAttachmentRow(attachment))}
-                      </div>
+                <div
+                  key={comment._id}
+                  className={cn(
+                    "relative rounded-xl border p-3",
+                    comment.isInternal
+                      ? "border-dashed border-status-snoozed/60 bg-status-snoozed/[0.04]"
+                      : comment.authorType === "visitor"
+                        ? "border-border bg-surface-2/70"
+                        : "border-border-strong/70 bg-surface shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]"
+                  )}
+                >
+                  <div className="mb-1 flex items-center gap-2">
+                    {comment.isInternal && <Lock className="h-3 w-3 text-status-snoozed" />}
+                    <span className="text-sm font-medium">
+                      {comment.authorType === "visitor"
+                        ? visitorIdentityLabel
+                        : comment.authorType === "system"
+                          ? "System"
+                          : "Agent"}
+                    </span>
+                    {comment.isInternal && (
+                      <span className="label-mono text-status-snoozed">Internal Note</span>
                     )}
+                    <span className="ml-auto font-mono text-xs text-muted-foreground">
+                      {new Date(comment.createdAt).toLocaleString()}
+                    </span>
                   </div>
-                ))}
+                  {comment.content.trim().length > 0 &&
+                    (comment.translation || comment.translationStatus ? (
+                      // Automatic translation (#223), shown as in the inbox
+                      <div className="text-sm">
+                        {comment.systemEvent === "resolved" && (
+                          <p className="text-muted-foreground">Ticket resolved:</p>
+                        )}
+                        <InboxMessageText
+                          message={{
+                            _id: comment._id,
+                            content: comment.content,
+                            senderType: comment.authorType === "visitor" ? "visitor" : "agent",
+                            translation: comment.translation,
+                            translationStatus: comment.translationStatus,
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap text-sm">
+                        {comment.systemEvent === "resolved" && "Ticket resolved: "}
+                        <MentionText
+                          content={comment.content}
+                          mentions={comment.isInternal ? comment.mentions : undefined}
+                          currentUserId={user?._id ?? null}
+                        />
+                      </p>
+                    ))}
+                  {comment.attachments && comment.attachments.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {comment.attachments.map((attachment) => renderAttachmentRow(attachment))}
+                    </div>
+                  )}
+                </div>
+              ))}
 
               {(!ticket.comments || ticket.comments.length === 0) &&
                 !ticket.description &&
                 (!ticket.attachments || ticket.attachments.length === 0) && (
-                <p className="text-muted-foreground text-center py-4">No activity yet</p>
-              )}
+                  <p className="py-4 text-center text-sm text-muted-foreground">No activity yet</p>
+                )}
             </div>
 
             {/* Add Comment */}
             {ticket.status !== "resolved" && (
-              <div className="border-t pt-4">
-                {commentError && (
-                  <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                    {commentError}
-                  </div>
-                )}
-                <div className="flex items-center gap-2 mb-2">
-                  <button
-                    onClick={() => setIsInternal(false)}
-                    className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${
-                      !isInternal ? "bg-primary text-primary-foreground" : "bg-muted"
-                    }`}
-                  >
-                    <Unlock className="h-3 w-3" />
-                    Reply
-                  </button>
-                  <button
-                    onClick={() => setIsInternal(true)}
-                    className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm ${
-                      isInternal ? "bg-yellow-700 text-background" : "bg-muted"
-                    }`}
-                  >
-                    <Lock className="h-3 w-3" />
-                    Internal Note
-                  </button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => attachmentInputRef.current?.click()}
-                    disabled={isUploadingAttachments}
-                  >
-                    <Paperclip className="mr-2 h-4 w-4" />
-                    {isUploadingAttachments ? "Uploading..." : "Attach files"}
-                  </Button>
-                </div>
-                {pendingAttachments.length > 0 && (
-                  <div className="mb-3 flex flex-wrap gap-2">
-                    {pendingAttachments.map((attachment) => (
-                      <div
-                        key={attachment.attachmentId}
-                        className="inline-flex items-center gap-2 rounded-full border bg-muted px-3 py-1 text-xs"
-                      >
-                        <Paperclip className="h-3 w-3" />
-                        <span className="max-w-[220px] truncate">{attachment.fileName}</span>
-                        <span className="text-muted-foreground">
-                          {formatSupportAttachmentSize(attachment.size)}
-                        </span>
-                        <button
-                          type="button"
-                          className="text-muted-foreground hover:text-foreground"
-                          onClick={() =>
-                            setPendingAttachments((current) =>
-                              current.filter(
-                                (currentAttachment) =>
-                                  currentAttachment.attachmentId !== attachment.attachmentId
-                              )
-                            )
-                          }
-                          aria-label={`Remove ${attachment.fileName}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    {isInternal ? <MentionPicker picker={noteMentions.picker} /> : null}
-                    <Input
-                      ref={commentInputRef}
-                      value={commentContent}
-                      onChange={(e) => {
-                        setCommentContent(e.target.value);
-                        noteMentions.picker.onCaretChange(e.target.selectionStart);
-                      }}
-                      onSelect={(e) =>
-                        noteMentions.picker.onCaretChange(e.currentTarget.selectionStart)
-                      }
-                      {...(isInternal ? mentionFieldProps(noteMentions.picker) : {})}
-                      placeholder={
-                        isInternal ? "Add internal note... (@ to mention)" : "Reply to customer..."
-                      }
-                      className="w-full"
+              <div className="space-y-3 border-t border-border pt-4">
+                {commentError && <Alert variant="destructive">{commentError}</Alert>}
+                <SharedComposer
+                  mode={isInternal ? "note" : "reply"}
+                  onModeChange={(mode) => setIsInternal(mode === "note")}
+                  value={commentContent}
+                  onChange={(value) => {
+                    setCommentContent(value);
+                    noteMentions.picker.onCaretChange(
+                      commentInputRef.current?.selectionStart ?? value.length
+                    );
+                  }}
+                  onSubmit={handleAddComment}
+                  canSubmit={commentContent.trim().length > 0 || pendingAttachments.length > 0}
+                  disabled={isUploadingAttachments}
+                  replyPlaceholder="Reply to customer..."
+                  notePlaceholder="Add internal note... (@ to mention)"
+                  textareaRef={commentInputRef}
+                  overlay={isInternal ? <MentionPicker picker={noteMentions.picker} /> : null}
+                  textareaProps={{
+                    onSelect: (e) =>
+                      noteMentions.picker.onCaretChange(e.currentTarget.selectionStart),
+                    ...(isInternal ? mentionFieldProps(noteMentions.picker) : {}),
+                  }}
+                  onTextareaKeyDown={(e) => {
+                    if (noteMentions.handleKeyDown(e)) {
+                      e.preventDefault();
+                    }
+                  }}
+                  topRight={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => attachmentInputRef.current?.click()}
                       disabled={isUploadingAttachments}
-                      onKeyDown={(e) => {
-                        if (noteMentions.handleKeyDown(e)) {
-                          return;
-                        }
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleAddComment();
-                        }
-                      }}
-                    />
-                  </div>
-                  <Button
-                    onClick={handleAddComment}
-                    disabled={isUploadingAttachments || (!commentContent.trim() && pendingAttachments.length === 0)}
-                  >
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </div>
-                {isInternal && (
-                  <p className="text-xs text-yellow-700 mt-1">
-                    Internal notes are only visible to agents
-                  </p>
-                )}
+                    >
+                      <Paperclip className="h-4 w-4" />
+                      {isUploadingAttachments ? "Uploading..." : "Attach files"}
+                    </Button>
+                  }
+                  helper={
+                    isInternal ? <span>Internal notes are only visible to agents</span> : undefined
+                  }
+                  attachments={
+                    pendingAttachments.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {pendingAttachments.map((attachment) => (
+                          <div
+                            key={attachment.attachmentId}
+                            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1 text-xs"
+                          >
+                            <Paperclip className="h-3 w-3" />
+                            <span className="max-w-[220px] truncate">{attachment.fileName}</span>
+                            <span className="text-muted-foreground">
+                              {formatSupportAttachmentSize(attachment.size)}
+                            </span>
+                            <button
+                              type="button"
+                              className="text-muted-foreground hover:text-foreground"
+                              onClick={() =>
+                                setPendingAttachments((current) =>
+                                  current.filter(
+                                    (currentAttachment) =>
+                                      currentAttachment.attachmentId !== attachment.attachmentId
+                                  )
+                                )
+                              }
+                              aria-label={`Remove ${attachment.fileName}`}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : undefined
+                  }
+                />
               </div>
             )}
           </Card>
         </div>
 
         {/* Sidebar - Details */}
-        <div className="col-span-4 space-y-4">
-          {/* Customer Info */}
-          <Card className="p-4">
-            <h3 className="font-semibold mb-3">Customer</h3>
+        <div className="space-y-4 lg:col-span-4">
+          <Card className="terminal-card p-4">
+            <h3 className={cn(labelClass, "mb-3")}>Customer</h3>
             <div className="space-y-2 text-sm">
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
@@ -566,7 +521,7 @@ function TicketDetailContent(): React.JSX.Element | null {
               {ticket.conversation && (
                 <Link
                   href={`/inbox?conversation=${ticket.conversationId}`}
-                  className="flex items-center gap-1 text-primary hover:underline"
+                  className="flex items-center gap-1 text-foreground underline-offset-4 hover:underline"
                 >
                   <MessageSquare className="h-3 w-3" />
                   View Conversation
@@ -575,56 +530,77 @@ function TicketDetailContent(): React.JSX.Element | null {
             </div>
           </Card>
 
-          {/* Ticket Details */}
-          <Card className="p-4">
-            <h3 className="font-semibold mb-3">Details</h3>
+          <Card className="terminal-card p-4">
+            <h3 className={cn(labelClass, "mb-3")}>Details</h3>
             <div className="space-y-3">
-              <div>
-                <label className="text-xs text-muted-foreground">Status</label>
-                <select
+              <div className="space-y-1.5">
+                <label htmlFor="ticket-status" className={labelClass}>
+                  Status
+                </label>
+                <Select
                   value={ticket.status}
-                  onChange={(e) => handleStatusChange(e.target.value as TicketStatus)}
-                  className="w-full border rounded-md px-2 py-1 text-sm mt-1"
+                  onValueChange={(value) => handleStatusChange(value as TicketStatus)}
                   disabled={ticket.status === "resolved"}
                 >
-                  <option value="submitted">Submitted</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="waiting_on_customer">Waiting on Customer</option>
-                  <option value="resolved">Resolved</option>
-                </select>
+                  <SelectTrigger id="ticket-status" data-testid="ticket-status-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TICKET_STATUS_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div>
-                <label className="text-xs text-muted-foreground">Priority</label>
-                <select
+              <div className="space-y-1.5">
+                <label htmlFor="ticket-priority" className={labelClass}>
+                  Priority
+                </label>
+                <Select
                   value={ticket.priority}
-                  onChange={(e) => handlePriorityChange(e.target.value as TicketPriority)}
-                  className="w-full border rounded-md px-2 py-1 text-sm mt-1"
+                  onValueChange={(value) => handlePriorityChange(value as TicketPriority)}
                 >
-                  <option value="low">Low</option>
-                  <option value="normal">Normal</option>
-                  <option value="high">High</option>
-                  <option value="urgent">Urgent</option>
-                </select>
+                  <SelectTrigger id="ticket-priority" data-testid="ticket-priority-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TICKET_PRIORITY_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div>
-                <label className="text-xs text-muted-foreground">Assignee</label>
-                <select
-                  value={ticket.assigneeId || ""}
-                  onChange={(e) => handleAssigneeChange(e.target.value)}
-                  className="w-full border rounded-md px-2 py-1 text-sm mt-1"
+              <div className="space-y-1.5">
+                <label htmlFor="ticket-assignee" className={labelClass}>
+                  Assignee
+                </label>
+                <Select
+                  value={ticket.assigneeId || UNASSIGNED_VALUE}
+                  onValueChange={(value) =>
+                    handleAssigneeChange(value === UNASSIGNED_VALUE ? "" : value)
+                  }
                 >
-                  <option value="">Unassigned</option>
-                  {workspaceUsers?.map((member) => (
-                    <option key={member._id} value={member.userId}>
-                      {member.name || member.email}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="ticket-assignee" data-testid="ticket-assignee-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={UNASSIGNED_VALUE}>Unassigned</SelectItem>
+                    {workspaceUsers?.map((member) => (
+                      <SelectItem key={member._id} value={member.userId}>
+                        {member.name || member.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="pt-2 border-t text-xs text-muted-foreground space-y-1">
+              <div className="space-y-1 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
                 <div>Created: {new Date(ticket.createdAt).toLocaleString()}</div>
                 <div>Updated: {new Date(ticket.updatedAt).toLocaleString()}</div>
                 {ticket.resolvedAt && (
@@ -634,44 +610,46 @@ function TicketDetailContent(): React.JSX.Element | null {
             </div>
           </Card>
 
-          {/* Resolution Summary */}
           {ticket.resolutionSummary && (
-            <Card className="p-4 bg-green-50">
-              <h3 className="font-semibold mb-2 text-green-700">Resolution</h3>
+            <Card className="terminal-card p-4">
+              <h3 className={cn(labelClass, "mb-2")}>Resolution</h3>
               <p className="text-sm">{ticket.resolutionSummary}</p>
             </Card>
           )}
         </div>
       </div>
 
-      {/* Resolve Modal */}
-      {showResolveModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <Card className="w-full max-w-lg p-6">
-            <h2 className="text-lg font-semibold mb-4">Resolve Ticket</h2>
-            <div>
-              <label className="block text-sm font-medium mb-1">
-                Resolution Summary (optional)
-              </label>
-              <textarea
-                value={resolutionSummary}
-                onChange={(e) => setResolutionSummary(e.target.value)}
-                placeholder="Describe how the issue was resolved..."
-                className="w-full border rounded-md px-3 py-2 text-sm min-h-[100px]"
-              />
-            </div>
-            <div className="flex justify-end gap-2 mt-6">
-              <Button variant="outline" onClick={() => setShowResolveModal(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleResolve}>
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-                Resolve Ticket
-              </Button>
-            </div>
-          </Card>
-        </div>
-      )}
+      <Dialog open={showResolveModal} onOpenChange={setShowResolveModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Resolve Ticket</DialogTitle>
+            <DialogDescription>
+              The customer is notified that the ticket is resolved.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <label htmlFor="resolution-summary" className={labelClass}>
+              Resolution Summary (optional)
+            </label>
+            <Textarea
+              id="resolution-summary"
+              value={resolutionSummary}
+              onChange={(e) => setResolutionSummary(e.target.value)}
+              placeholder="Describe how the issue was resolved..."
+              className="min-h-[100px]"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowResolveModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="inverse" onClick={handleResolve}>
+              <CheckCircle2 className="h-4 w-4" />
+              Resolve Ticket
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

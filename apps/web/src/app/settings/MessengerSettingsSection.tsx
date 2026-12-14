@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button, Card } from "@answel/ui";
+import { Button } from "@answel/ui";
 import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-shared";
-import { Palette, Eye } from "lucide-react";
+import Link from "next/link";
+import { Palette, Eye, ExternalLink } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { ErrorFeedbackBanner } from "@/components/ErrorFeedbackBanner";
 import { useMessengerSettingsConvex } from "./hooks/useMessengerSettingsConvex";
@@ -34,7 +35,7 @@ export function MessengerSettingsSection({
 
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
   const [errorFeedback, setErrorFeedback] = useState<ErrorFeedbackMessage | null>(null);
 
   useEffect(() => {
@@ -140,37 +141,53 @@ export function MessengerSettingsSection({
   if (!workspaceId) return null;
 
   return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Palette className="h-5 w-5" />
-          <h2 className="text-base font-medium">Messenger Customization</h2>
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2/80 text-muted-foreground">
+            <Palette className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-base font-medium text-foreground">Messenger Customization</h2>
+            <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+              Customize the appearance of your messenger widget and mobile SDK to match your brand.
+            </p>
+          </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)}>
-          <Eye className="h-4 w-4 mr-2" />
-          {showPreview ? "Hide Preview" : "Preview"}
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/widget-preview" target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-4 w-4" />
+              Live Widget Preview
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)}>
+            <Eye className="h-4 w-4" />
+            {showPreview ? "Hide Preview" : "Preview"}
+          </Button>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground mb-6">
-        Customize the appearance of your messenger widget and mobile SDK to match your brand.
-      </p>
-      {errorFeedback && <ErrorFeedbackBanner feedback={errorFeedback} className="mb-4" />}
+      {errorFeedback && <ErrorFeedbackBanner feedback={errorFeedback} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <MessengerSettingsFormFields
-          formState={formState}
-          setFormState={setFormState}
-          isSaving={isSaving}
-          isUploadingLogo={isUploadingLogo}
-          onSave={handleSave}
-          onLogoUpload={handleLogoUpload}
-          onDeleteLogo={handleDeleteLogo}
-        />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid lg:grid-cols-12 lg:gap-6">
+        <div className={showPreview ? "min-w-0 lg:col-span-7" : "min-w-0 lg:col-span-12"}>
+          <MessengerSettingsFormFields
+            formState={formState}
+            setFormState={setFormState}
+            isSaving={isSaving}
+            isUploadingLogo={isUploadingLogo}
+            onSave={handleSave}
+            onLogoUpload={handleLogoUpload}
+            onDeleteLogo={handleDeleteLogo}
+          />
+        </div>
 
         {showPreview && (
-          <MessengerSettingsPreview formState={formState} />
+          <div className="min-w-0 lg:col-span-5 lg:sticky lg:top-6">
+            <MessengerSettingsPreview formState={formState} />
+          </div>
         )}
       </div>
-    </Card>
+    </div>
   );
 }

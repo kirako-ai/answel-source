@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef } from "react";
-import { Button, Card, Textarea } from "@answel/ui";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Badge, Button, Card, cn, toast, type BadgeDotColor } from "@answel/ui";
 import {
   SUPPORT_ATTACHMENT_ACCEPT,
   formatSupportAttachmentSize,
@@ -9,19 +9,26 @@ import {
 } from "@answel/web-shared";
 import {
   ArrowLeft,
+  AlertCircle,
   ArrowUpRight,
   Bot,
   BookOpen,
+  Clock,
+  Compass,
+  Copy,
   FileText,
+  Globe,
   Keyboard,
   Link,
   Mail,
   MessageSquare,
   MessageSquareText,
+  Monitor,
   Paperclip,
   RotateCcw,
-  Send,
   ShieldAlert,
+  Smartphone,
+  Sparkles,
   StickyNote,
   Ticket,
   Trash2,
@@ -30,8 +37,16 @@ import {
 } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { useModifierKeyLabel } from "@/lib/keyboardShortcuts";
-import { InboxMessageText } from "./InboxMessageText";
+import { SharedComposer } from "@/components/SharedComposer";
+import { InboxMessageText, stripMarkdown } from "./InboxMessageText";
 import { InboxAssigneePicker } from "./InboxAssignee";
+import {
+  InboxSlashSnippetMenu,
+  applySlashSnippet,
+  filterSlashSnippets,
+  getSlashTrigger,
+} from "./InboxSlashSnippetMenu";
+import { InboxSnoozeMenu, formatSnoozeUntil } from "./InboxSnoozeMenu";
 import { MentionPicker, mentionFieldProps } from "@/components/mentions/MentionPicker";
 import { MentionText } from "@/components/mentions/MentionText";
 import type { MentionPickerState } from "@/components/mentions/useMentionAutocomplete";
@@ -46,7 +61,17 @@ import {
   type InboxWorkspaceMember,
 } from "./inboxRenderTypes";
 
+export interface InboxVisitorHistoryItem {
+  id: Id<"conversations">;
+  preview: string;
+  status: string;
+  at: number;
+}
+
 interface InboxThreadPaneProps {
+  /** Up to 3 open conversations that need attention, shown in the empty state. */
+  quickConversations?: InboxConversation[];
+  onSelectQuickConversation?: (conversationId: Id<"conversations">) => void;
   isCompactViewport: boolean;
   selectedConversationId: Id<"conversations"> | null;
   selectedConversation: InboxConversation | null;
@@ -85,6 +110,13 @@ interface InboxThreadPaneProps {
   onAssigneePickerOpenChange?: (open: boolean) => void;
   onAssign?: (agentId: Id<"users"> | null) => void;
   onShowShortcuts?: () => void;
+  /** Read-only AI draft of a reply, written into the composer for review */
+  onDraftWithClaude?: () => void;
+  isDraftingWithClaude?: boolean;
+  /** Snooze until a time (a timestamp), or unsnooze */
+  onSnooze?: (until: number, label: string) => void;
+  onUnsnooze?: () => void;
+  isUpdatingStatus?: boolean;
   onBackToList: () => void;
   onResolveConversation: () => void;
   onConvertToTicket: () => void;
@@ -106,6 +138,9 @@ interface InboxThreadPaneProps {
   onUpdateSnippetFromDraft: () => void;
   getConversationIdentityLabel: (conversation: InboxConversation) => string;
   getHandoffReasonLabel: (reason: string | null | undefined) => string;
+  /** Other loaded conversations with the same contact. */
+  visitorHistory?: InboxVisitorHistoryItem[];
+  onSelectVisitorHistory?: (conversationId: Id<"conversations">) => void;
 }
 
 function getContentTypeIcon(type: "article" | "internalArticle" | "snippet"): React.JSX.Element {
@@ -143,13 +178,248 @@ function getContentTypeBadgeClass(type: "article" | "internalArticle" | "snippet
     case "article":
       return "bg-primary/10 text-primary";
     case "internalArticle":
-      return "bg-amber-100 text-amber-700";
+      return "bg-status-snoozed/10 text-status-snoozed";
     case "snippet":
-      return "bg-green-100 text-green-700";
+      return "bg-status-open/10 text-status-open";
   }
 }
 
+function statusDotColor(status: string): BadgeDotColor {
+  if (status === "open") return "open";
+  if (status === "closed") return "neutral";
+  return "snoozed";
+}
+
+type VisitorContextDetails = {
+  email?: string;
+  readableId?: string;
+  locationLabel: string | null;
+  browser: string | null;
+  os: string | null;
+  isMobile: boolean;
+  attributes: Array<{ key: string; value: string }>;
+};
+
+function presentParts(parts: Array<string | undefined>): string[] {
+  return parts
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part && part.length > 0));
+}
+
+function attributeRank(key: string): number {
+  const normalized = key.toLowerCase();
+  if (normalized === "plan") return 0;
+  if (normalized === "company") return 1;
+  return 2;
+}
+
+function readAttributeChips(
+  attributes: Record<string, unknown> | null | undefined
+): Array<{ key: string; value: string }> {
+  if (!attributes) return [];
+  return Object.entries(attributes)
+    .flatMap(([key, value]) => {
+      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+        return [];
+      }
+      const text = String(value).trim();
+      if (!text) return [];
+      return [{ key, value: text }];
+    })
+    .sort((left, right) => attributeRank(left.key) - attributeRank(right.key) || left.key.localeCompare(right.key))
+    .slice(0, 6);
+}
+
+function readVisitorContext(conversation: InboxConversation | null): VisitorContextDetails | null {
+  const visitor = conversation?.visitor as
+    | (NonNullable<InboxConversation["visitor"]> & {
+        location?: { city?: string; region?: string; country?: string } | null;
+        device?: { browser?: string; os?: string; deviceType?: string } | null;
+        customAttributes?: Record<string, unknown> | null;
+      })
+    | null
+    | undefined;
+  if (!visitor) return null;
+
+  const locationLabel = presentParts([
+    visitor.location?.city,
+    visitor.location?.region,
+    visitor.location?.country,
+  ]).join(", ");
+  const browser = visitor.device?.browser?.trim() || null;
+  const os = presentParts([visitor.device?.os, visitor.device?.deviceType]).join(" · ") || null;
+  const deviceType = visitor.device?.deviceType?.toLowerCase() ?? "";
+  const isMobile = /mobile|phone|tablet/.test(deviceType);
+  const attributes = readAttributeChips(visitor.customAttributes);
+  const email = visitor.email?.trim();
+  const readableId = visitor.readableId?.trim();
+  if (!email && !readableId && !locationLabel && !browser && !os && attributes.length === 0) {
+    return null;
+  }
+  return {
+    email: email || undefined,
+    readableId: readableId || undefined,
+    locationLabel: locationLabel || null,
+    browser,
+    os,
+    isMobile,
+    attributes,
+  };
+}
+
+function ContextChip({
+  children,
+  icon: Icon,
+}: {
+  children: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}): React.JSX.Element {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground">
+      {Icon ? <Icon className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
+      {children}
+    </span>
+  );
+}
+
+function copyToClipboard(value: string, successMessage: string): void {
+  if (!navigator.clipboard) {
+    toast.error("Copy is not available in this browser");
+    return;
+  }
+  navigator.clipboard.writeText(value).then(
+    () => toast.success(successMessage),
+    () => toast.error("Could not copy")
+  );
+}
+
+function CopyableValue({
+  value,
+  label,
+  successMessage,
+  testId,
+}: {
+  value: string;
+  label: string;
+  successMessage: string;
+  testId: string;
+}): React.JSX.Element {
+  return (
+    <div className="group flex items-center gap-1.5">
+      <p className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">{value}</p>
+      <button
+        type="button"
+        onClick={() => copyToClipboard(value, successMessage)}
+        className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        title={`Copy ${label}`}
+        aria-label={`Copy ${label}`}
+        data-testid={testId}
+      >
+        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function VisitorContextPanel({
+  details,
+  history,
+  onSelectHistory,
+  className,
+}: {
+  details: VisitorContextDetails | null;
+  history: InboxVisitorHistoryItem[];
+  onSelectHistory?: (conversationId: Id<"conversations">) => void;
+  className?: string;
+}): React.JSX.Element | null {
+  if (!details && history.length === 0) return null;
+  return (
+    <aside className={cn("flex flex-col gap-3", className)} data-testid="inbox-visitor-context">
+      {details ? (
+        <section className="terminal-card space-y-3 rounded-2xl p-3.5">
+          <p className="label-mono text-muted-foreground">Contact</p>
+          {details.email || details.readableId ? (
+            <div className="space-y-1">
+              {details.email ? (
+                <CopyableValue
+                  value={details.email}
+                  label="email"
+                  successMessage="Email copied"
+                  testId="inbox-visitor-copy-email"
+                />
+              ) : null}
+              {details.readableId ? (
+                <CopyableValue
+                  value={details.readableId}
+                  label="visitor ID"
+                  successMessage="Visitor ID copied"
+                  testId="inbox-visitor-copy-id"
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {details.locationLabel || details.browser || details.os ? (
+            <div className="flex flex-wrap gap-1.5">
+              {details.locationLabel ? (
+                <ContextChip icon={Globe}>{details.locationLabel}</ContextChip>
+              ) : null}
+              {details.browser ? <ContextChip icon={Compass}>{details.browser}</ContextChip> : null}
+              {details.os ? (
+                <ContextChip icon={details.isMobile ? Smartphone : Monitor}>{details.os}</ContextChip>
+              ) : null}
+            </div>
+          ) : null}
+          {details.attributes.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5" data-testid="inbox-visitor-attributes">
+              {details.attributes.map((item) => (
+                <span
+                  key={item.key}
+                  className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/80 bg-surface-2/60 px-1.5 py-0.5 font-mono text-[11px]"
+                  title={`${item.key}: ${item.value}`}
+                >
+                  <span className="text-muted-foreground">{item.key}</span>
+                  <span className="truncate text-foreground">{item.value}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      {history.length > 0 ? (
+        <section className="terminal-card space-y-2 rounded-2xl p-3.5">
+          <p className="label-mono text-muted-foreground">Earlier conversations</p>
+          <ul className="space-y-1">
+            {history.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectHistory?.(item.id)}
+                  className="flex w-full flex-col items-start gap-0.5 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2"
+                >
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                    {item.status}
+                  </span>
+                  <span className="line-clamp-2 text-xs text-foreground">{item.preview}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </aside>
+  );
+}
+
+const EMPTY_STATE_SHORTCUTS: Array<{ keys: string[]; label: string }> = [
+  { keys: ["j", "k"], label: "Navigate" },
+  { keys: ["e"], label: "Close" },
+  { keys: ["⌘K"], label: "Search" },
+  { keys: ["?"], label: "Shortcuts" },
+];
+
 export function InboxThreadPane({
+  quickConversations,
+  onSelectQuickConversation,
   isCompactViewport,
   selectedConversationId,
   selectedConversation,
@@ -188,6 +458,11 @@ export function InboxThreadPane({
   onAssigneePickerOpenChange = () => {},
   onAssign = () => {},
   onShowShortcuts = () => {},
+  onDraftWithClaude,
+  isDraftingWithClaude = false,
+  onSnooze,
+  onUnsnooze = () => {},
+  isUpdatingStatus = false,
   onBackToList,
   onResolveConversation,
   onConvertToTicket,
@@ -208,6 +483,8 @@ export function InboxThreadPane({
   // onUpdateSnippetFromDraft,
   getConversationIdentityLabel,
   getHandoffReasonLabel,
+  visitorHistory = [],
+  onSelectVisitorHistory,
 }: InboxThreadPaneProps): React.JSX.Element {
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const modifierKeyLabel = useModifierKeyLabel();
@@ -218,6 +495,61 @@ export function InboxThreadPane({
   const hasSnippetLibrary = Boolean(allSnippets && allSnippets.length > 0);
   const hasKnowledgeResults = Boolean(knowledgeResults && knowledgeResults.length > 0);
   const isNoteMode = composerMode === "note";
+  const visitorDetails = readVisitorContext(selectedConversation);
+  const hasVisitorMessage = Boolean(messages?.some((message) => message.senderType === "visitor"));
+  const canDraftWithClaude = !isNoteMode && hasVisitorMessage && Boolean(onDraftWithClaude);
+
+  // "/query" at the end of a reply opens the snippet menu
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [dismissedSlashStart, setDismissedSlashStart] = useState<number | null>(null);
+  const slashTrigger = isNoteMode ? null : getSlashTrigger(inputValue);
+  const slashMatches = slashTrigger ? filterSlashSnippets(allSnippets, slashTrigger.query) : [];
+  const isSlashMenuOpen =
+    slashTrigger !== null && slashMatches.length > 0 && dismissedSlashStart !== slashTrigger.start;
+  const activeSlashIndex = Math.min(slashIndex, Math.max(slashMatches.length - 1, 0));
+  const slashQuery = slashTrigger?.query;
+  const hasSlashTrigger = slashTrigger !== null;
+
+  useEffect(() => {
+    setSlashIndex(0);
+  }, [slashQuery]);
+
+  useEffect(() => {
+    if (!hasSlashTrigger) {
+      setDismissedSlashStart(null);
+    }
+  }, [hasSlashTrigger]);
+
+  const insertSlashSnippet = (snippet: InboxSnippet) => {
+    if (!slashTrigger) {
+      return;
+    }
+    onInputChange(applySlashSnippet(inputValue, slashTrigger, snippet));
+    replyInputRef.current?.focus();
+  };
+
+  const handleComposerKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isSlashMenuOpen && slashTrigger) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setSlashIndex((activeSlashIndex + step + slashMatches.length) % slashMatches.length);
+        return;
+      }
+      if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+        event.preventDefault();
+        insertSlashSnippet(slashMatches[activeSlashIndex]);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setDismissedSlashStart(slashTrigger.start);
+        return;
+      }
+    }
+    onInputKeyDown(event);
+  };
   // A note is text only: attachments stay for replies
   const canSendReply = isNoteMode
     ? inputValue.trim().length > 0
@@ -304,7 +636,7 @@ export function InboxThreadPane({
             {item.tags.slice(0, 3).map((tag) => (
               <span
                 key={tag}
-                className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600"
+                className="inline-flex rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground"
               >
                 {tag}
               </span>
@@ -322,8 +654,9 @@ export function InboxThreadPane({
       data-testid="inbox-primary-thread-pane"
     >
       {selectedConversationId ? (
-        <>
-          <div className="px-5 py-3 border-b space-y-3">
+        <div className="flex min-h-0 min-w-0 flex-1">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="space-y-3 border-b border-border/70 bg-surface/50 px-5 py-3 backdrop-blur">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {isCompactViewport && (
@@ -344,19 +677,25 @@ export function InboxThreadPane({
                     : "Loading conversation..."}
                 </h2>
                 {selectedConversation?.status && (
-                  <span
-                    className={`rounded-full border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] before:content-['●_'] ${
-                      selectedConversation.status === "open"
-                        ? "border-status-open/40 text-status-open"
-                        : selectedConversation.status === "closed"
-                          ? "text-muted-foreground"
-                          : "border-status-snoozed/40 text-status-snoozed"
-                    }`}
+                  <Badge
+                    variant="status"
+                    dotColor={statusDotColor(selectedConversation.status)}
+                    className="rounded-full"
                     data-testid="inbox-thread-status"
                   >
                     {selectedConversation.status}
-                  </span>
+                  </Badge>
                 )}
+                {selectedConversation?.status === "snoozed" && selectedConversation.snoozedUntil ? (
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-snoozed/40 bg-status-snoozed/10 px-2 py-0.5 font-mono text-[11px] leading-none text-status-snoozed"
+                    title={new Date(selectedConversation.snoozedUntil).toLocaleString()}
+                    data-testid="inbox-thread-snoozed-until"
+                  >
+                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    Reopens {formatSnoozeUntil(new Date(selectedConversation.snoozedUntil), new Date())}
+                  </span>
+                ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <InboxAssigneePicker
@@ -368,9 +707,18 @@ export function InboxThreadPane({
                   onOpenChange={onAssigneePickerOpenChange}
                   onAssign={onAssign}
                 />
+                {onSnooze && selectedConversation && !isResolved ? (
+                  <InboxSnoozeMenu
+                    isSnoozed={selectedConversation.status === "snoozed"}
+                    isUpdating={isUpdatingStatus}
+                    onSnooze={onSnooze}
+                    onUnsnooze={onUnsnooze}
+                  />
+                ) : null}
                 <Button
                   variant="inverse"
                   size="sm"
+                  className="rounded-full"
                   onClick={onResolveConversation}
                   disabled={isResolving || isResolved}
                   data-testid="inbox-resolve-button"
@@ -383,6 +731,7 @@ export function InboxThreadPane({
                   <Button
                     variant="outline"
                     size="sm"
+                    className="rounded-full"
                     onClick={onResolveConversation}
                     disabled={isResolving}
                     data-testid="inbox-reopen-button"
@@ -395,6 +744,7 @@ export function InboxThreadPane({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="rounded-full"
                   onClick={onConvertToTicket}
                   disabled={isConvertingTicket}
                   data-testid="inbox-convert-ticket-button"
@@ -407,6 +757,7 @@ export function InboxThreadPane({
                   <Button
                     variant="outline"
                     size="sm"
+                    className="rounded-full"
                     onClick={onOpenVisitorProfile}
                     data-testid="inbox-open-visitor-profile"
                     title="View contact profile"
@@ -419,6 +770,7 @@ export function InboxThreadPane({
                   <Button
                     variant={aiReviewPanelOpen ? "inverse" : "outline"}
                     size="sm"
+                    className="rounded-full"
                     onClick={onToggleAiReview}
                     data-testid="inbox-open-ai-review"
                   >
@@ -430,6 +782,7 @@ export function InboxThreadPane({
                   <Button
                     variant={suggestionsPanelOpen ? "inverse" : "outline"}
                     size="sm"
+                    className="rounded-full"
                     onClick={onToggleSuggestions}
                     data-testid="inbox-open-suggestions"
                   >
@@ -465,6 +818,7 @@ export function InboxThreadPane({
                 <Button
                   variant={activeCompactPanel === "ai-review" ? "inverse" : "outline"}
                   size="sm"
+                  className="rounded-full"
                   onClick={onToggleAiReview}
                   data-testid="inbox-open-ai-review"
                 >
@@ -475,6 +829,7 @@ export function InboxThreadPane({
                   <Button
                     variant={activeCompactPanel === "suggestions" ? "inverse" : "outline"}
                     size="sm"
+                    className="rounded-full"
                     onClick={onToggleSuggestions}
                     data-testid="inbox-open-suggestions"
                   >
@@ -495,23 +850,34 @@ export function InboxThreadPane({
             )}
           </div>
 
+          {isCompactViewport ? (
+            <VisitorContextPanel
+              details={visitorDetails}
+              history={visitorHistory}
+              onSelectHistory={onSelectVisitorHistory}
+              className="border-b border-border/70 bg-surface/30 px-5 py-3"
+            />
+          ) : null}
+
           {workflowError && (
-            <div
-              className="px-4 py-2 bg-red-50 border-b border-red-200 text-sm text-red-700"
+            <Alert
+              variant="destructive"
+              className="rounded-none border-x-0 border-t-0 py-2"
               data-testid="inbox-workflow-error"
             >
-              {workflowError}
-            </div>
+              <AlertCircle />
+              <div>{workflowError}</div>
+            </Alert>
           )}
 
           {selectedConversation?.visitor?.identityVerified === false && (
-            <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 flex items-center gap-2 text-sm text-amber-800">
-              <ShieldAlert className="h-4 w-4 flex-shrink-0" />
-              <span>
+            <Alert variant="warning" className="rounded-none border-x-0 border-t-0 py-2">
+              <ShieldAlert />
+              <div>
                 <strong>Unverified user:</strong> This visitor&apos;s identity has not been
                 verified. Messages may be from an impersonator.
-              </span>
-            </div>
+              </div>
+            </Alert>
           )}
 
           <div
@@ -534,7 +900,7 @@ export function InboxThreadPane({
                     <div
                       key={note._id}
                       data-testid={`note-item-${note._id}`}
-                      className="ml-auto max-w-[72%] rounded-[14px] border border-dashed border-border-strong px-3.5 py-2.5 text-muted-foreground"
+                      className="ml-auto max-w-[72%] rounded-2xl rounded-br-sm border border-dashed border-status-snoozed/50 bg-status-snoozed/[0.04] px-3.5 py-2.5 text-muted-foreground"
                     >
                       <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
                         <StickyNote className="h-3 w-3 flex-shrink-0" />
@@ -580,10 +946,12 @@ export function InboxThreadPane({
                     }`}
                   >
                     <div
-                      className={`max-w-[72%] rounded-[14px] border px-3.5 py-2.5 ${
-                        message.senderType === "agent" || message.senderType === "bot"
-                          ? "bg-background"
-                          : "bg-surface-2"
+                      className={`max-w-[72%] border px-3.5 py-2.5 ${
+                        message.senderType === "bot"
+                          ? "rounded-2xl rounded-br-sm border-status-ai/30 bg-status-ai/[0.06]"
+                          : message.senderType === "agent"
+                            ? "rounded-2xl rounded-br-sm border-border-strong/70 bg-surface"
+                            : "terminal-card rounded-2xl rounded-bl-sm"
                       } ${highlightedMessageId === message._id ? "ring-2 ring-primary/60 ring-offset-1 ring-offset-background" : ""}`}
                     >
                       {message.channel === "email" && message.emailMetadata?.subject && (
@@ -646,8 +1014,15 @@ export function InboxThreadPane({
                       )}
                       <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
                         <span
-                          className={message.senderType === "bot" ? "text-status-ai" : undefined}
+                          className={
+                            message.senderType === "bot"
+                              ? "inline-flex items-center gap-1.5 text-status-ai"
+                              : undefined
+                          }
                         >
+                          {message.senderType === "bot" && (
+                            <span aria-hidden="true" className="glow-dot-ai" />
+                          )}
                           {message.channel === "email" && <Mail className="h-3 w-3 inline mr-1" />}
                           {message.senderType === "bot"
                             ? "Bot"
@@ -659,18 +1034,19 @@ export function InboxThreadPane({
                         {message.channel === "email" &&
                           message.senderType === "agent" &&
                           message.deliveryStatus && (
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] ${
+                            <Badge
+                              variant={
                                 message.deliveryStatus === "sent" ||
                                 message.deliveryStatus === "delivered"
-                                  ? "bg-green-100 text-green-700"
+                                  ? "open"
                                   : message.deliveryStatus === "pending"
-                                    ? "bg-yellow-100 text-yellow-700"
-                                    : "bg-red-100 text-red-700"
-                              }`}
+                                    ? "snoozed"
+                                    : "destructive"
+                              }
+                              className="px-1.5 py-0 text-[10px]"
                             >
                               {message.deliveryStatus}
-                            </span>
+                            </Badge>
                           )}
                       </div>
                     </div>
@@ -681,13 +1057,15 @@ export function InboxThreadPane({
           </div>
 
           <div className="relative px-5 pb-5">
-            <div
-              className={`rounded-2xl border border-border-strong bg-surface p-3 ${
-                isNoteMode ? "border-dashed" : ""
-              }`}
-              data-testid="inbox-composer"
-            >
-              {showKnowledgePicker && (
+            {isSlashMenuOpen && !showKnowledgePicker ? (
+              <InboxSlashSnippetMenu
+                snippets={slashMatches}
+                activeIndex={activeSlashIndex}
+                onSelect={insertSlashSnippet}
+                onHover={setSlashIndex}
+              />
+            ) : null}
+            {showKnowledgePicker && (
                 <div className="absolute bottom-full left-5 right-5 mb-2 overflow-hidden rounded-xl border bg-popover shadow-lg">
                   <div className="flex items-center gap-3 border-b px-3 py-3">
                     <BookOpen className="h-4 w-4 text-muted-foreground" />
@@ -775,58 +1153,61 @@ export function InboxThreadPane({
                   </div>
                 </div>
               )}
-
-              <div
-                className="mb-2 flex items-center gap-1"
-                role="tablist"
-                aria-label="Composer mode"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!isNoteMode}
-                  onClick={() => onComposerModeChange("reply")}
-                  data-testid="inbox-composer-mode-reply"
-                  className={`border-b px-2 py-1.5 text-[13px] ${
-                    !isNoteMode
-                      ? "border-foreground text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Reply
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isNoteMode}
-                  onClick={() => onComposerModeChange("note")}
-                  data-testid="inbox-composer-mode-note"
-                  className={`inline-flex items-center gap-1 border-b px-2 py-1.5 text-[13px] ${
-                    isNoteMode
-                      ? "border-foreground text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <StickyNote className="h-3 w-3" />
-                  Note
-                </button>
-                {isNoteMode ? (
-                  <span className="ml-2 truncate font-mono text-[11px] text-muted-foreground">
-                    Only your team can see notes
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-end gap-2">
-                <input
-                  ref={attachmentInputRef}
-                  type="file"
-                  multiple
-                  accept={SUPPORT_ATTACHMENT_ACCEPT}
-                  className="hidden"
-                  onChange={handleAttachmentInputChange}
-                />
-                <div className="flex items-center gap-2">
+            <input
+              ref={attachmentInputRef}
+              type="file"
+              multiple
+              accept={SUPPORT_ATTACHMENT_ACCEPT}
+              className="hidden"
+              onChange={handleAttachmentInputChange}
+            />
+            <SharedComposer
+              data-testid="inbox-composer"
+              mode={composerMode}
+              onModeChange={onComposerModeChange}
+              value={inputValue}
+              onChange={onInputChange}
+              onTextareaChange={(event) => {
+                mentionPicker?.onCaretChange(event.target.selectionStart);
+              }}
+              onSubmit={onSendMessage}
+              canSubmit={canSendReply}
+              disabled={isSending || isUploadingAttachments}
+              isSubmitting={isSending}
+              replyPlaceholder={`Type a message... (/ or ${modifierKeyLabel}+K for knowledge)`}
+              notePlaceholder="Write an internal note for your team..."
+              textareaRef={replyInputRef}
+              onTextareaKeyDown={handleComposerKeyDown}
+              replyTabTestId="inbox-composer-mode-reply"
+              noteTabTestId="inbox-composer-mode-note"
+              sendTestId="inbox-send-button"
+              sendAriaLabel={isNoteMode ? "Add note" : "Send reply"}
+              overlay={isNoteMode && mentionPicker ? <MentionPicker picker={mentionPicker} /> : null}
+              textareaProps={{
+                "data-testid": "inbox-reply-input",
+                onSelect: (event) => mentionPicker?.onCaretChange(event.currentTarget.selectionStart),
+                ...(isNoteMode ? mentionFieldProps(mentionPicker) : {}),
+              }}
+              topRight={
+                <>
+                  {canDraftWithClaude ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={onDraftWithClaude}
+                      disabled={isDraftingWithClaude || isSending}
+                      title="Draft a reply with Claude. Nothing is sent."
+                      data-testid="inbox-draft-with-claude"
+                    >
+                      <Sparkles
+                        className={cn("mr-1 h-4 w-4", isDraftingWithClaude && "animate-pulse")}
+                      />
+                      {isDraftingWithClaude ? "Drafting..." : "Draft with Claude"}
+                    </Button>
+                  ) : null}
                   <Button
+                    type="button"
                     variant="ghost"
                     size="icon"
                     onClick={() => attachmentInputRef.current?.click()}
@@ -837,14 +1218,17 @@ export function InboxThreadPane({
                     <Paperclip className="h-4 w-4" />
                   </Button>
                   <Button
+                    type="button"
                     variant={showKnowledgePicker ? "secondary" : "ghost"}
                     size="icon"
                     onClick={onToggleKnowledgePicker}
                     title={`Search knowledge (${modifierKeyLabel}+K or /)`}
+                    aria-label="Insert from knowledge"
                   >
                     <BookOpen className="h-4 w-4" />
                   </Button>
                   <Button
+                    type="button"
                     variant="ghost"
                     size="icon"
                     onClick={onShowShortcuts}
@@ -854,89 +1238,123 @@ export function InboxThreadPane({
                   >
                     <Keyboard className="h-4 w-4" />
                   </Button>
-                  {/* <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={onSaveDraftAsSnippet}
-                    disabled={!canSaveDraftAsSnippet}
-                  >
-                    <Zap className="mr-2 h-4 w-4" />
-                    Save snippet
-                  </Button> */}
-                  {/* {canUpdateSnippetFromDraft ? (
-                    <Button variant="outline" size="sm" onClick={onUpdateSnippetFromDraft}>
-                      Update {lastInsertedSnippetName ? `"${lastInsertedSnippetName}"` : "snippet"}
-                    </Button>
-                  ) : null} */}
-                </div>
-                <div className="relative min-w-0 flex-1 space-y-2">
-                  {isNoteMode && mentionPicker ? <MentionPicker picker={mentionPicker} /> : null}
-                  {!isNoteMode && pendingAttachments.length > 0 && (
-                    <div className="flex flex-wrap gap-2" data-testid="inbox-pending-attachments">
-                      {pendingAttachments.map((attachment) => (
-                        <div
-                          key={attachment.attachmentId}
-                          className="inline-flex items-center gap-2 rounded-full border bg-muted px-3 py-1 text-xs"
+                </>
+              }
+              helper={
+                isNoteMode ? (
+                  <span className="font-mono text-[11px]">Only your team can see notes. Use @ to mention someone.</span>
+                ) : null
+              }
+              attachments={
+                !isNoteMode && pendingAttachments.length > 0 ? (
+                  <div className="flex flex-wrap gap-2" data-testid="inbox-pending-attachments">
+                    {pendingAttachments.map((attachment) => (
+                      <div
+                        key={attachment.attachmentId}
+                        className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1 font-mono text-[11px]"
+                      >
+                        <Paperclip className="h-3 w-3" />
+                        <span className="max-w-[220px] truncate">{attachment.fileName}</span>
+                        <span className="text-muted-foreground">
+                          {formatSupportAttachmentSize(attachment.size)}
+                        </span>
+                        <button
+                          type="button"
+                          className="text-muted-foreground hover:text-foreground"
+                          onClick={() => onRemovePendingAttachment(attachment.attachmentId)}
+                          aria-label={`Remove ${attachment.fileName}`}
                         >
-                          <Paperclip className="h-3 w-3" />
-                          <span className="max-w-[220px] truncate">{attachment.fileName}</span>
-                          <span className="text-muted-foreground">
-                            {formatSupportAttachmentSize(attachment.size)}
-                          </span>
-                          <button
-                            type="button"
-                            className="text-muted-foreground hover:text-foreground"
-                            onClick={() => onRemovePendingAttachment(attachment.attachmentId)}
-                            aria-label={`Remove ${attachment.fileName}`}
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <Textarea
-                    ref={replyInputRef}
-                    value={inputValue}
-                    onChange={(event) => {
-                      onInputChange(event.target.value);
-                      mentionPicker?.onCaretChange(event.target.selectionStart);
-                    }}
-                    onSelect={(event) =>
-                      mentionPicker?.onCaretChange(event.currentTarget.selectionStart)
-                    }
-                    onKeyDown={onInputKeyDown}
-                    {...(isNoteMode ? mentionFieldProps(mentionPicker) : {})}
-                    placeholder={
-                      isNoteMode
-                        ? "Write an internal note for your team..."
-                        : `Type a message... (/ or ${modifierKeyLabel}+K for knowledge)`
-                    }
-                    data-testid="inbox-reply-input"
-                    disabled={isSending || isUploadingAttachments}
-                    rows={2}
-                    className="min-h-[40px] max-h-48 flex-1 resize-y border-0 bg-transparent px-1"
-                  />
-                </div>
-                <Button
-                  onClick={onSendMessage}
-                  size="icon"
-                  data-testid="inbox-send-button"
-                  aria-label={isNoteMode ? "Add note" : "Send reply"}
-                  title={isNoteMode ? "Add note" : "Send reply"}
-                  disabled={isSending || isUploadingAttachments || !canSendReply}
-                >
-                  {isNoteMode ? <StickyNote className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                </Button>
-              </div>
-            </div>
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null
+              }
+            />
           </div>
-        </>
+          </div>
+          {!isCompactViewport ? (
+            <VisitorContextPanel
+              details={visitorDetails}
+              history={visitorHistory}
+              onSelectHistory={onSelectVisitorHistory}
+              className="w-64 shrink-0 overflow-y-auto border-l border-border/70 bg-surface/40 p-4"
+            />
+          ) : null}
+        </div>
       ) : (
-        <div className="flex-1 flex items-center justify-center text-muted-foreground">
-          <div className="text-center">
-            <MessageSquare className="h-16 w-16 mx-auto mb-4 opacity-50" />
-            <p className="text-lg">Select a conversation to start chatting</p>
+        <div className="flex flex-1 items-center justify-center overflow-y-auto p-6 text-muted-foreground">
+          <div className="w-full max-w-lg space-y-5" data-testid="inbox-ready-card">
+            <div className="text-center">
+              <MessageSquare className="mx-auto mb-3 h-12 w-12 opacity-50" aria-hidden="true" />
+              <p className="text-lg">Select a conversation to start chatting</p>
+            </div>
+            {quickConversations && quickConversations.length > 0 ? (
+              <section
+                className="terminal-card overflow-hidden rounded-2xl text-left"
+                data-testid="inbox-needs-attention"
+              >
+                <p className="label-mono border-b border-border/70 px-4 py-2.5 text-muted-foreground">
+                  Needs attention
+                </p>
+                <ul className="divide-y divide-border/70">
+                  {quickConversations.map((conversation) => {
+                    const label = getConversationIdentityLabel(conversation);
+                    const preview =
+                      conversation.subject?.trim() ||
+                      conversation.lastMessage?.content?.trim() ||
+                      "No messages yet";
+                    return (
+                      <li key={conversation._id}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectQuickConversation?.(conversation._id)}
+                          data-testid={`inbox-quick-conversation-${conversation._id}`}
+                          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/60 focus-visible:bg-surface-2/60 focus-visible:outline-none"
+                        >
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-strong/70 bg-surface-2 font-mono text-[12px] font-medium text-foreground">
+                            {label.trim().charAt(0).toUpperCase() || "?"}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-foreground">
+                              {label}
+                            </span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {stripMarkdown(preview)}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={
+                              conversation.aiWorkflow?.state === "handoff"
+                                ? "glow-dot-snoozed"
+                                : "glow-dot-open"
+                            }
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null}
+            <div
+              className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground"
+              data-testid="inbox-empty-shortcuts"
+            >
+              {EMPTY_STATE_SHORTCUTS.map((shortcut) => (
+                <span key={shortcut.label} className="inline-flex items-center gap-1.5">
+                  {shortcut.keys.map((key, index) => (
+                    <span key={key} className="inline-flex items-center gap-1">
+                      {index > 0 ? <span aria-hidden="true">/</span> : null}
+                      <kbd className="kbd-chip">{key}</kbd>
+                    </span>
+                  ))}
+                  <span>{shortcut.label}</span>
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       )}

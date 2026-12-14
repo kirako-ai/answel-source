@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { appConfirm } from "@/lib/appConfirm";
-import { Button, Input } from "@answel/ui";
+import { Badge, Button, EmptyState, Input, PageHeader, toast } from "@answel/ui";
 import {
   Plus,
   Trash2,
@@ -93,7 +93,7 @@ function TicketFormsContent(): React.JSX.Element | null {
         setSelectedFormId(null);
       }
     } catch (error) {
-      alert(getErrorMessage(error, "Failed to delete form"));
+      toast.error(getErrorMessage(error, "Failed to delete form"));
     }
   };
 
@@ -104,20 +104,30 @@ function TicketFormsContent(): React.JSX.Element | null {
   return (
     <div className="h-full flex">
       {/* Forms List Sidebar */}
-      <div className="w-80 border-r bg-gray-50 p-4 overflow-auto">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Link href="/tickets">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4" />
+      <div className="w-80 shrink-0 overflow-auto border-r border-border bg-surface p-4">
+        <PageHeader
+          className="mb-4"
+          eyebrow="INBOX · TICKETS"
+          title="Ticket Forms"
+          actions={
+            <>
+              <Link href="/tickets">
+                <Button variant="ghost" size="icon" aria-label="Back to tickets">
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </Link>
+              <Button
+                variant="inverse"
+                size="icon"
+                onClick={handleCreateForm}
+                disabled={isCreating}
+                aria-label="New form"
+              >
+                <Plus className="h-4 w-4" />
               </Button>
-            </Link>
-            <h2 className="font-semibold">Ticket Forms</h2>
-          </div>
-          <Button size="sm" onClick={handleCreateForm} disabled={isCreating}>
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
+            </>
+          }
+        />
 
         <div className="space-y-2">
           {forms?.map((form) => (
@@ -125,35 +135,36 @@ function TicketFormsContent(): React.JSX.Element | null {
               key={form._id}
               className={`p-3 rounded-lg border cursor-pointer transition-colors ${
                 selectedFormId === form._id
-                  ? "bg-primary/10 border-primary"
-                  : "bg-background hover:bg-gray-100"
+                  ? "border-foreground bg-surface-2"
+                  : "border-border bg-background hover:bg-surface-2"
               }`}
               onClick={() => setSelectedFormId(form._id)}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-gray-500" />
+                  <FileText className="h-4 w-4 text-muted-foreground" />
                   <span className="font-medium">{form.name}</span>
                 </div>
                 {form.isDefault && (
-                  <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <Badge variant="snoozed">
                     <Star className="h-3 w-3" />
                     Default
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {form.fields.length} field{form.fields.length !== 1 ? "s" : ""}
               </p>
             </div>
           ))}
 
           {(!forms || forms.length === 0) && (
-            <div className="text-center py-8 text-gray-500">
-              <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p className="text-sm">No forms yet</p>
-              <p className="text-xs">Create your first ticket form</p>
-            </div>
+            <EmptyState
+              className="py-8"
+              icon={<FileText />}
+              title="No forms yet"
+              description="Create your first ticket form"
+            />
           )}
         </div>
       </div>
@@ -163,16 +174,18 @@ function TicketFormsContent(): React.JSX.Element | null {
         {selectedFormId ? (
           <FormEditor formId={selectedFormId} onDelete={() => handleDeleteForm(selectedFormId)} />
         ) : (
-          <div className="h-full flex items-center justify-center text-gray-500">
-            <div className="text-center">
-              <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <h3 className="text-lg font-medium mb-2">Select a form to edit</h3>
-              <p className="text-sm mb-4">Or create a new form to get started</p>
-              <Button onClick={handleCreateForm} disabled={isCreating}>
-                <Plus className="h-4 w-4 mr-2" />
-                Create Form
-              </Button>
-            </div>
+          <div className="flex h-full items-center justify-center p-6">
+            <EmptyState
+              icon={<FileText />}
+              title="Select a form to edit"
+              description="Or create a new form to get started"
+              action={
+                <Button variant="inverse" onClick={handleCreateForm} disabled={isCreating}>
+                  <Plus className="h-4 w-4" />
+                  Create Form
+                </Button>
+              }
+            />
           </div>
         )}
       </div>

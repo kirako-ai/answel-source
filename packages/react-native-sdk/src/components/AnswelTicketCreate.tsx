@@ -246,8 +246,8 @@ const styles = StyleSheet.create({
     borderColor: "#D1D5DB",
   },
   priorityButtonActive: {
-    backgroundColor: "#792cd4",
-    borderColor: "#792cd4",
+    backgroundColor: "#0a0a0a",
+    borderColor: "#0a0a0a",
   },
   priorityButtonText: {
     fontSize: 14,
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     flex: 2,
     paddingVertical: 14,
     borderRadius: 8,
-    backgroundColor: "#792cd4",
+    backgroundColor: "#0a0a0a",
   },
   submitButtonDisabled: {
     backgroundColor: "#c4a0e8",

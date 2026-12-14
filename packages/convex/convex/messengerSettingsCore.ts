@@ -105,10 +105,10 @@ type UpsertArgs = WorkspaceArgs & {
 
 function validateMessengerSettingsUpsert(args: UpsertArgs) {
   if (args.primaryColor && !isValidHexColor(args.primaryColor)) {
-    throw createError("INVALID_INPUT", "Invalid primary color format. Must be a valid hex color (e.g., #792cd4)");
+    throw createError("INVALID_INPUT", "Invalid primary color format. Must be a valid hex color (e.g., #0a0a0a)");
   }
   if (args.backgroundColor && !isValidHexColor(args.backgroundColor)) {
-    throw createError("INVALID_INPUT", "Invalid background color format. Must be a valid hex color (e.g., #792cd4)");
+    throw createError("INVALID_INPUT", "Invalid background color format. Must be a valid hex color (e.g., #0a0a0a)");
   }
   if (args.privacyPolicyUrl && args.privacyPolicyUrl !== null && !isValidUrl(args.privacyPolicyUrl)) {
     throw createError("INVALID_INPUT", "Invalid privacy policy URL format");

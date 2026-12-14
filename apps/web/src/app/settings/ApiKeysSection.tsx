@@ -1,10 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Input } from "@answel/ui";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  SettingGroup,
+  cn,
+  toast,
+} from "@answel/ui";
 import { Check, Copy, KeyRound } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
+import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { appConfirm } from "@/lib/appConfirm";
 import { useApiKeysConvex, type ApiKeyScope } from "./hooks/useApiKeysConvex";
 
@@ -54,12 +66,14 @@ export function ApiKeysSection({
       setCopied(false);
       setName("");
       setScope("read");
+      toast.success("API key created");
     });
 
   const handleCopy = async () => {
     if (!newKey) return;
     await navigator.clipboard.writeText(newKey.key);
     setCopied(true);
+    toast.success("API key copied");
   };
 
   const handleRevoke = async (keyId: Id<"apiKeys">, keyName: string) => {
@@ -72,96 +86,117 @@ export function ApiKeysSection({
     if (confirmed) {
       await run(`revoke:${keyId}`, async () => {
         await revokeKey({ workspaceId, keyId });
+        toast.success("API key revoked");
       });
     }
   };
 
   if (keys === null) {
     return (
-      <Card className="p-6">
-        <div className="flex items-center gap-2 mb-2">
-          <KeyRound className="h-5 w-5" />
-          <h2 className="text-base font-medium">API keys</h2>
+      <SettingGroup icon={<KeyRound />} title="API keys">
+        <div className="px-5 py-4">
+          <Alert variant="warning" role="status">
+            <AlertDescription className="text-foreground" data-testid="api-keys-denied">
+              Permission denied: managing API keys needs the integrations settings permission.
+            </AlertDescription>
+          </Alert>
         </div>
-        <p className="text-sm text-muted-foreground" data-testid="api-keys-denied">
-          Permission denied: managing API keys needs the integrations settings permission.
-        </p>
-      </Card>
+      </SettingGroup>
     );
   }
 
   return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-2">
-        <KeyRound className="h-5 w-5" />
-        <h2 className="text-base font-medium">API keys</h2>
-      </div>
-      <p className="text-sm text-muted-foreground mb-6">
-        Keys let your code and your AI agents use the answel API on this workspace. Send a key in
-        the <code className="font-mono text-xs">Authorization: Bearer</code> header, from your
-        server only: never put it in a web page or a mobile app.
-      </p>
-
+    <SettingGroup
+      icon={<KeyRound />}
+      title="API keys"
+      description={
+        <>
+          Keys let your code and your AI agents use the answel API on this workspace. Send a key in
+          the <code className="font-mono text-xs text-foreground">Authorization: Bearer</code>{" "}
+          header, from your server only: never put it in a web page or a mobile app.
+        </>
+      }
+    >
       {error && (
-        <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          {error}
-        </p>
+        <div className="px-5 py-4">
+          <Alert variant="destructive">
+            <AlertDescription className="text-foreground">{error}</AlertDescription>
+          </Alert>
+        </div>
       )}
 
       {newKey && (
-        <div className="mb-6 rounded-lg border border-yellow-300 bg-yellow-50 p-4" role="status">
-          <p className="text-sm font-medium text-yellow-900">
-            Copy the key &quot;{newKey.name}&quot; now. It will not be shown again.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <code
-              className="flex-1 break-all rounded bg-background px-3 py-2 font-mono text-sm"
-              data-testid="new-api-key"
-            >
-              {newKey.key}
-            </code>
-            <Button variant="outline" size="sm" onClick={() => void handleCopy()}>
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              <span className="ml-1">{copied ? "Copied" : "Copy"}</span>
+        <div className="px-5 py-4">
+          <Alert variant="warning" role="status">
+            <AlertTitle>
+              Copy the key &quot;{newKey.name}&quot; now. It will not be shown again.
+            </AlertTitle>
+            <div className="mt-3 flex items-center gap-2">
+              <code
+                className="flex-1 break-all rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-foreground"
+                data-testid="new-api-key"
+              >
+                {newKey.key}
+              </code>
+              <Button variant="outline" size="sm" onClick={() => void handleCopy()}>
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                <span>{copied ? "Copied" : "Copy"}</span>
+              </Button>
+            </div>
+            <Button className="mt-3" size="sm" variant="outline" onClick={() => setNewKey(null)}>
+              Done
             </Button>
-          </div>
-          <Button className="mt-3" size="sm" variant="outline" onClick={() => setNewKey(null)}>
-            Done
-          </Button>
+          </Alert>
         </div>
       )}
 
       {keys === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">Loading...</p>
       ) : keys.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No API keys yet.</p>
+        <EmptyState
+          icon={<KeyRound />}
+          title="No API keys yet."
+          description="Create a key below to call the answel API from your server or your agents."
+          className="border-0"
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-muted-foreground">
+            <thead className="border-b border-border bg-surface-2/40">
               <tr>
-                <th className="py-2 pr-3 font-medium">Name</th>
-                <th className="py-2 pr-3 font-medium">Key</th>
-                <th className="py-2 pr-3 font-medium">Access</th>
-                <th className="py-2 pr-3 font-medium">Created</th>
-                <th className="py-2 pr-3 font-medium">Last used</th>
-                <th className="py-2 font-medium">
+                <th className="label-mono px-5 py-2.5 font-normal text-muted-foreground">Name</th>
+                <th className="label-mono px-3 py-2.5 font-normal text-muted-foreground">Key</th>
+                <th className="label-mono px-3 py-2.5 font-normal text-muted-foreground">Access</th>
+                <th className="label-mono px-3 py-2.5 font-normal text-muted-foreground">
+                  Created
+                </th>
+                <th className="label-mono px-3 py-2.5 font-normal text-muted-foreground">
+                  Last used
+                </th>
+                <th className="px-5 py-2.5">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {keys.map((key) => {
                 const revoked = key.revokedAt !== null;
                 return (
                   <tr
                     key={key._id}
-                    className={`border-t align-top ${revoked ? "text-muted-foreground" : ""}`}
+                    className={cn(
+                      "align-top transition-colors hover:bg-foreground/[0.02]",
+                      revoked && "text-muted-foreground"
+                    )}
                   >
-                    <td className="py-2 pr-3 font-medium">{key.name}</td>
-                    <td className="py-2 pr-3 font-mono text-xs">{key.prefix}...</td>
-                    <td className="py-2 pr-3">{SCOPE_LABELS[key.scope]}</td>
-                    <td className="py-2 pr-3">
+                    <td className="px-5 py-3 font-medium">{key.name}</td>
+                    <td className="px-3 py-3 font-mono text-xs">{key.prefix}...</td>
+                    <td className="px-3 py-3">
+                      <Badge variant={key.scope === "read_write" ? "ai" : "secondary"}>
+                        {SCOPE_LABELS[key.scope]}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-3 tabular-nums">
                       {formatDate(key.createdAt)}
                       {key.createdByName && (
                         <span className="block text-xs text-muted-foreground">
@@ -169,12 +204,12 @@ export function ApiKeysSection({
                         </span>
                       )}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="px-3 py-3 tabular-nums">
                       {key.lastUsedAt !== null ? formatDate(key.lastUsedAt) : "Never"}
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="px-5 py-3 text-right">
                       {revoked ? (
-                        <span className="text-xs">Revoked {formatDate(key.revokedAt!)}</span>
+                        <Badge variant="status">Revoked {formatDate(key.revokedAt!)}</Badge>
                       ) : (
                         <Button
                           variant="outline"
@@ -195,8 +230,8 @@ export function ApiKeysSection({
         </div>
       )}
 
-      <div className="mt-6 space-y-3 border-t pt-6">
-        <h3 className="font-medium">New key</h3>
+      <div className="space-y-3 px-5 py-4">
+        <h3 className="text-sm font-medium text-foreground">New key</h3>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             value={name}
@@ -206,15 +241,15 @@ export function ApiKeysSection({
             maxLength={60}
             className="flex-1"
           />
-          <select
+          <NativeSelect
             aria-label="Access"
             value={scope}
             onChange={(event) => setScope(event.target.value as ApiKeyScope)}
-            className="block px-3 py-2 border rounded-md text-sm bg-background"
+            wrapperClassName="sm:w-40"
           >
             <option value="read">Read only</option>
             <option value="read_write">Read &amp; write</option>
-          </select>
+          </NativeSelect>
           <Button
             onClick={() => void handleCreate()}
             disabled={busy !== null || name.trim().length === 0}
@@ -223,6 +258,6 @@ export function ApiKeysSection({
           </Button>
         </div>
       </div>
-    </Card>
+    </SettingGroup>
   );
 }

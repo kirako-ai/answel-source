@@ -3,7 +3,7 @@
 import { useCallback, useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button, Input } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, Card, Input } from "@answel/ui";
 import { Archive, ArrowLeft, Eye, EyeOff, Save, Users } from "lucide-react";
 import Link from "next/link";
 import type { Id } from "@answel/convex/dataModel";
@@ -20,6 +20,7 @@ import { getErrorMessage } from "@answel/web-shared";
 import { appConfirm } from "@/lib/appConfirm";
 import { ArticleLanguageBar } from "./ArticleLanguageBar";
 import { ArticleTranslationEditor } from "./ArticleTranslationEditor";
+import { ArticleMarkdownEditor } from "./ArticleMarkdownEditor";
 
 export default function ArticleEditorPage() {
   const params = useParams();
@@ -247,38 +248,38 @@ export default function ArticleEditorPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-background border-b sticky top-0 z-10">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-10 border-b border-border bg-background/85 backdrop-blur">
+        <div className="container mx-auto flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Link href="/articles">
               <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
+                <ArrowLeft className="mr-2 h-4 w-4" />
                 Back
               </Button>
             </Link>
-            <div className="flex items-center gap-2">
-              <span
-                className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-base font-medium tracking-[-0.01em]">
+                {title || "Untitled article"}
+              </span>
+              <Badge
+                variant="status"
+                dotColor={
                   article.status === "published"
-                    ? "bg-green-100 text-green-800"
+                    ? "open"
                     : article.status === "archived"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-gray-100 text-gray-800"
-                }`}
+                      ? "snoozed"
+                      : "neutral"
+                }
               >
                 {article.status}
-              </span>
-              <span
-                className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                  visibility === "internal"
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-sky-100 text-sky-800"
-                }`}
-              >
+              </Badge>
+              <Badge variant="status" dotColor={visibility === "internal" ? "snoozed" : "neutral"}>
                 {visibility === "internal" ? "Internal" : "Public"}
-              </span>
-              {hasChanges && <span className="text-sm text-orange-700">Unsaved changes</span>}
+              </Badge>
+              {hasChanges && (
+                <span className="label-mono text-status-snoozed">Unsaved changes</span>
+              )}
             </div>
           </div>
           <div className={`flex items-center gap-2 ${isEditingTranslation ? "hidden" : ""}`}>
@@ -339,9 +340,9 @@ export default function ArticleEditorPage() {
           />
         )}
         <div className={isEditingTranslation ? "hidden" : undefined}>
-          <div className="bg-background rounded-lg border p-6 space-y-6">
+          <Card className="space-y-6 p-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Title</label>
+              <label className="label-mono mb-2 block text-muted-foreground">Title</label>
               <Input
                 value={title}
                 onChange={(e) => handleTitleChange(e.target.value)}
@@ -351,11 +352,11 @@ export default function ArticleEditorPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Collection</label>
+              <label className="label-mono mb-2 block text-muted-foreground">Collection</label>
               <select
                 value={selectedCollectionId || ""}
                 onChange={(e) => handleCollectionChange(e.target.value)}
-                className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">General</option>
                 {collections?.map((collection: NonNullable<typeof collections>[number]) => (
@@ -368,18 +369,18 @@ export default function ArticleEditorPage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Visibility</label>
+                <label className="label-mono mb-2 block text-muted-foreground">Visibility</label>
                 <select
                   value={visibility}
                   onChange={(e) => handleVisibilityChange(e.target.value as "public" | "internal")}
-                  className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="public">Public help article</option>
                   <option value="internal">Internal knowledge article</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="label-mono mb-2 block text-muted-foreground">
                   Tags {visibility === "internal" ? "" : "(optional)"}
                 </label>
                 <Input
@@ -390,28 +391,24 @@ export default function ArticleEditorPage() {
                   }}
                   placeholder="billing, enterprise, refunds"
                 />
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-xs text-muted-foreground mt-2">
                   Comma-separated tags help agents and AI find internal content quickly.
                 </p>
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Content</label>
-              <textarea
-                value={content}
-                onChange={(e) => handleContentChange(e.target.value)}
-                placeholder="Write your article content here..."
-                className="w-full h-96 px-4 py-3 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary resize-none font-mono text-sm"
-              />
-              <p className="text-xs text-gray-500 mt-2">Supports Markdown formatting</p>
-            </div>
+            <ArticleMarkdownEditor
+              value={content}
+              onChange={handleContentChange}
+              title={title}
+              onTitleSuggest={handleTitleChange}
+            />
 
-            <div className="rounded-md border border-gray-200 bg-gray-50 p-4 space-y-3">
+            <div className="space-y-3 rounded-lg border border-border bg-surface-2 p-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <p className="text-sm font-medium text-gray-900">Images</p>
-                  <p className="text-xs text-gray-600">
+                  <p className="text-sm font-medium text-foreground">Images</p>
+                  <p className="text-xs text-muted-foreground">
                     Upload an image to insert markdown like{" "}
                     <code className="font-mono">![alt](oc-asset://...)</code>
                   </p>
@@ -434,9 +431,9 @@ export default function ArticleEditorPage() {
               </div>
 
               {assetError && (
-                <div className="text-xs text-red-700 rounded border border-red-200 bg-red-50 px-2 py-1">
-                  {assetError}
-                </div>
+                <Alert variant="destructive" className="px-3 py-2">
+                  <AlertDescription className="text-foreground">{assetError}</AlertDescription>
+                </Alert>
               )}
 
               {(articleAssets?.length ?? 0) > 0 && (
@@ -444,13 +441,13 @@ export default function ArticleEditorPage() {
                   {articleAssets?.map((asset: NonNullable<typeof articleAssets>[number]) => (
                     <div
                       key={asset._id}
-                      className="flex items-center justify-between gap-2 rounded border border-gray-200 bg-background px-3 py-2"
+                      className="flex items-center justify-between gap-2 rounded border border-border bg-background px-3 py-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 truncate">
+                        <div className="text-sm font-medium text-foreground truncate">
                           {asset.fileName}
                         </div>
-                        <div className="text-xs text-gray-500 font-mono truncate">
+                        <div className="text-xs text-muted-foreground font-mono truncate">
                           {asset.reference}
                         </div>
                       </div>
@@ -469,7 +466,7 @@ export default function ArticleEditorPage() {
                           size="sm"
                           onClick={() => handleDeleteAsset(asset._id)}
                           disabled={removingAssetId === asset._id}
-                          className="text-red-700 border-red-200 hover:text-red-800"
+                          className="border-status-error/40 text-status-error hover:text-status-error"
                         >
                           {removingAssetId === asset._id ? "Deleting..." : "Delete"}
                         </Button>
@@ -479,23 +476,23 @@ export default function ArticleEditorPage() {
                 </div>
               )}
             </div>
-          </div>
+          </Card>
 
-          <div className="bg-background rounded-lg border p-6 mt-6">
+          <Card className="mt-6 p-6">
             <div className="flex items-center gap-2 mb-4">
-              <Users className="h-5 w-5 text-gray-600" />
-              <h3 className="font-medium text-gray-900">
+              <Users className="h-5 w-5 text-muted-foreground" />
+              <h3 className="font-medium text-foreground">
                 {visibility === "internal" ? "Internal Visibility" : "Audience Targeting"}
               </h3>
             </div>
             {visibility === "internal" ? (
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-muted-foreground">
                 Internal articles stay out of the public help center and widget. Tags, search, inbox
                 insertion, and AI settings determine how agents can find and use them.
               </p>
             ) : (
               <>
-                <p className="text-sm text-gray-600 mb-4">
+                <p className="text-sm text-muted-foreground mb-4">
                   Control which visitors can see this article based on their attributes and
                   behavior.
                 </p>
@@ -507,7 +504,7 @@ export default function ArticleEditorPage() {
                 />
               </>
             )}
-          </div>
+          </Card>
 
           {article.visibility !== "internal" && (
             <ArticleStatsPanel
@@ -529,7 +526,7 @@ export default function ArticleEditorPage() {
                   /help/{article.slug}
                 </a>
               ) : (
-                <span className="text-gray-500">
+                <span className="text-muted-foreground">
                   {visibility === "internal"
                     ? "Internal articles are available only inside agent-facing knowledge workflows."
                     : "Publish the article to get a public URL."}

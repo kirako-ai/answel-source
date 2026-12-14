@@ -22,8 +22,8 @@ export interface PublicMessengerSettings {
 }
 
 const DEFAULT_PUBLIC_MESSENGER_SETTINGS: Readonly<PublicMessengerSettings> = {
-  primaryColor: "#792cd4",
-  backgroundColor: "#792cd4",
+  primaryColor: "#0a0a0a",
+  backgroundColor: "#0a0a0a",
   themeMode: "system",
   launcherPosition: "right",
   launcherSideSpacing: 20,

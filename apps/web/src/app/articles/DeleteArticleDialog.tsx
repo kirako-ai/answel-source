@@ -1,6 +1,16 @@
 "use client";
 
-import { Button } from "@answel/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@answel/ui";
 import type { DeleteArticleTarget } from "./articlesAdminTypes";
 
 type DeleteArticleDialogProps = {
@@ -18,32 +28,37 @@ export function DeleteArticleDialog({
   onCancel,
   onConfirm,
 }: DeleteArticleDialogProps) {
-  if (!target) {
-    return null;
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="w-full max-w-md rounded-lg bg-background p-6 shadow-xl">
-        <h2 className="text-xl font-semibold mb-2">Delete Article</h2>
-        <p className="text-sm text-gray-600">
-          Are you sure you want to delete <strong>{target.title}</strong>? This action cannot be
-          undone.
-        </p>
-        {error && (
-          <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-        <div className="mt-6 flex justify-end gap-3">
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => {
+        if (!open && !isDeleting) {
+          onCancel();
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete Article</DialogTitle>
+          <DialogDescription>
+            Are you sure you want to delete <strong>{target?.title}</strong>? This action cannot be
+            undone.
+          </DialogDescription>
+        </DialogHeader>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription className="text-foreground">{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={isDeleting}>
             Cancel
           </Button>
           <Button variant="destructive" onClick={onConfirm} disabled={isDeleting}>
             {isDeleting ? "Deleting..." : "Delete Article"}
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

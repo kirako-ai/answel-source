@@ -13,7 +13,7 @@ function isAuthRoute(page: import("@playwright/test").Page): boolean {
 
 async function openSettings(page: import("@playwright/test").Page): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    await gotoWithAuthRecovery(page, "/settings");
+    await gotoWithAuthRecovery(page, "/ai-agent?tab=support");
     await page.waitForLoadState("networkidle").catch(() => {});
 
     if (isAuthRoute(page)) {
@@ -24,28 +24,17 @@ async function openSettings(page: import("@playwright/test").Page): Promise<void
       continue;
     }
 
-    await expect(page.getByRole("heading", { name: /^settings$/i })).toBeVisible({
-      timeout: 10000,
-    });
-
-    const aiSection = page.locator("#ai-agent");
-    await aiSection.scrollIntoViewIfNeeded().catch(() => {});
-
-    const aiSectionToggle = page.getByTestId("settings-section-toggle-ai-agent");
-    if (await aiSectionToggle.isVisible({ timeout: 10000 }).catch(() => false)) {
-      const isExpanded = (await aiSectionToggle.getAttribute("aria-expanded")) === "true";
-      if (!isExpanded) {
-        await aiSectionToggle.click({ timeout: 5000 });
-      }
-
-      await expect(page.locator("#ai-agent-content")).toBeVisible({ timeout: 10000 });
+    const saveButton = page.getByRole("button", { name: /save ai settings/i });
+    if (await saveButton.isVisible({ timeout: 10000 }).catch(() => false)) {
       return;
     }
 
     await page.waitForTimeout(500);
   }
 
-  await expect(page.locator("#ai-agent-content")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("button", { name: /save ai settings/i })).toBeVisible({
+    timeout: 15000,
+  });
 }
 
 test.describe("Web Admin - AI Agent Settings", () => {
@@ -56,55 +45,45 @@ test.describe("Web Admin - AI Agent Settings", () => {
     }
   });
 
-  test("should display AI Agent section on settings page", async ({ page }) => {
+  test("should display AI Agent section on AI Agent hub", async ({ page }) => {
     await openSettings(page);
 
-    await expect(page.locator("#ai-agent-content")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /save ai settings/i })).toBeVisible({
+      timeout: 15000,
+    });
   });
 
   test("should toggle AI agent enable/disable", async ({ page }) => {
     await openSettings(page);
 
-    // Find the "Enable AI Agent" toggle (custom toggle button near the text)
-    const enableText = page.getByText("Enable AI Agent");
-    await expect(enableText).toBeVisible({ timeout: 5000 });
-
-    // The toggle is a sibling button with rounded-full class
-    const toggleButton = enableText.locator("..").locator("..").locator("button").first();
+    const toggleButton = page.getByRole("switch", { name: /enable ai agent/i }).first();
     await expect(toggleButton).toBeVisible({ timeout: 5000 });
     await toggleButton.click();
 
-    // Toggle state should change (page remains functional)
     await expect(toggleButton).toBeVisible();
   });
 
   test("should save AI agent settings", async ({ page }) => {
     await openSettings(page);
 
-    // Find and click save button for AI settings
     const saveButton = page.getByRole("button", { name: /save ai settings/i });
     await expect(saveButton).toBeVisible({ timeout: 5000 });
     await saveButton.click();
 
-    // Save should complete
     await page.waitForLoadState("networkidle").catch(() => {});
   });
 
   test("should display AI personality settings when enabled", async ({ page }) => {
     await openSettings(page);
 
-    // Enable AI Agent if not already enabled - look for personality field
     const personalityField = page.getByText(/ai personality/i);
     const isEnabled = await personalityField.isVisible({ timeout: 3000 }).catch(() => false);
 
     if (!isEnabled) {
-      // Toggle enable
-      const enableText = page.getByText("Enable AI Agent");
-      const toggleButton = enableText.locator("..").locator("..").locator("button").first();
+      const toggleButton = page.getByRole("switch", { name: /enable ai agent/i }).first();
       await toggleButton.click();
     }
 
-    // Personality textarea should be visible when enabled
     await expect(page.getByText(/ai personality/i)).toBeVisible({ timeout: 5000 });
   });
 });

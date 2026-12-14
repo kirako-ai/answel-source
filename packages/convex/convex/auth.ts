@@ -92,7 +92,8 @@ export const currentUser = query({
         name: user.name,
         workspaceId: user.workspaceId,
         role: user.role,
-        avatarUrl: user.avatarUrl,
+        avatarUrl: user.avatarUrl ?? user.image,
+        image: user.image ?? user.avatarUrl,
       },
       workspaces: workspaces.filter((w) => w !== null),
     };
@@ -135,7 +136,8 @@ export const switchWorkspace = mutation({
         name: user.name,
         workspaceId: args.workspaceId,
         role: membership.role,
-        avatarUrl: user.avatarUrl,
+        avatarUrl: user.avatarUrl ?? user.image,
+        image: user.image ?? user.avatarUrl,
       },
     };
   },
@@ -201,6 +203,104 @@ export const completeSignupProfile = mutation({
     }
 
     return { success: true, userNameUpdated, workspaceNameUpdated };
+  },
+});
+
+const SUPPORTED_AVATAR_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+]);
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_USER_NAME_LENGTH = 100;
+
+export const generateAvatarUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw createError("NOT_AUTHENTICATED", "Not authenticated");
+    }
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const updateMyProfile = mutation({
+  args: {
+    name: v.optional(v.string()),
+    avatarStorageId: v.optional(v.id("_storage")),
+    removeAvatar: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw createError("NOT_AUTHENTICATED", "Not authenticated");
+    }
+
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw createError("NOT_FOUND", "User not found");
+    }
+
+    const patch: {
+      name?: string;
+      avatarUrl?: string;
+      image?: string;
+    } = {};
+
+    if (args.name !== undefined) {
+      const trimmed = args.name.trim();
+      if (!trimmed) {
+        throw createError("INVALID_INPUT", "Name cannot be empty");
+      }
+      if (trimmed.length > MAX_USER_NAME_LENGTH) {
+        throw createError("INVALID_INPUT", `Name must be ${MAX_USER_NAME_LENGTH} characters or less`);
+      }
+      patch.name = trimmed;
+    }
+
+    if (args.removeAvatar) {
+      patch.avatarUrl = undefined;
+      patch.image = undefined;
+    } else if (args.avatarStorageId) {
+      const metadata = await ctx.storage.getMetadata(args.avatarStorageId);
+      if (!metadata) {
+        throw createError("NOT_FOUND", "Uploaded image not found");
+      }
+      const mimeType = metadata.contentType ?? "";
+      if (!SUPPORTED_AVATAR_MIME_TYPES.has(mimeType)) {
+        await ctx.storage.delete(args.avatarStorageId);
+        throw createError(
+          "INVALID_INPUT",
+          "Unsupported image type. Use PNG, JPEG, WEBP, GIF, or AVIF."
+        );
+      }
+      if (metadata.size > MAX_AVATAR_BYTES) {
+        await ctx.storage.delete(args.avatarStorageId);
+        throw createError("INVALID_INPUT", "Profile photo must be 2 MB or smaller.");
+      }
+      const url = await ctx.storage.getUrl(args.avatarStorageId);
+      if (!url) {
+        throw createError("NOT_FOUND", "Could not resolve uploaded photo URL");
+      }
+      patch.avatarUrl = url;
+      patch.image = url;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await ctx.db.patch(user._id, patch);
+    }
+
+    const updated = await ctx.db.get(user._id);
+    return {
+      _id: user._id,
+      email: updated?.email ?? user.email,
+      name: updated?.name ?? user.name,
+      avatarUrl: updated?.avatarUrl ?? updated?.image,
+      image: updated?.image ?? updated?.avatarUrl,
+    };
   },
 });
 

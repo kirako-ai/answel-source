@@ -1,6 +1,14 @@
 "use client";
 
 import { X } from "lucide-react";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@answel/ui";
 import { formatShortcutKeys, type ShortcutDefinition } from "@/lib/keyboardShortcuts";
 
 interface InboxShortcutsOverlayProps {
@@ -16,32 +24,33 @@ export function InboxShortcutsOverlay({
   onClose,
 }: InboxShortcutsOverlayProps): React.JSX.Element {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-      onClick={onClose}
-      data-testid="inbox-shortcuts-overlay"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="inbox-shortcuts-title"
-        className="w-full max-w-md rounded-xl border bg-background p-6 shadow-xl"
-        onClick={(event) => event.stopPropagation()}
+      <DialogContent
+        hideClose
+        className="max-w-md"
+        data-testid="inbox-shortcuts-overlay"
+        aria-describedby="inbox-shortcuts-description"
       >
-        <div className="flex items-center justify-between">
-          <h2 id="inbox-shortcuts-title" className="text-lg font-semibold">
-            Keyboard shortcuts
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 hover:bg-muted"
-            aria-label="Close keyboard shortcuts"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <ul className="mt-4 space-y-2">
+        <DialogHeader>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogDescription id="inbox-shortcuts-description">
+            Work through the inbox without leaving the keyboard.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogClose
+          aria-label="Close keyboard shortcuts"
+          className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </DialogClose>
+        <ul className="space-y-2.5">
           {shortcuts.map((shortcut) => (
             <li
               key={shortcut.id}
@@ -54,10 +63,7 @@ export function InboxShortcutsOverlay({
                   <span key={combo.join("+")} className="flex items-center gap-1">
                     {index > 0 && <span className="text-xs text-muted-foreground">or</span>}
                     {combo.map((key) => (
-                      <kbd
-                        key={key}
-                        className="min-w-[1.5rem] rounded border bg-muted px-1.5 py-0.5 text-center text-xs font-medium"
-                      >
+                      <kbd key={key} className="kbd-chip">
                         {key}
                       </kbd>
                     ))}
@@ -67,7 +73,7 @@ export function InboxShortcutsOverlay({
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

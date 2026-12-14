@@ -1,17 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-shared";
 import { useAuth } from "@/contexts/AuthContext";
 import { automationSettingsBadge } from "../automationSettingsDisplay";
-import { SETTINGS_SECTION_CONFIG, type SettingsSectionId } from "../settingsSections";
+import {
+  SETTINGS_SECTION_CONFIG,
+  resolveSettingsLocation,
+  type CoreSettingsSectionId,
+  type SettingsMovedNotice,
+  type SettingsSectionId,
+} from "../settingsSections";
 import { useTeamMembersSettings } from "../useTeamMembersSettings";
 import { useSettingsPageConvex } from "./useSettingsPageConvex";
 
 export function useSettingsPageController() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { user, activeWorkspace } = useAuth();
+  const [locationHash, setLocationHash] = useState("");
   const [copied, setCopied] = useState(false);
   const [newOrigin, setNewOrigin] = useState("");
   const [signupMode, setSignupMode] = useState<"invite-only" | "domain-allowlist">("invite-only");
@@ -200,19 +208,8 @@ export function useSettingsPageController() {
   };
 
   const visibleSectionIds = useMemo(() => {
-    const allSectionIds = SETTINGS_SECTION_CONFIG.map((section) => section.id);
-    return allSectionIds.filter((sectionId) => {
-      if (sectionId === "signup-auth" || sectionId === "help-center-access") {
-        return isAdmin;
-      }
-      if (
-        sectionId === "email-channel" ||
-        sectionId === "email-domains" ||
-        sectionId === "api-keys" ||
-        sectionId === "webhooks" ||
-        sectionId === "push-credentials" ||
-        sectionId === "data-privacy"
-      ) {
+    return SETTINGS_SECTION_CONFIG.map((section) => section.id).filter((sectionId) => {
+      if (sectionId === "email" || sectionId === "data-privacy") {
         return isAdmin;
       }
       return true;
@@ -232,9 +229,18 @@ export function useSettingsPageController() {
     [visibleSections]
   );
 
-  const [expandedSectionId, setExpandedSectionId] = useState<SettingsSectionId | null>(
-    defaultExpandedSectionId
+  const [expandedSectionId, setExpandedSectionId] = useState<CoreSettingsSectionId | null>(
+    defaultExpandedSectionId ?? "workspace"
   );
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
+  const [movedNotice, setMovedNotice] = useState<SettingsMovedNotice | null>(null);
+
+  useEffect(() => {
+    const readHash = () => setLocationHash(window.location.hash.replace(/^#/, ""));
+    readHash();
+    window.addEventListener("hashchange", readHash);
+    return () => window.removeEventListener("hashchange", readHash);
+  }, []);
 
   useEffect(() => {
     if (expandedSectionId && !visibleSectionIds.includes(expandedSectionId)) {
@@ -242,34 +248,56 @@ export function useSettingsPageController() {
     }
   }, [defaultExpandedSectionId, expandedSectionId, visibleSectionIds]);
 
-  // Expands a section and brings it into view (deep links and the settings navigation).
-  const openSection = (sectionId: SettingsSectionId) => {
+  const openSection = (sectionId: CoreSettingsSectionId, scrollId = sectionId) => {
+    setMovedNotice(null);
     setExpandedSectionId(sectionId);
-
-    window.requestAnimationFrame(() => {
-      const sectionElement = document.getElementById(sectionId);
-      if (!sectionElement) {
-        return;
-      }
-
-      sectionElement.scrollIntoView({ behavior: "auto", block: "start" });
-      sectionElement.focus({ preventScroll: true });
-    });
+    setScrollTarget(scrollId);
+    const params = new URLSearchParams(searchParams.toString());
+    const sectionChanged = params.get("section") !== sectionId;
+    params.set("section", sectionId);
+    const nextUrl = `/settings?${params.toString()}#${scrollId}`;
+    window.history.replaceState(null, "", nextUrl);
+    setLocationHash(scrollId);
+    if (sectionChanged) {
+      router.replace(nextUrl, { scroll: false });
+      window.requestAnimationFrame(() => {
+        if (window.location.hash !== `#${scrollId}`) {
+          window.history.replaceState(null, "", nextUrl);
+        }
+      });
+    }
   };
 
+  const requestedSection = searchParams.get("section") || locationHash;
+
   useEffect(() => {
-    const deepLinkedSection = searchParams.get("section");
-    if (!deepLinkedSection) {
+    if (!requestedSection) return;
+    const location = resolveSettingsLocation(requestedSection);
+    if (!location) return;
+    if (location.kind === "moved") {
+      setMovedNotice(location.notice);
       return;
     }
+    if (!visibleSectionIds.includes(location.sectionId)) return;
+    setMovedNotice(null);
+    setExpandedSectionId(location.sectionId);
+    setScrollTarget(location.scrollId);
+  }, [requestedSection, visibleSectionIds]);
 
-    const sectionId = deepLinkedSection as SettingsSectionId;
-    if (!visibleSectionIds.includes(sectionId)) {
-      return;
-    }
+  useEffect(() => {
+    if (!scrollTarget) return;
+    const sectionElement =
+      document.getElementById(scrollTarget) ??
+      (expandedSectionId ? document.getElementById(expandedSectionId) : null);
+    if (!sectionElement) return;
+    sectionElement.scrollIntoView({ behavior: "auto", block: "start" });
+    sectionElement.focus({ preventScroll: true });
+  }, [expandedSectionId, scrollTarget]);
 
-    openSection(sectionId);
-  }, [searchParams, visibleSectionIds]);
+  useEffect(() => {
+    if (!movedNotice) return;
+    document.getElementById(movedNotice.id)?.scrollIntoView({ behavior: "auto", block: "start" });
+  }, [movedNotice]);
 
   const statusBySection = useMemo(() => {
     const originCount = workspace?.allowedOrigins?.length ?? 0;
@@ -307,9 +335,14 @@ export function useSettingsPageController() {
           ? { label: "Enabled", tone: "success" as const }
           : { label: "Disabled", tone: "warning" as const },
       notifications: { label: "Managed", tone: "neutral" as const },
+      email: emailEnabled
+        ? { label: "Enabled", tone: "success" as const }
+        : { label: "Disabled", tone: "warning" as const },
       "email-channel": emailEnabled
         ? { label: "Enabled", tone: "success" as const }
         : { label: "Disabled", tone: "warning" as const },
+      messenger: { label: "Managed", tone: "neutral" as const },
+      "audit-logs": { label: "History", tone: "neutral" as const },
       "email-domains": { label: "Campaigns", tone: "neutral" as const },
       "mobile-devices": {
         label: mobileDeviceStats ? `${mobileDeviceStats.total} devices` : "No devices",
@@ -338,9 +371,10 @@ export function useSettingsPageController() {
     workspace?.allowedOrigins?.length,
   ]);
 
-  const isSectionExpanded = (sectionId: SettingsSectionId) => expandedSectionId === sectionId;
+  const isSectionExpanded = (sectionId: CoreSettingsSectionId) => expandedSectionId === sectionId;
 
-  const toggleSection = (sectionId: SettingsSectionId) => {
+  const toggleSection = (sectionId: CoreSettingsSectionId) => {
+    setMovedNotice(null);
     setExpandedSectionId((currentSectionId) => (currentSectionId === sectionId ? null : sectionId));
   };
 
@@ -389,6 +423,7 @@ export function useSettingsPageController() {
     toggleSection,
     openSection,
     expandedSectionId,
+    movedNotice,
     visibleSections,
     user,
     workspace,

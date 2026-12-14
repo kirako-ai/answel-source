@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Alert,
+  AlertDescription,
   Button,
   Card,
   CardContent,
@@ -25,9 +27,36 @@ import {
   withAuthRequestTimeout,
   type AuthUiError,
 } from "@/lib/authUi";
-import { Mail } from "lucide-react";
+import { AlertCircle, Mail } from "lucide-react";
 
 type EmailCodeStep = "details" | "code";
+
+/** Terminal 2.0 entry canvas: dot grid, top beam and the centered answel mark. */
+function AuthShell({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-12">
+      <div
+        aria-hidden="true"
+        className="terminal-dot-grid pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]"
+      />
+      <div
+        aria-hidden="true"
+        className="terminal-ambient-beam pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem]"
+      />
+      <AnswelLogo className="mb-8 h-7 w-auto text-foreground" />
+      <div className="w-full max-w-md">{children}</div>
+    </div>
+  );
+}
+
+function AuthError({ message }: { message: string }): React.JSX.Element {
+  return (
+    <Alert variant="destructive">
+      <AlertCircle />
+      <AlertDescription className="text-foreground">{message}</AlertDescription>
+    </Alert>
+  );
+}
 
 function SignupForm() {
   const router = useRouter();
@@ -153,21 +182,20 @@ function SignupForm() {
 
   if (emailCodeStep === "code") {
     return (
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-            <Mail className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl">Verify your email</CardTitle>
+      <Card className="w-full">
+        <CardHeader className="items-center text-center">
+          <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-2/80 text-muted-foreground shadow-[inset_0_1px_0_var(--card-highlight)]">
+            <Mail className="h-[18px] w-[18px]" />
+          </span>
+          <p className="label-mono text-muted-foreground/80">Check your inbox</p>
+          <CardTitle className="text-2xl tracking-[-0.025em]">Verify your email</CardTitle>
           <CardDescription>
             Enter the 6-digit code sent to <strong>{email}</strong>
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleVerifyCode} className="space-y-4">
-            {errorMessage && (
-              <div className="p-3 text-sm text-red-600 bg-red-50 rounded-md">{errorMessage}</div>
-            )}
+            {errorMessage && <AuthError message={errorMessage} />}
 
             <div className="space-y-2">
               <Input
@@ -178,7 +206,9 @@ function SignupForm() {
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="000000"
-                className="text-center text-2xl tracking-widest"
+                aria-label="Verification code"
+                autoComplete="one-time-code"
+                className="h-12 text-center font-mono text-2xl tracking-[0.5em]"
                 autoFocus
                 required
               />
@@ -241,7 +271,10 @@ function SignupForm() {
 
           <div className="mt-4 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link href="/login" className="text-primary hover:underline">
+            <Link
+              href="/login"
+              className="font-medium text-foreground underline-offset-4 hover:underline"
+            >
               Sign in
             </Link>
           </div>
@@ -251,17 +284,14 @@ function SignupForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle className="flex justify-center pb-2">
-          <AnswelLogo className="h-7 w-auto text-foreground" />
-        </CardTitle>
-        <CardDescription>Create your account</CardDescription>
+    <Card className="w-full">
+      <CardHeader className="items-center text-center">
+        <p className="label-mono text-muted-foreground/80">Get started</p>
+        <CardTitle className="text-2xl tracking-[-0.025em]">Create your account</CardTitle>
+        <CardDescription>Set up your answel workspace in a minute.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {errorMessage && (
-          <div className="p-3 text-sm text-red-600 bg-red-50 rounded-md">{errorMessage}</div>
-        )}
+        {errorMessage && <AuthError message={errorMessage} />}
 
         <OAuthSignInButtons
           onSelect={(provider) => void handleProviderSignUp(provider)}
@@ -270,7 +300,7 @@ function SignupForm() {
 
         <form onSubmit={handleSendCode} className="space-y-4">
           <div className="space-y-2">
-            <label htmlFor="name" className="text-sm font-medium">
+            <label htmlFor="name" className="text-sm font-medium text-foreground">
               Name
             </label>
             <Input
@@ -284,7 +314,7 @@ function SignupForm() {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="email" className="text-sm font-medium">
+            <label htmlFor="email" className="text-sm font-medium text-foreground">
               Email
             </label>
             <Input
@@ -298,7 +328,7 @@ function SignupForm() {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="workspace-name" className="text-sm font-medium">
+            <label htmlFor="workspace-name" className="text-sm font-medium text-foreground">
               Workspace name (optional)
             </label>
             <Input
@@ -321,7 +351,10 @@ function SignupForm() {
 
         <div className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
-          <Link href="/login" className="text-primary hover:underline">
+          <Link
+            href="/login"
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+          >
             Sign in
           </Link>
         </div>
@@ -335,17 +368,15 @@ export default function SignupPage() {
 
   if (!activeBackend) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md">
-          <BackendUnavailable />
-        </div>
-      </div>
+      <AuthShell>
+        <BackendUnavailable />
+      </AuthShell>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <AuthShell>
       <SignupForm />
-    </div>
+    </AuthShell>
   );
 }

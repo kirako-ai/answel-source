@@ -63,9 +63,14 @@ export function getSeatPriceIds(): string[] {
   );
 }
 
-// Founder pricing: 19 per month or 190 per year for life, for the first 100 paying workspaces
-// (decided 2026-12-06). Optional: without the founder prices, nobody gets the offer.
-export const FOUNDER_SLOTS = 100;
+// Founder pricing: 19 per month or 190 per year for as long as the subscription stays active,
+// open to any workspace that subscribes through December 31, 2026 UTC (decided 2026-12-14,
+// replacing the 100-workspace cap). Optional: without the founder prices, nobody gets the offer.
+export const FOUNDER_OFFER_ENDS_AT = Date.UTC(2027, 0, 1);
+
+export function isWithinFounderOfferWindow(now = Date.now()): boolean {
+  return now < FOUNDER_OFFER_ENDS_AT;
+}
 
 /** Multi-currency Stripe founder price of the base plan. */
 export function getFounderPriceId(interval: BillingInterval): string | undefined {

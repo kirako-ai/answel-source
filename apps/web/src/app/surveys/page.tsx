@@ -4,13 +4,37 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { appConfirm } from "@/lib/appConfirm";
 import { useAuth } from "@/contexts/AuthContext";
-import { AppLayout } from "@/components/AppLayout";
+import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
-import { Button, Input } from "@answel/ui";
+import {
+  Badge,
+  Button,
+  DataTableShell,
+  EmptyState,
+  Input,
+  PageHeader,
+  type BadgeDotColor,
+} from "@answel/ui";
 import { Plus, Pencil, Trash2, Copy, Play, Pause, Search, ClipboardList } from "lucide-react";
 import Link from "next/link";
 import type { Id } from "@answel/convex/dataModel";
 import { useSurveysPageConvex } from "./hooks/useSurveysConvex";
+
+const SELECT_CLASS =
+  "h-9 rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function statusDot(status: string): BadgeDotColor {
+  switch (status) {
+    case "active":
+      return "open";
+    case "paused":
+      return "snoozed";
+    case "archived":
+      return "error";
+    default:
+      return "neutral";
+  }
+}
 
 function SurveysContent() {
   const router = useRouter();
@@ -63,52 +87,39 @@ function SurveysContent() {
       (survey.description && survey.description.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800";
-      case "draft":
-        return "bg-gray-100 text-gray-800";
-      case "paused":
-        return "bg-yellow-100 text-yellow-800";
-      case "archived":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getFormatBadge = (format: string) => {
-    return format === "small" ? "bg-primary/10 text-primary" : "bg-purple-100 text-purple-800";
-  };
-
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold">Surveys</h1>
-          <p className="text-gray-500">Collect feedback and measure customer sentiment</p>
-        </div>
-        <Button onClick={handleCreate}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Survey
-        </Button>
-      </div>
+    <AppPageShell className="h-full overflow-y-auto">
+      <PageHeader
+        ambient
+        eyebrow="ENGAGE"
+        title="Surveys"
+        description="Collect feedback and measure customer sentiment."
+        actions={
+          <Button onClick={handleCreate}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            New Survey
+          </Button>
+        }
+      />
 
-      <div className="flex items-center gap-4 mb-6">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             placeholder="Search surveys..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-9"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-          className="px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+          className={SELECT_CLASS}
+          aria-label="Filter by status"
         >
           <option value="all">All Status</option>
           <option value="draft">Draft</option>
@@ -118,109 +129,109 @@ function SurveysContent() {
         </select>
       </div>
 
-      {filteredSurveys?.length === 0 ? (
-        <div className="text-center py-12 border rounded-lg bg-background">
-          <ClipboardList className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-          <h3 className="text-lg font-medium mb-2">No surveys yet</h3>
-          <p className="text-gray-500 mb-4">
-            Create your first survey to collect customer feedback
-          </p>
-          <Button onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Survey
-          </Button>
-        </div>
-      ) : (
-        <div className="bg-background border rounded-lg overflow-hidden">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
-              <tr>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Name</th>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Format</th>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Questions</th>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Status</th>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Created</th>
-                <th className="text-right px-6 py-3 text-sm font-medium text-gray-500">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {filteredSurveys?.map((survey: NonNullable<typeof surveys>[number]) => (
-                <tr key={survey._id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4">
-                    <Link href={`/surveys/${survey._id}`} className="hover:text-primary">
-                      <div className="font-medium">{survey.name}</div>
-                      {survey.description && (
-                        <div className="text-sm text-gray-500 truncate max-w-md">
-                          {survey.description}
-                        </div>
-                      )}
-                    </Link>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${getFormatBadge(survey.format)}`}
-                    >
-                      {survey.format}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {survey.questions.length} question{survey.questions.length !== 1 ? "s" : ""}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${getStatusBadge(survey.status)}`}
-                    >
-                      {survey.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {new Date(survey.createdAt).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleToggleStatus(survey)}
-                        title={survey.status === "active" ? "Pause" : "Activate"}
-                      >
-                        {survey.status === "active" ? (
-                          <Pause className="h-4 w-4" />
-                        ) : (
-                          <Play className="h-4 w-4" />
-                        )}
-                      </Button>
-                      <Link href={`/surveys/${survey._id}`}>
-                        <Button variant="ghost" size="sm" title="Edit">
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      </Link>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDuplicate(survey._id)}
-                        title="Duplicate"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(survey._id)}
-                        className="text-red-600 hover:text-red-700"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </td>
+      <div className="mt-6">
+        {filteredSurveys?.length === 0 ? (
+          <EmptyState
+            icon={<ClipboardList />}
+            title="No surveys yet"
+            description="Create your first survey to collect customer feedback."
+            action={
+              <Button onClick={handleCreate}>
+                <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+                Create Survey
+              </Button>
+            }
+          />
+        ) : (
+          <DataTableShell>
+            <table>
+              <thead>
+                <tr>
+                  <th className="text-left">Name</th>
+                  <th className="text-left">Format</th>
+                  <th className="text-left">Questions</th>
+                  <th className="text-left">Status</th>
+                  <th className="text-left">Created</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+              </thead>
+              <tbody>
+                {filteredSurveys?.map((survey: NonNullable<typeof surveys>[number]) => (
+                  <tr key={survey._id}>
+                    <td>
+                      <Link href={`/surveys/${survey._id}`} className="group block min-w-0">
+                        <div className="font-medium text-foreground group-hover:text-primary">
+                          {survey.name}
+                        </div>
+                        {survey.description && (
+                          <div className="max-w-md truncate text-sm text-muted-foreground">
+                            {survey.description}
+                          </div>
+                        )}
+                      </Link>
+                    </td>
+                    <td>
+                      <Badge variant={survey.format === "small" ? "secondary" : "outline"}>
+                        {survey.format}
+                      </Badge>
+                    </td>
+                    <td className="text-sm text-muted-foreground">
+                      {survey.questions.length} question{survey.questions.length !== 1 ? "s" : ""}
+                    </td>
+                    <td>
+                      <Badge variant="status" dotColor={statusDot(survey.status)}>
+                        {survey.status}
+                      </Badge>
+                    </td>
+                    <td className="font-mono text-xs tabular-nums text-muted-foreground">
+                      {new Date(survey.createdAt).toLocaleDateString()}
+                    </td>
+                    <td>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleToggleStatus(survey)}
+                          title={survey.status === "active" ? "Pause" : "Activate"}
+                        >
+                          {survey.status === "active" ? (
+                            <Pause className="h-4 w-4" />
+                          ) : (
+                            <Play className="h-4 w-4" />
+                          )}
+                        </Button>
+                        <Link href={`/surveys/${survey._id}`}>
+                          <Button variant="ghost" size="sm" title="Edit">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDuplicate(survey._id)}
+                          title="Duplicate"
+                        >
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(survey._id)}
+                          className="text-status-error hover:text-status-error"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTableShell>
+        )}
+      </div>
+    </AppPageShell>
   );
 }
 

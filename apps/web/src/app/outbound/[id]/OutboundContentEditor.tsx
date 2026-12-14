@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { Input } from "@answel/ui";
+import { Input, Textarea } from "@answel/ui";
 import type { Id } from "@answel/convex/dataModel";
 import {
   POST_PRIMARY_ACTION_OPTIONS,
@@ -49,10 +49,10 @@ export function OutboundContentEditor({
         <div className="space-y-4">
           <div>
             <OutboundFieldLabel>Message Text</OutboundFieldLabel>
-            <textarea
+            <Textarea
               value={content.text || ""}
               onChange={(e) => setContent({ ...content, text: e.target.value })}
-              className="w-full mt-1 p-3 border rounded-md min-h-[100px] focus:outline-none focus:ring-2 focus:ring-primary"
+              className="mt-1 min-h-[100px]"
               placeholder="Enter your chat message..."
             />
           </div>
@@ -63,7 +63,7 @@ export function OutboundContentEditor({
               onChange={(e) =>
                 setContent({ ...content, senderId: (e.target.value as Id<"users">) || undefined })
               }
-              className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="">Bot (default)</option>
               {members?.map((member) => (
@@ -89,10 +89,10 @@ export function OutboundContentEditor({
           </div>
           <div>
             <OutboundFieldLabel>Body</OutboundFieldLabel>
-            <textarea
+            <Textarea
               value={content.body || ""}
               onChange={(e) => setContent({ ...content, body: e.target.value })}
-              className="w-full mt-1 p-3 border rounded-md min-h-[150px] focus:outline-none focus:ring-2 focus:ring-primary"
+              className="mt-1 min-h-[150px]"
               placeholder="Enter your announcement content..."
             />
           </div>
@@ -114,8 +114,8 @@ export function OutboundContentEditor({
             />
           </div>
 
-          <div className="border-t pt-4 space-y-4">
-            <h3 className="text-sm font-semibold text-gray-900">Post Buttons</h3>
+          <div className="space-y-4 border-t border-border pt-4">
+            <h3 className="text-sm font-medium text-foreground">Post Buttons</h3>
 
             <div>
               <OutboundFieldLabel>Primary CTA Label</OutboundFieldLabel>
@@ -138,7 +138,7 @@ export function OutboundContentEditor({
                     primaryActionType: e.target.value as PostPrimaryActionType,
                   }))
                 }
-                className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 {POST_PRIMARY_ACTION_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -172,7 +172,7 @@ export function OutboundContentEditor({
                   onChange={(e) =>
                     setPostButtonForm((prev) => ({ ...prev, primaryActionTabId: e.target.value }))
                   }
-                  className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   {WIDGET_TAB_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -194,7 +194,7 @@ export function OutboundContentEditor({
                       primaryActionArticleId: e.target.value,
                     }))
                   }
-                  className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <option value="">Select an article...</option>
                   {articles?.map((article) => (
@@ -227,7 +227,7 @@ export function OutboundContentEditor({
                 onChange={(e) =>
                   setPostButtonForm((prev) => ({ ...prev, dismissEnabled: e.target.checked }))
                 }
-                className="rounded"
+                className="h-4 w-4 rounded border-border accent-primary"
               />
               <OutboundFieldLabel htmlFor="post-dismiss-enabled">
                 Show dismiss button
@@ -268,7 +268,7 @@ export function OutboundContentEditor({
               onChange={(e) =>
                 setContent({ ...content, style: e.target.value as "inline" | "floating" })
               }
-              className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="inline">Inline (pushes content down)</option>
               <option value="floating">Floating (overlays content)</option>
@@ -280,7 +280,7 @@ export function OutboundContentEditor({
               id="dismissible"
               checked={content.dismissible !== false}
               onChange={(e) => setContent({ ...content, dismissible: e.target.checked })}
-              className="rounded"
+              className="h-4 w-4 rounded border-border accent-primary"
             />
             <OutboundFieldLabel htmlFor="dismissible">Allow users to dismiss</OutboundFieldLabel>
           </div>

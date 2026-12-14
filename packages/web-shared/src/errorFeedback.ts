@@ -26,7 +26,9 @@ function readObjectMessage(error: unknown): string | null {
 
 // Convex prefixes the errors it relays with "[CONVEX <kind>(<function>)]". Those are plain
 // server errors (masked as "Server Error" in production) or raw traces: never show them.
+// Also mask any error message that leaks internal infrastructure or external provider names.
 const CONVEX_TRACE_PREFIX = "[CONVEX ";
+const INTERNAL_INFRA_PATTERN = /\b(convex|anthropic|haiku|sonnet|opus|openai|stripe|amazon\s*ses|postmark|coolify)\b/i;
 
 function isConvexErrorLike(error: unknown): error is Error & { data: unknown } {
   return error instanceof Error && "data" in error;
@@ -41,16 +43,17 @@ function readConvexErrorData(data: unknown): string | null {
 }
 
 function readUnknownErrorMessage(error: unknown): string | null {
-  if (isConvexErrorLike(error)) {
-    return readConvexErrorData(error.data);
-  }
-  const message =
-    error instanceof Error
+  const message = isConvexErrorLike(error)
+    ? readConvexErrorData(error.data)
+    : error instanceof Error
       ? sanitizeMessage(error.message)
       : typeof error === "string"
         ? sanitizeMessage(error)
         : readObjectMessage(error);
-  if (message?.startsWith(CONVEX_TRACE_PREFIX)) {
+  if (!message) {
+    return null;
+  }
+  if (message.startsWith(CONVEX_TRACE_PREFIX) || INTERNAL_INFRA_PATTERN.test(message)) {
     return null;
   }
   return message;

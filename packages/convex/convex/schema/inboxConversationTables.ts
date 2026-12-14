@@ -108,10 +108,14 @@ export const inboxConversationTables = {
     aiLastResponseAt: v.optional(v.number()),
     // Language detected in the visitor's latest message, for translating replies (#69)
     visitorLanguage: v.optional(v.string()),
+    // When a snoozed conversation reopens on its own; cleared on any other status
+    snoozedUntil: v.optional(v.number()),
   })
     .index("by_workspace", ["workspaceId"])
     .index("by_visitor", ["visitorId"])
     .index("by_status", ["workspaceId", "status"])
+    // Snoozed conversations due to reopen, read by the cron across workspaces
+    .index("by_status_snoozed_until", ["status", "snoozedUntil"])
     .index("by_last_message", ["workspaceId", "lastMessageAt"])
     .index("by_channel", ["workspaceId", "channel"])
     .index("by_workspace_ai_state", ["workspaceId", "aiWorkflowState"])

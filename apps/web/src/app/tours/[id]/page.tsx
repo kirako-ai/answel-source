@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { appConfirm } from "@/lib/appConfirm";
-import { Button, Input } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, Card, Input } from "@answel/ui";
 import {
   ArrowLeft,
   Save,
   Play,
   Pause,
   Settings,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { PermissionGate } from "@/components/PermissionGate";
@@ -39,7 +40,7 @@ function TourEditorContent() {
   const [targetingPageUrl, setTargetingPageUrl] = useState("");
   const [displayMode, setDisplayMode] = useState<TourDisplayMode>("first_time_only");
   const [priority, setPriority] = useState(0);
-  const [buttonColor, setButtonColor] = useState("#792cd4");
+  const [buttonColor, setButtonColor] = useState("#0a0a0a");
   const [showConfetti, setShowConfetti] = useState(true);
   const [allowSnooze, setAllowSnooze] = useState(true);
   const [allowRestart, setAllowRestart] = useState(true);
@@ -50,6 +51,7 @@ function TourEditorContent() {
   const [stepFormData, setStepFormData] = useState<StepFormData>(() => createDefaultStepData());
   const [isStepModalOpen, setIsStepModalOpen] = useState(false);
   const [audienceRules, setAudienceRules] = useState<AudienceRule | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const { user, isLoading: authLoading } = useAuth();
   const canQueryTourData = !authLoading && !!user;
@@ -74,7 +76,7 @@ function TourEditorContent() {
       setTargetingPageUrl(tour.targetingRules?.pageUrl || "");
       setDisplayMode(tour.displayMode ?? "first_time_only");
       setPriority(tour.priority ?? 0);
-      setButtonColor(tour.buttonColor || "#792cd4");
+      setButtonColor(tour.buttonColor || "#0a0a0a");
       setShowConfetti(tour.showConfetti ?? true);
       setAllowSnooze(tour.allowSnooze ?? true);
       setAllowRestart(tour.allowRestart ?? true);
@@ -103,6 +105,7 @@ function TourEditorContent() {
       setHasChanges(false);
     } catch (error) {
       console.error("Failed to save tour:", error);
+      setActionError(getErrorMessage(error, "Failed to save tour"));
     } finally {
       setIsSaving(false);
     }
@@ -131,11 +134,12 @@ function TourEditorContent() {
 
   const handleSaveStep = async (e: React.FormEvent) => {
     e.preventDefault();
+    setActionError(null);
     const { normalizedSelector, normalizedRoutePath, selectorQuality, validationError } =
       getNormalizedStepSaveData(stepFormData);
 
     if (validationError) {
-      alert(validationError);
+      setActionError(validationError);
       return;
     }
 
@@ -175,7 +179,7 @@ function TourEditorContent() {
       }
       handleCloseStepModal();
     } catch (error) {
-      alert(getErrorMessage(error, "Failed to save step"));
+      setActionError(getErrorMessage(error, "Failed to save step"));
     }
   };
 
@@ -200,8 +204,9 @@ function TourEditorContent() {
   };
 
   const handleEditOnSite = async (stepId?: Id<"tourSteps">) => {
+    setActionError(null);
     if (!user || !targetingPageUrl) {
-      alert("Please set a target page URL in Settings first");
+      setActionError("Please set a target page URL in Settings first");
       setActiveTab("settings");
       return;
     }
@@ -217,7 +222,7 @@ function TourEditorContent() {
       const authoringUrl = `${targetingPageUrl}${separator}answel_authoring=${token}`;
       window.open(authoringUrl, "_blank");
     } catch (error) {
-      alert(getErrorMessage(error, "Failed to start authoring session"));
+      setActionError(getErrorMessage(error, "Failed to start authoring session"));
     }
   };
 
@@ -230,27 +235,24 @@ function TourEditorContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-background border-b sticky top-0 z-10">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-10 border-b border-border bg-background/85 backdrop-blur">
+        <div className="container mx-auto flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Link href="/tours">
               <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
+                <ArrowLeft className="mr-2 h-4 w-4" />
                 Back
               </Button>
             </Link>
-            <div className="flex items-center gap-2">
-              <span
-                className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                  tour.status === "active"
-                    ? "bg-green-100 text-green-800"
-                    : "bg-gray-100 text-gray-800"
-                }`}
-              >
-                {tour.status}
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-base font-medium tracking-[-0.01em]">
+                {name || tour.name}
               </span>
-              {hasChanges && <span className="text-sm text-orange-700">Unsaved changes</span>}
+              <Badge variant="status" dotColor={tour.status === "active" ? "open" : "neutral"}>
+                {tour.status}
+              </Badge>
+              {hasChanges && <span className="label-mono text-status-snoozed">Unsaved changes</span>}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -275,11 +277,29 @@ function TourEditorContent() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-8 max-w-5xl">
-        <div className="bg-background rounded-lg border p-6 mb-6">
-          <div className="grid grid-cols-2 gap-4">
+      <main className="container mx-auto max-w-5xl px-4 py-8">
+        {actionError && (
+          <Alert
+            variant="destructive"
+            data-testid="tour-action-error"
+            className="mb-6 flex items-start justify-between gap-3"
+          >
+            <AlertDescription className="text-foreground">{actionError}</AlertDescription>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Dismiss error"
+              onClick={() => setActionError(null)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </Alert>
+        )}
+
+        <Card className="mb-6 p-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Tour Name</label>
+              <label className="label-mono mb-2 block text-muted-foreground">Tour Name</label>
               <Input
                 value={name}
                 onChange={(e) => {
@@ -290,7 +310,7 @@ function TourEditorContent() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+              <label className="label-mono mb-2 block text-muted-foreground">Description</label>
               <Input
                 value={description}
                 onChange={(e) => {
@@ -301,9 +321,9 @@ function TourEditorContent() {
               />
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="flex gap-2 mb-4">
+        <div className="mb-4 flex gap-2">
           <Button
             variant={activeTab === "steps" ? "default" : "outline"}
             size="sm"

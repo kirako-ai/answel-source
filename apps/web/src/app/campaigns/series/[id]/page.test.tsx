@@ -26,6 +26,10 @@ vi.mock("@/components/AppLayout", () => ({
   AppLayout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+vi.mock("@/components/PermissionGate", () => ({
+  PermissionGate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ activeWorkspace: { _id: "workspace_1", name: "Acme" } }),
 }));

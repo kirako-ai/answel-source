@@ -76,6 +76,92 @@ type ConversationResponse = Omit<StoredAIResponse, "messageId"> & {
     | null;
 };
 
+export type AiResponseLogFilter = "all" | "answered" | "handoff" | "negative";
+
+export type AiResponseLogItem = {
+  _id: Id<"aiResponses">;
+  conversationId: Id<"conversations">;
+  messageId: Id<"messages"> | null;
+  createdAt: number;
+  query: string;
+  response: string;
+  confidence: number;
+  handoffTriggered: boolean;
+  handoffReason: string | null;
+  feedback: "helpful" | "not_helpful" | null;
+  model: string;
+  sources: Array<{
+    id: string;
+    type: string;
+    title: string;
+    relevanceScore: number | null;
+    url?: string;
+  }>;
+  latencyMs: number | null;
+};
+
+const AI_RESPONSE_LOG_MAX_LIMIT = 100;
+const AI_RESPONSE_LOG_SCAN_CAP = 200;
+
+export function clampAiResponseLogLimit(limit: number | undefined): number {
+  return Math.min(Math.max(limit ?? 50, 1), AI_RESPONSE_LOG_MAX_LIMIT);
+}
+
+export function matchesAiResponseLogFilter(
+  response: { handedOff: boolean; feedback?: "helpful" | "not_helpful" | null },
+  filter: AiResponseLogFilter
+): boolean {
+  switch (filter) {
+    case "answered":
+      return !response.handedOff;
+    case "handoff":
+      return response.handedOff;
+    case "negative":
+      return response.feedback === "not_helpful";
+    case "all":
+      return true;
+  }
+}
+
+export function toAiResponseLogItem(response: {
+  _id: Id<"aiResponses">;
+  conversationId: Id<"conversations">;
+  messageId?: Id<"messages">;
+  createdAt: number;
+  query: string;
+  response: string;
+  confidence: number;
+  handedOff: boolean;
+  handoffReason?: string;
+  feedback?: "helpful" | "not_helpful";
+  model: string;
+  sources: Array<{ id: string; type: string; title: string; url?: string }>;
+  generationTimeMs?: number;
+}): AiResponseLogItem {
+  return {
+    _id: response._id,
+    conversationId: response.conversationId,
+    messageId: response.messageId ?? null,
+    createdAt: response.createdAt,
+    query: response.query,
+    response: response.response,
+    confidence: response.confidence,
+    handoffTriggered: response.handedOff,
+    handoffReason: response.handoffReason ?? null,
+    feedback: response.feedback ?? null,
+    model: response.model,
+    sources: response.sources.map((source) => ({
+      id: source.id,
+      type: source.type,
+      title: source.title,
+      // Relevance is computed at retrieval time and is not stored on aiResponses.
+      relevanceScore: null,
+      ...(source.url ? { url: source.url } : {}),
+    })),
+    latencyMs: response.generationTimeMs ?? null,
+  };
+}
+
 type GetRelevantKnowledgeForRuntimeActionArgs = {
   workspaceId: Id<"workspaces">;
   query: string;
@@ -920,5 +1006,74 @@ export const getAnalytics = authQuery({
       avgResponseTimeMs: avgResponseTime,
       avgConfidence,
     };
+  },
+});
+
+const aiResponseLogFilterValidator = v.union(
+  v.literal("all"),
+  v.literal("answered"),
+  v.literal("handoff"),
+  v.literal("negative")
+);
+
+// Recent AI replies for the logs view. aiResponses has no workspaceId, so the read stays
+// bounded by walking the workspace's newest conversations, then each conversation's replies.
+export const listRecentResponses = authQuery({
+  args: {
+    workspaceId: v.id("workspaces"),
+    limit: v.optional(v.number()),
+    filter: v.optional(aiResponseLogFilterValidator),
+  },
+  handler: async (ctx, args): Promise<AiResponseLogItem[]> => {
+    const membership = await getWorkspaceMembership(ctx, ctx.user._id, args.workspaceId);
+    if (!membership) {
+      throw createError("NOT_WORKSPACE_MEMBER", "Not a member of this workspace");
+    }
+
+    const limit = clampAiResponseLogLimit(args.limit);
+    const filter: AiResponseLogFilter = args.filter ?? "all";
+    const scanCap = filter === "all" ? limit : AI_RESPONSE_LOG_SCAN_CAP;
+
+    const conversations = await ctx.db
+      .query("conversations")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .order("desc")
+      .take(scanCap);
+
+    const collected: StoredAIResponse[] = [];
+    for (const conversation of conversations) {
+      if (collected.length >= scanCap) {
+        break;
+      }
+      const responses = await ctx.db
+        .query("aiResponses")
+        .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
+        .order("desc")
+        .take(scanCap - collected.length);
+      collected.push(...responses);
+    }
+
+    return collected
+      .filter((response) => matchesAiResponseLogFilter(response, filter))
+      .sort((left, right) => right.createdAt - left.createdAt)
+      .slice(0, limit)
+      .map((response) => toAiResponseLogItem(response));
+  },
+});
+
+export const authorizeWorkspaceMemberForPlayground = internalQuery({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args): Promise<{ userId: Id<"users"> }> => {
+    const user = await getAuthenticatedUserFromSession(ctx);
+    if (!user) {
+      throw createError("NOT_AUTHENTICATED", "Not authenticated");
+    }
+    const membership = await getWorkspaceMembership(ctx, user._id, args.workspaceId);
+    if (!membership) {
+      throw createError("NOT_WORKSPACE_MEMBER", "Not a member of this workspace");
+    }
+    return { userId: user._id };
   },
 });

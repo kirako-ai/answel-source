@@ -115,10 +115,7 @@ export function useVisitorsPageConvex(
   };
 }
 
-export function useVisitorDetailConvex(
-  workspaceId?: Id<"workspaces">,
-  visitorId?: Id<"visitors">
-) {
+export function useVisitorDetailConvex(workspaceId?: Id<"workspaces">, visitorId?: Id<"visitors">) {
   return {
     detail: useWebQuery(
       VISITOR_DETAIL_QUERY_REF,

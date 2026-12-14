@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { Component, useState, useEffect, useMemo, useRef, useCallback } from "react";
 import type { Id } from "@answel/convex/dataModel";
 import {
   normalizeUnknownError,
@@ -11,7 +11,29 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout, AppPageShell } from "@/components/AppLayout";
-import { Button } from "@answel/ui";
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Input,
+  toast,
+} from "@answel/ui";
+import { AtSign } from "lucide-react";
+import { sanitizeUiError } from "../ai-agent/format";
+import { TicketsWorkspace } from "../tickets/TicketsWorkspace";
+import {
+  InboxViewTabs,
+  parseInboxView,
+  toAssigneeView,
+  type InboxStatusCounts,
+  type InboxView,
+} from "./InboxViewTabs";
 import { formatVisitorIdentityLabel } from "@/lib/visitorIdentity";
 import { useKeyboardShortcuts, useModifierKeyLabel } from "@/lib/keyboardShortcuts";
 import { SuggestionsPanel } from "@/components/SuggestionsPanel";
@@ -25,7 +47,7 @@ import { useInboxSelectionSync } from "./hooks/useInboxSelectionSync";
 import { useInboxCompactPanels } from "./hooks/useInboxCompactPanels";
 import { useInboxSuggestionsCount } from "./hooks/useInboxSuggestionsCount";
 import { useInboxAttentionCues } from "./hooks/useInboxAttentionCues";
-import { useInboxConvex } from "./hooks/useInboxConvex";
+import { useInboxConvex, useMentionedConversationsConvex } from "./hooks/useInboxConvex";
 import { useInboxSearch } from "./hooks/useInboxSearch";
 import { useInboxBulkActions, type InboxBulkAction } from "./hooks/useInboxBulkActions";
 import { useInboxBulkSelection } from "./inboxBulkSelection";
@@ -35,7 +57,7 @@ import {
   type ConversationUiPatch,
 } from "./hooks/useInboxMessageActions";
 import { InboxConversationListPane } from "./InboxConversationListPane";
-import { InboxThreadPane } from "./InboxThreadPane";
+import { InboxThreadPane, type InboxVisitorHistoryItem } from "./InboxThreadPane";
 import { InboxAiReviewPanel } from "./InboxAiReviewPanel";
 import { InboxShortcutsOverlay } from "./InboxShortcutsOverlay";
 import { InboxSearchBar } from "./InboxSearchBar";
@@ -43,7 +65,6 @@ import { InboxBulkActionBar } from "./InboxBulkActionBar";
 import { INBOX_SHORTCUTS, getAdjacentConversationId } from "./inboxShortcuts";
 import type {
   InboxAiResponse,
-  InboxAssigneeView,
   InboxComposerMode,
   InboxConversation,
   InboxKnowledgeItem,
@@ -85,6 +106,72 @@ function getHandoffReasonLabel(reason: string | null | undefined): string {
     : HANDOFF_REASON_FALLBACK;
 }
 
+const MENTIONS_EMPTY_DESCRIPTION =
+  "No mentions yet — when a teammate tags you with @name in an internal note, the conversation appears here.";
+
+interface MentionsBoundaryProps {
+  children: React.ReactNode;
+  fallback: React.ReactNode;
+  onError?: () => void;
+}
+
+interface MentionsBoundaryState {
+  hasError: boolean;
+}
+
+/** Keeps the inbox usable when the mentions query is missing or fails. */
+class MentionsBoundary extends Component<MentionsBoundaryProps, MentionsBoundaryState> {
+  state: MentionsBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): MentionsBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(): void {
+    this.props.onError?.();
+  }
+
+  render(): React.ReactNode {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+function MentionedConversationsQuery({
+  workspaceId,
+  enabled,
+  onConversations,
+}: {
+  workspaceId: Id<"workspaces"> | null | undefined;
+  enabled: boolean;
+  onConversations: (conversations: InboxConversation[] | undefined) => void;
+}): null {
+  const conversations = useMentionedConversationsConvex(workspaceId, enabled);
+  useEffect(() => {
+    onConversations(conversations);
+  }, [conversations, onConversations]);
+  return null;
+}
+
+function MentionsEmptyState({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}): React.JSX.Element {
+  return (
+    <div
+      className="flex min-h-0 flex-1 items-center justify-center p-6"
+      data-testid="inbox-mentions-view"
+    >
+      <EmptyState icon={<AtSign />} title={title} description={description} />
+    </div>
+  );
+}
+
 function InboxContent(): React.JSX.Element | null {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -109,9 +196,35 @@ function InboxContent(): React.JSX.Element | null {
   const [isSavingSnippet, setIsSavingSnippet] = useState(false);
   const [lastInsertedSnippetId, setLastInsertedSnippetId] = useState<Id<"snippets"> | null>(null);
   const [aiWorkflowFilter, setAiWorkflowFilter] = useState<"all" | "ai_handled" | "handoff">("all");
-  const [assigneeView, setAssigneeView] = useState<InboxAssigneeView>("all");
+  const view = parseInboxView(searchParams.get("view"));
+  const [mentionedConversations, setMentionedConversations] = useState<
+    InboxConversation[] | undefined
+  >(undefined);
+  const [mentionsUnavailable, setMentionsUnavailable] = useState(false);
+  const handleMentionedConversations = useCallback(
+    (next: InboxConversation[] | undefined) => {
+      setMentionedConversations((current) => (current === next ? current : next));
+    },
+    []
+  );
+  const assigneeView = toAssigneeView(view);
+  const handleViewChange = useCallback(
+    (nextView: InboxView) => {
+      const nextParams = new URLSearchParams(searchParams.toString());
+      if (nextView === "all") {
+        nextParams.delete("view");
+      } else {
+        nextParams.set("view", nextView);
+      }
+      const query = nextParams.toString();
+      router.replace(query ? `/inbox?${query}` : "/inbox", { scroll: false });
+    },
+    [router, searchParams]
+  );
   const [isAssigneePickerOpen, setIsAssigneePickerOpen] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
+  const [isDraftingWithClaude, setIsDraftingWithClaude] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [isShortcutsOverlayOpen, setIsShortcutsOverlayOpen] = useState(false);
   const modifierKeyLabel = useModifierKeyLabel();
   const [conversationPatches, setConversationPatches] = useState<
@@ -153,6 +266,7 @@ function InboxContent(): React.JSX.Element | null {
     notes,
     recentContent,
     removeNote,
+    runAiDraft,
     sendMessage,
     trackAccess,
     updateSnippet,
@@ -166,11 +280,15 @@ function InboxContent(): React.JSX.Element | null {
     knowledgeSearch,
   });
   const search = useInboxSearch(activeWorkspace?._id);
-  // While searching, the results replace the list, in their own order (#185)
-  const rawConversations = search.isSearching
-    ? search.results?.conversations
-    : conversationsData?.conversations;
-  const isSearching = search.isSearching;
+  const isMentionsView = view === "mentions";
+  // While searching, the results replace the list, in their own order (#185).
+  // Mentions keeps the server order (most recent mention first) and ignores search.
+  const rawConversations = isMentionsView
+    ? mentionedConversations
+    : search.isSearching
+      ? search.results?.conversations
+      : conversationsData?.conversations;
+  const isSearching = !isMentionsView && search.isSearching;
 
   const conversations = useMemo(() => {
     if (!rawConversations) {
@@ -197,13 +315,24 @@ function InboxContent(): React.JSX.Element | null {
         lastMessage: optimisticLastMessage,
       };
     });
-    return isSearching ? patched : patched.sort(sortInboxConversations);
-  }, [conversationPatches, isSearching, rawConversations, user?._id]);
+    return isMentionsView || isSearching ? patched : patched.sort(sortInboxConversations);
+  }, [conversationPatches, isMentionsView, isSearching, rawConversations, user?._id]);
 
   const visibleConversationIds = useMemo(
     () => conversations?.map((conversation) => conversation._id),
     [conversations]
   );
+  const statusCounts = useMemo<InboxStatusCounts>(() => {
+    const counts: InboxStatusCounts = { open: 0, snoozed: 0, unread: 0 };
+    for (const conversation of conversations ?? []) {
+      if (conversation.status === "open") counts.open += 1;
+      if (conversation.status === "snoozed") counts.snoozed += 1;
+      if (typeof conversation.unreadByAgent === "number" && conversation.unreadByAgent > 0) {
+        counts.unread += 1;
+      }
+    }
+    return counts;
+  }, [conversations]);
   const bulkSelection = useInboxBulkSelection(visibleConversationIds);
   const bulkActions = useInboxBulkActions(activeWorkspace?._id);
   const handleBulkAction = (action: InboxBulkAction) => {
@@ -216,9 +345,57 @@ function InboxContent(): React.JSX.Element | null {
 
   const selectedConversation =
     conversations?.find((conversation) => conversation._id === selectedConversationId) ?? null;
-  const isConversationsLoading = isSearching
-    ? search.results === undefined
-    : conversationsData === undefined;
+  const visitorHistory = useMemo<InboxVisitorHistoryItem[]>(() => {
+    const visitorId = selectedConversation?.visitorId;
+    if (!visitorId) {
+      return [];
+    }
+    const pool = [...(conversationsData?.conversations ?? []), ...(conversations ?? [])];
+    const seen = new Set<string>();
+    const items: InboxVisitorHistoryItem[] = [];
+    for (const conversation of pool) {
+      if (conversation.visitorId !== visitorId || conversation._id === selectedConversationId) {
+        continue;
+      }
+      if (seen.has(conversation._id)) {
+        continue;
+      }
+      seen.add(conversation._id);
+      const preview = conversation.lastMessage?.content?.trim();
+      items.push({
+        id: conversation._id,
+        preview:
+          preview && preview.length > 0
+            ? preview.length > 80
+              ? `${preview.slice(0, 77)}...`
+              : preview
+            : "Earlier conversation",
+        status: conversation.status,
+        at: conversation.lastMessageAt ?? conversation.createdAt,
+      });
+      if (items.length >= 4) {
+        break;
+      }
+    }
+    return items;
+  }, [
+    conversations,
+    conversationsData?.conversations,
+    selectedConversation?.visitorId,
+    selectedConversationId,
+  ]);
+  const isConversationsLoading = isMentionsView
+    ? mentionedConversations === undefined && !mentionsUnavailable
+    : isSearching
+      ? search.results === undefined
+      : conversationsData === undefined;
+  const quickConversations = useMemo(() => {
+    const list = (conversations as InboxConversation[] | undefined) ?? [];
+    const needsAttention = (conversation: InboxConversation): boolean =>
+      conversation.status === "open" &&
+      ((conversation.unreadByAgent ?? 0) > 0 || conversation.aiWorkflow?.state === "handoff");
+    return list.filter(needsAttention).slice(0, 3);
+  }, [conversations]);
   const isSidecarEnabled = aiSettings?.suggestionsEnabled === true;
   const orderedAiResponses = useMemo(() => {
     if (!aiResponses) {
@@ -270,6 +447,12 @@ function InboxContent(): React.JSX.Element | null {
       messageCountSignal: messages?.length ?? 0,
       getSuggestionsForConversation,
     });
+
+  useEffect(() => {
+    if (view !== "mentions") {
+      setMentionsUnavailable(false);
+    }
+  }, [view]);
 
   useEffect(() => {
     attachmentUploadContextVersionRef.current += 1;
@@ -348,7 +531,11 @@ function InboxContent(): React.JSX.Element | null {
       sendMessage,
       addNote,
       updateStatus,
-      convertToTicket,
+      convertToTicket: async (args) => {
+        const ticketId = await convertToTicket(args);
+        toast.success("Converted to ticket");
+        return ticketId;
+      },
     },
     state: {
       inputValue,
@@ -391,6 +578,106 @@ function InboxContent(): React.JSX.Element | null {
     },
     [assignConversation, selectedConversationId]
   );
+
+  // Snooze until a time (the backend reopens it then), or unsnooze with null
+  const handleSnooze = useCallback(
+    async (until: number | null, label?: string) => {
+      if (!selectedConversationId) {
+        return;
+      }
+      setWorkflowError(null);
+      setIsUpdatingStatus(true);
+      try {
+        await updateStatus(
+          until === null
+            ? { id: selectedConversationId, status: "open" }
+            : { id: selectedConversationId, status: "snoozed", snoozedUntil: until }
+        );
+        toast.success(
+          until === null
+            ? "Conversation reopened"
+            : label
+              ? `Snoozed until ${label}`
+              : "Conversation snoozed"
+        );
+      } catch (error) {
+        console.error("Failed to update conversation status:", error);
+        setWorkflowError(
+          getErrorMessage(error, "Failed to update the conversation. Please retry.")
+        );
+      } finally {
+        setIsUpdatingStatus(false);
+      }
+    },
+    [selectedConversationId, updateStatus]
+  );
+
+  // Asks Claude for a reply to the visitor's latest message(s). Read-only: nothing is sent or stored.
+  const handleDraftWithClaude = useCallback(async () => {
+    if (!activeWorkspace?._id || !messages || isDraftingWithClaude) {
+      return;
+    }
+    const thread = (messages as InboxMessage[]).filter((message) => message.content.trim());
+    let lastVisitorIndex = -1;
+    for (let index = thread.length - 1; index >= 0; index -= 1) {
+      if (thread[index].senderType === "visitor") {
+        lastVisitorIndex = index;
+        break;
+      }
+    }
+    if (lastVisitorIndex === -1) {
+      return;
+    }
+    // The visitor's latest run of messages is the question; earlier turns are context
+    let questionStart = lastVisitorIndex;
+    while (questionStart > 0 && thread[questionStart - 1].senderType === "visitor") {
+      questionStart -= 1;
+    }
+    const question = thread
+      .slice(questionStart, lastVisitorIndex + 1)
+      .map((message) => message.content.trim())
+      .join("\n");
+    const history = thread.slice(Math.max(0, questionStart - 10), questionStart).map((message) => ({
+      role: message.senderType === "visitor" ? ("user" as const) : ("assistant" as const),
+      content: message.content.trim(),
+    }));
+
+    setIsDraftingWithClaude(true);
+    try {
+      const result = await runAiDraft({
+        workspaceId: activeWorkspace._id,
+        message: question,
+        mode: "support",
+        history,
+      });
+      if (result.diagnostic || !result.answer.trim()) {
+        toast.error(
+          sanitizeUiError(
+            result.diagnostic?.message,
+            "Claude can't draft a reply right now. Please try again in a moment."
+          )
+        );
+        return;
+      }
+      const answer = sanitizeUiError(
+        result.answer,
+        "Claude can't draft a reply right now. Please try again in a moment."
+      );
+      setInputValue((previous) => (previous.trim() ? `${previous}\n\n${answer}` : answer));
+      replyInputRef.current?.focus();
+      toast.success("Draft ready from Claude. Review it before sending.");
+    } catch (error) {
+      console.error("Failed to draft a reply:", error);
+      toast.error(
+        sanitizeUiError(
+          error,
+          "Claude can't draft a reply right now. Please try again in a moment."
+        )
+      );
+    } finally {
+      setIsDraftingWithClaude(false);
+    }
+  }, [activeWorkspace?._id, isDraftingWithClaude, messages, runAiDraft]);
 
   // The assignee picker belongs to the open conversation
   useEffect(() => {
@@ -476,7 +763,7 @@ function InboxContent(): React.JSX.Element | null {
         replyInputRef.current?.blur();
       } else if (bulkSelection.selectedIds.length > 0) {
         bulkSelection.clear();
-      } else if (isSearching) {
+      } else if (search.isSearching) {
         search.clear();
       } else {
         return false;
@@ -525,7 +812,12 @@ function InboxContent(): React.JSX.Element | null {
       submitComposer();
     }
     // Open the consolidated knowledge picker on /
-    if (e.key === "/" && inputValue === "") {
+    // In a reply with snippets, / opens the snippet menu in the composer instead
+    if (
+      e.key === "/" &&
+      inputValue === "" &&
+      (composerMode === "note" || !allSnippets || allSnippets.length === 0)
+    ) {
       e.preventDefault();
       setShowKnowledgePicker(true);
       setKnowledgeSearch("");
@@ -650,6 +942,7 @@ function InboxContent(): React.JSX.Element | null {
         setLastInsertedSnippetId(snippetDialogId);
       }
 
+      toast.success("Snippet saved");
       closeSnippetDialog();
     } catch (error) {
       setSnippetMutationError(getErrorMessage(error, "Failed to save snippet from inbox."));
@@ -729,199 +1022,245 @@ function InboxContent(): React.JSX.Element | null {
 
   return (
     <AppPageShell className="h-full !gap-0 !p-0" data-testid="inbox-responsive-shell">
-      <div
-        className="grid flex-1 min-h-0 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]"
-        data-testid="inbox-layout-grid"
-      >
-        {showConversationListPane && (
-          <InboxConversationListPane
-            assigneeView={assigneeView}
-            onAssigneeViewChange={setAssigneeView}
-            aiWorkflowFilter={aiWorkflowFilter}
-            onAiWorkflowFilterChange={setAiWorkflowFilter}
-            isConversationsLoading={isConversationsLoading}
-            conversations={conversations as InboxConversation[] | undefined}
-            selectedConversationId={selectedConversationId}
-            readSyncConversationId={readSyncConversationId}
-            onSelectConversation={(conversationId) => {
-              const match = isSearching
-                ? conversations?.find((conversation) => conversation._id === conversationId)?.match
-                : null;
-              setPendingJumpMessageId(match?.messageId ?? null);
-              void handleSelectConversation(conversationId);
-            }}
-            getConversationIdentityLabel={getConversationIdentityLabel}
-            searchBar={
-              <InboxSearchBar
-                text={search.text}
-                onTextChange={search.setText}
-                filters={search.filters}
-                onFiltersChange={search.setFilters}
-                onClear={search.clear}
-                members={members}
-                tags={search.tags}
-                currentUserId={user._id}
-                inputRef={searchInputRef}
-              />
-            }
-            isSearching={isSearching}
-            searchTerms={search.results?.terms ?? []}
-            isSearchTruncated={search.results?.truncated ?? false}
-            bulkBar={
-              <InboxBulkActionBar
-                selectedCount={bulkSelection.selectedIds.length}
-                members={members}
-                tags={search.tags}
-                currentUserId={user._id}
-                isRunning={bulkActions.isRunning}
-                feedback={bulkActions.feedback}
-                onAction={handleBulkAction}
-                onClearSelection={bulkSelection.clear}
-                onDismissFeedback={bulkActions.clearFeedback}
-              />
-            }
-            selection={bulkSelection.selection}
-            selectAllState={bulkSelection.selectAllState}
-            onToggleSelection={bulkSelection.toggle}
-            onToggleSelectAll={bulkSelection.toggleAll}
+      <InboxViewTabs view={view} onViewChange={handleViewChange} counts={statusCounts} />
+      {view === "mentions" && !mentionsUnavailable ? (
+        <MentionsBoundary onError={() => setMentionsUnavailable(true)} fallback={null}>
+          <MentionedConversationsQuery
+            workspaceId={activeWorkspace._id}
+            enabled={view === "mentions"}
+            onConversations={handleMentionedConversations}
           />
-        )}
+        </MentionsBoundary>
+      ) : null}
+      {view === "tickets" ? (
+        <div className="min-h-0 flex-1">
+          <TicketsWorkspace embedded />
+        </div>
+      ) : view === "mentions" && mentionsUnavailable ? (
+        <MentionsEmptyState
+          title="Mentions"
+          description="Mentions could not be loaded. Try again in a moment."
+        />
+      ) : view === "mentions" &&
+        mentionedConversations !== undefined &&
+        mentionedConversations.length === 0 ? (
+        <MentionsEmptyState title="Mentions" description={MENTIONS_EMPTY_DESCRIPTION} />
+      ) : (
+        <div
+          className="grid flex-1 min-h-0 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]"
+          data-testid={view === "mentions" ? "inbox-mentions-view" : "inbox-layout-grid"}
+        >
+          {showConversationListPane && (
+            <InboxConversationListPane
+              assigneeView={assigneeView}
+              aiWorkflowFilter={aiWorkflowFilter}
+              onAiWorkflowFilterChange={setAiWorkflowFilter}
+              isConversationsLoading={isConversationsLoading}
+              conversations={conversations as InboxConversation[] | undefined}
+              selectedConversationId={selectedConversationId}
+              readSyncConversationId={readSyncConversationId}
+              onSelectConversation={(conversationId) => {
+                const match = isSearching
+                  ? conversations?.find((conversation) => conversation._id === conversationId)
+                      ?.match
+                  : null;
+                setPendingJumpMessageId(match?.messageId ?? null);
+                void handleSelectConversation(conversationId);
+              }}
+              getConversationIdentityLabel={getConversationIdentityLabel}
+              searchBar={
+                view === "mentions" ? undefined : (
+                  <InboxSearchBar
+                    text={search.text}
+                    onTextChange={search.setText}
+                    filters={search.filters}
+                    onFiltersChange={search.setFilters}
+                    onClear={search.clear}
+                    members={members}
+                    tags={search.tags}
+                    currentUserId={user._id}
+                    inputRef={searchInputRef}
+                  />
+                )
+              }
+              isSearching={isSearching}
+              searchTerms={search.results?.terms ?? []}
+              isSearchTruncated={search.results?.truncated ?? false}
+              bulkBar={
+                <InboxBulkActionBar
+                  selectedCount={bulkSelection.selectedIds.length}
+                  members={members}
+                  tags={search.tags}
+                  currentUserId={user._id}
+                  isRunning={bulkActions.isRunning}
+                  feedback={bulkActions.feedback}
+                  onAction={handleBulkAction}
+                  onClearSelection={bulkSelection.clear}
+                  onDismissFeedback={bulkActions.clearFeedback}
+                />
+              }
+              selection={bulkSelection.selection}
+              selectAllState={bulkSelection.selectAllState}
+              onToggleSelection={bulkSelection.toggle}
+              onToggleSelectAll={bulkSelection.toggleAll}
+            />
+          )}
 
-        {showThreadPane && (
-          <ResponsivePrimaryRegion className="min-h-0" data-testid="inbox-thread-pane">
-            <div className="h-full min-h-0 flex">
-              <InboxThreadPane
-                isCompactViewport={isCompactViewport}
-                selectedConversationId={selectedConversationId}
-                selectedConversation={selectedConversation as InboxConversation | null}
-                messages={messages as InboxMessage[] | undefined}
-                notes={notes as InboxNote[] | undefined}
-                currentUserId={user._id}
-                composerMode={composerMode}
-                onComposerModeChange={setComposerMode}
-                onDeleteNote={handleDeleteNote}
-                workflowError={workflowError}
-                highlightedMessageId={highlightedMessageId}
-                inputValue={inputValue}
-                pendingAttachments={pendingAttachments}
-                isSending={isSending}
-                isUploadingAttachments={isUploadingAttachments}
-                isResolving={isResolving}
-                isConvertingTicket={isConvertingTicket}
-                showKnowledgePicker={showKnowledgePicker}
-                knowledgeSearch={knowledgeSearch}
-                allSnippets={allSnippets as InboxSnippet[] | undefined}
-                knowledgeResults={knowledgeResults as InboxKnowledgeItem[] | undefined}
-                recentContent={recentContent as InboxKnowledgeItem[] | undefined}
-                activeCompactPanel={activeCompactPanel}
-                aiReviewPanelOpen={aiReviewPanelOpen}
-                suggestionsPanelOpen={suggestionsPanelOpen}
-                isSidecarEnabled={isSidecarEnabled}
-                suggestionsCount={suggestionsCount}
-                isSuggestionsCountLoading={isSuggestionsCountLoading}
-                canSaveDraftAsSnippet={inputValue.trim().length > 0}
-                canUpdateSnippetFromDraft={Boolean(
-                  lastInsertedSnippet && inputValue.trim().length > 0
+          {showThreadPane && (
+            <ResponsivePrimaryRegion className="min-h-0" data-testid="inbox-thread-pane">
+              <div className="h-full min-h-0 flex">
+                <InboxThreadPane
+                  quickConversations={isSearching ? undefined : quickConversations}
+                  onSelectQuickConversation={(conversationId) => {
+                    void handleSelectConversation(conversationId);
+                  }}
+                  isCompactViewport={isCompactViewport}
+                  selectedConversationId={selectedConversationId}
+                  selectedConversation={selectedConversation as InboxConversation | null}
+                  messages={messages as InboxMessage[] | undefined}
+                  notes={notes as InboxNote[] | undefined}
+                  currentUserId={user._id}
+                  composerMode={composerMode}
+                  onComposerModeChange={setComposerMode}
+                  onDeleteNote={handleDeleteNote}
+                  workflowError={workflowError}
+                  highlightedMessageId={highlightedMessageId}
+                  inputValue={inputValue}
+                  pendingAttachments={pendingAttachments}
+                  isSending={isSending}
+                  isUploadingAttachments={isUploadingAttachments}
+                  isResolving={isResolving}
+                  isConvertingTicket={isConvertingTicket}
+                  showKnowledgePicker={showKnowledgePicker}
+                  knowledgeSearch={knowledgeSearch}
+                  allSnippets={allSnippets as InboxSnippet[] | undefined}
+                  knowledgeResults={knowledgeResults as InboxKnowledgeItem[] | undefined}
+                  recentContent={recentContent as InboxKnowledgeItem[] | undefined}
+                  activeCompactPanel={activeCompactPanel}
+                  aiReviewPanelOpen={aiReviewPanelOpen}
+                  suggestionsPanelOpen={suggestionsPanelOpen}
+                  isSidecarEnabled={isSidecarEnabled}
+                  suggestionsCount={suggestionsCount}
+                  isSuggestionsCountLoading={isSuggestionsCountLoading}
+                  canSaveDraftAsSnippet={inputValue.trim().length > 0}
+                  canUpdateSnippetFromDraft={Boolean(
+                    lastInsertedSnippet && inputValue.trim().length > 0
+                  )}
+                  lastInsertedSnippetName={lastInsertedSnippet?.name ?? null}
+                  replyInputRef={replyInputRef}
+                  members={members}
+                  isAssigneePickerOpen={isAssigneePickerOpen}
+                  isAssigning={isAssigning}
+                  onAssigneePickerOpenChange={setIsAssigneePickerOpen}
+                  onAssign={(agentId) => {
+                    void handleAssign(agentId);
+                  }}
+                  onShowShortcuts={() => setIsShortcutsOverlayOpen(true)}
+                  onDraftWithClaude={() => {
+                    void handleDraftWithClaude();
+                  }}
+                  isDraftingWithClaude={isDraftingWithClaude}
+                  onSnooze={(until, label) => {
+                    void handleSnooze(until, label);
+                  }}
+                  onUnsnooze={() => {
+                    void handleSnooze(null);
+                  }}
+                  isUpdatingStatus={isUpdatingStatus}
+                  onBackToList={() => {
+                    setSelectedConversationId(null);
+                    resetCompactPanel();
+                  }}
+                  onResolveConversation={() => {
+                    void handleResolveConversation();
+                  }}
+                  onConvertToTicket={() => {
+                    void handleConvertToTicket();
+                  }}
+                  onOpenVisitorProfile={() => {
+                    if (selectedConversation?.visitorId) {
+                      router.push(`/contacts/${selectedConversation.visitorId}`);
+                    }
+                  }}
+                  onToggleAiReview={() => toggleAuxiliaryPanel("ai-review")}
+                  onToggleSuggestions={() => toggleAuxiliaryPanel("suggestions")}
+                  onInputChange={setInputValue}
+                  onInputKeyDown={handleKeyDown}
+                  mentionPicker={noteMentions.picker}
+                  onSendMessage={submitComposer}
+                  onUploadAttachments={(files) => {
+                    void handleUploadAttachments(files);
+                  }}
+                  onRemovePendingAttachment={handleRemovePendingAttachment}
+                  onKnowledgeSearchChange={setKnowledgeSearch}
+                  onToggleKnowledgePicker={() => {
+                    setShowKnowledgePicker((current) => !current);
+                  }}
+                  onCloseKnowledgePicker={() => setShowKnowledgePicker(false)}
+                  onInsertKnowledgeContent={(item, action) => {
+                    void handleInsertKnowledgeContent(item, action);
+                  }}
+                  onSaveDraftAsSnippet={openCreateSnippetDialog}
+                  onUpdateSnippetFromDraft={openUpdateSnippetDialog}
+                  getConversationIdentityLabel={getConversationIdentityLabel}
+                  getHandoffReasonLabel={getHandoffReasonLabel}
+                  visitorHistory={visitorHistory}
+                  onSelectVisitorHistory={(conversationId) => {
+                    void handleSelectConversation(conversationId);
+                  }}
+                />
+                {selectedConversationId && (
+                  <AdaptiveSecondaryPanel
+                    isCompact={true}
+                    isOpen={aiReviewPanelOpen}
+                    panelTestId="inbox-ai-review-panel"
+                    closeLabel="Close AI review"
+                    desktopContainerClassName="w-80 flex-shrink-0 border-l"
+                    onOpenChange={(open) => {
+                      if (!open) {
+                        closeCompactPanel();
+                      }
+                    }}
+                  >
+                    <InboxAiReviewPanel
+                      aiResponses={aiResponses as InboxAiResponse[] | undefined}
+                      orderedAiResponses={orderedAiResponses as InboxAiResponse[] | undefined}
+                      selectedConversation={selectedConversation as InboxConversation | null}
+                      onOpenArticle={(articleId) => router.push(`/articles/${articleId}`)}
+                      onJumpToMessage={jumpToMessage}
+                      getHandoffReasonLabel={getHandoffReasonLabel}
+                    />
+                  </AdaptiveSecondaryPanel>
                 )}
-                lastInsertedSnippetName={lastInsertedSnippet?.name ?? null}
-                replyInputRef={replyInputRef}
-                members={members}
-                isAssigneePickerOpen={isAssigneePickerOpen}
-                isAssigning={isAssigning}
-                onAssigneePickerOpenChange={setIsAssigneePickerOpen}
-                onAssign={(agentId) => {
-                  void handleAssign(agentId);
-                }}
-                onShowShortcuts={() => setIsShortcutsOverlayOpen(true)}
-                onBackToList={() => {
-                  setSelectedConversationId(null);
-                  resetCompactPanel();
-                }}
-                onResolveConversation={() => {
-                  void handleResolveConversation();
-                }}
-                onConvertToTicket={() => {
-                  void handleConvertToTicket();
-                }}
-                onOpenVisitorProfile={() => {
-                  if (selectedConversation?.visitorId) {
-                    router.push(`/contacts/${selectedConversation.visitorId}`);
-                  }
-                }}
-                onToggleAiReview={() => toggleAuxiliaryPanel("ai-review")}
-                onToggleSuggestions={() => toggleAuxiliaryPanel("suggestions")}
-                onInputChange={setInputValue}
-                onInputKeyDown={handleKeyDown}
-                mentionPicker={noteMentions.picker}
-                onSendMessage={submitComposer}
-                onUploadAttachments={(files) => {
-                  void handleUploadAttachments(files);
-                }}
-                onRemovePendingAttachment={handleRemovePendingAttachment}
-                onKnowledgeSearchChange={setKnowledgeSearch}
-                onToggleKnowledgePicker={() => {
-                  setShowKnowledgePicker((current) => !current);
-                }}
-                onCloseKnowledgePicker={() => setShowKnowledgePicker(false)}
-                onInsertKnowledgeContent={(item, action) => {
-                  void handleInsertKnowledgeContent(item, action);
-                }}
-                onSaveDraftAsSnippet={openCreateSnippetDialog}
-                onUpdateSnippetFromDraft={openUpdateSnippetDialog}
-                getConversationIdentityLabel={getConversationIdentityLabel}
-                getHandoffReasonLabel={getHandoffReasonLabel}
-              />
-              {selectedConversationId && (
-                <AdaptiveSecondaryPanel
-                  isCompact={true}
-                  isOpen={aiReviewPanelOpen}
-                  panelTestId="inbox-ai-review-panel"
-                  closeLabel="Close AI review"
-                  desktopContainerClassName="w-80 flex-shrink-0 border-l"
-                  onOpenChange={(open) => {
-                    if (!open) {
-                      closeCompactPanel();
-                    }
-                  }}
-                >
-                  <InboxAiReviewPanel
-                    aiResponses={aiResponses as InboxAiResponse[] | undefined}
-                    orderedAiResponses={orderedAiResponses as InboxAiResponse[] | undefined}
-                    selectedConversation={selectedConversation as InboxConversation | null}
-                    onOpenArticle={(articleId) => router.push(`/articles/${articleId}`)}
-                    onJumpToMessage={jumpToMessage}
-                    getHandoffReasonLabel={getHandoffReasonLabel}
-                  />
-                </AdaptiveSecondaryPanel>
-              )}
-              {selectedConversationId && isSidecarEnabled && (
-                <AdaptiveSecondaryPanel
-                  isCompact={isCompactViewport}
-                  isOpen={suggestionsPanelOpen}
-                  panelTestId="inbox-sidecar-container"
-                  closeLabel="Close suggestions"
-                  desktopMode="slideout"
-                  desktopContainerClassName="w-full max-w-md"
-                  onOpenChange={(open) => {
-                    if (!open) {
-                      closeCompactPanel();
-                    }
-                  }}
-                >
-                  <SuggestionsPanel
-                    conversationId={selectedConversationId}
-                    workspaceId={activeWorkspace._id}
-                    onSuggestionsUpdated={setSuggestionsCount}
-                    onInsert={(content) =>
-                      setInputValue((prev) => prev + (prev ? "\n\n" : "") + content)
-                    }
-                  />
-                </AdaptiveSecondaryPanel>
-              )}
-            </div>
-          </ResponsivePrimaryRegion>
-        )}
-      </div>
+                {selectedConversationId && isSidecarEnabled && (
+                  <AdaptiveSecondaryPanel
+                    isCompact={isCompactViewport}
+                    isOpen={suggestionsPanelOpen}
+                    panelTestId="inbox-sidecar-container"
+                    closeLabel="Close suggestions"
+                    desktopMode="slideout"
+                    desktopContainerClassName="w-full max-w-md"
+                    onOpenChange={(open) => {
+                      if (!open) {
+                        closeCompactPanel();
+                      }
+                    }}
+                  >
+                    <SuggestionsPanel
+                      conversationId={selectedConversationId}
+                      workspaceId={activeWorkspace._id}
+                      onSuggestionsUpdated={setSuggestionsCount}
+                      onInsert={(content) =>
+                        setInputValue((prev) => prev + (prev ? "\n\n" : "") + content)
+                      }
+                    />
+                  </AdaptiveSecondaryPanel>
+                )}
+              </div>
+            </ResponsivePrimaryRegion>
+          )}
+        </div>
+      )}
 
       {isShortcutsOverlayOpen && (
         <InboxShortcutsOverlay
@@ -931,75 +1270,77 @@ function InboxContent(): React.JSX.Element | null {
         />
       )}
 
-      {snippetDialogMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md rounded-xl border bg-background p-6 shadow-xl">
-            <h2 className="text-lg font-semibold">
-              {snippetDialogMode === "create" ? "Save draft as snippet" : "Update snippet"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+      <Dialog
+        open={snippetDialogMode !== null}
+        onOpenChange={(open) => {
+          if (!open) closeSnippetDialog();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {snippetDialogMode === "update" ? "Update snippet" : "Save draft as snippet"}
+            </DialogTitle>
+            <DialogDescription>
               Snippets stay available in the inbox knowledge picker and slash shortcuts.
-            </p>
+            </DialogDescription>
+          </DialogHeader>
 
-            <div className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">Name</label>
-                <input
-                  value={snippetName}
-                  onChange={(event) => setSnippetName(event.target.value)}
-                  className="w-full rounded-md border px-3 py-2 text-sm"
-                  placeholder="Billing follow-up"
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="snippet-name" className="label-mono text-muted-foreground">
+                Name
+              </label>
+              <Input
+                id="snippet-name"
+                value={snippetName}
+                onChange={(event) => setSnippetName(event.target.value)}
+                placeholder="Billing follow-up"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="snippet-shortcut" className="label-mono text-muted-foreground">
+                Shortcut (optional)
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">/</span>
+                <Input
+                  id="snippet-shortcut"
+                  value={snippetShortcut}
+                  onChange={(event) =>
+                    setSnippetShortcut(event.target.value.replace(/[^a-z0-9-]/gi, "").toLowerCase())
+                  }
+                  className="font-mono"
+                  placeholder="billing-followup"
                 />
               </div>
-
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Shortcut (optional)
-                </label>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">/</span>
-                  <input
-                    value={snippetShortcut}
-                    onChange={(event) =>
-                      setSnippetShortcut(
-                        event.target.value.replace(/[^a-z0-9-]/gi, "").toLowerCase()
-                      )
-                    }
-                    className="w-full rounded-md border px-3 py-2 text-sm font-mono"
-                    placeholder="billing-followup"
-                  />
-                </div>
-              </div>
-
-              {snippetMutationError && (
-                <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                  {snippetMutationError}
-                </div>
-              )}
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-2">
-              <Button variant="outline" onClick={closeSnippetDialog} disabled={isSavingSnippet}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => {
-                  void handleSubmitSnippetDialog();
-                }}
-                disabled={isSavingSnippet || !snippetName.trim() || !inputValue.trim()}
-              >
-                {isSavingSnippet
-                  ? snippetDialogMode === "create"
-                    ? "Saving..."
-                    : "Updating..."
-                  : snippetDialogMode === "create"
-                    ? "Save Snippet"
-                    : "Update Snippet"}
-              </Button>
-            </div>
+            {snippetMutationError && <Alert variant="destructive">{snippetMutationError}</Alert>}
           </div>
-        </div>
-      )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={closeSnippetDialog} disabled={isSavingSnippet}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                void handleSubmitSnippetDialog();
+              }}
+              disabled={isSavingSnippet || !snippetName.trim() || !inputValue.trim()}
+            >
+              {isSavingSnippet
+                ? snippetDialogMode === "create"
+                  ? "Saving..."
+                  : "Updating..."
+                : snippetDialogMode === "create"
+                  ? "Save Snippet"
+                  : "Update Snippet"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppPageShell>
   );
 }

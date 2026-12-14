@@ -1,21 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, Input, type BadgeProps } from "@answel/ui";
 import { Copy, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { appConfirm } from "@/lib/appConfirm";
+import { DnsRegistrarGuide } from "./DnsRegistrarGuide";
 import {
   useHelpCenterCustomDomainConvex,
   type CustomDomainRecord,
   type CustomDomainState,
 } from "./hooks/useHelpCenterCustomDomainConvex";
 
-const STATE_LABELS: Record<CustomDomainState, { label: string; className: string }> = {
-  active: { label: "Active", className: "bg-green-100 text-green-800" },
-  pending: { label: "Waiting for DNS", className: "bg-yellow-100 text-yellow-800" },
-  failed: { label: "Failed", className: "bg-red-100 text-red-800" },
+const STATE_BADGES: Record<
+  CustomDomainState,
+  { label: string; variant: NonNullable<BadgeProps["variant"]> }
+> = {
+  active: { label: "Active", variant: "open" },
+  pending: { label: "Waiting for DNS", variant: "snoozed" },
+  failed: { label: "Failed", variant: "destructive" },
 };
 
 const RECORD_NOTES: Record<CustomDomainRecord["purpose"], string> = {
@@ -72,7 +76,7 @@ export function HelpCenterCustomDomainField({
 
   return (
     <div className="space-y-2" data-testid="help-center-custom-domain">
-      <span className="text-sm font-medium">Custom domain</span>
+      <span className="text-sm font-medium text-foreground">Custom domain</span>
 
       {!settings.configured && !domain ? (
         <p className="text-xs text-muted-foreground">
@@ -109,15 +113,13 @@ export function HelpCenterCustomDomainField({
           </div>
         </>
       ) : (
-        <div className="rounded-lg border p-4">
+        <div className="rounded-xl border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm">{domain.hostname}</span>
-              <span
-                className={`rounded px-2 py-0.5 text-xs font-medium ${STATE_LABELS[domain.state].className}`}
-              >
-                {STATE_LABELS[domain.state].label}
-              </span>
+              <span className="font-mono text-sm text-foreground">{domain.hostname}</span>
+              <Badge variant={STATE_BADGES[domain.state].variant}>
+                {STATE_BADGES[domain.state].label}
+              </Badge>
             </div>
             <div className="flex gap-2">
               {domain.state !== "active" && (
@@ -136,7 +138,7 @@ export function HelpCenterCustomDomainField({
                     })
                   }
                 >
-                  <RefreshCw className="h-4 w-4 mr-1" />
+                  <RefreshCw className="h-4 w-4" />
                   {busy === "check" ? "Checking..." : "Check Status"}
                 </Button>
               )}
@@ -169,7 +171,7 @@ export function HelpCenterCustomDomainField({
                 for 48 hours after the domain is added.
               </p>
               <div className="mt-2 overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-xs text-foreground">
                   <thead className="text-muted-foreground">
                     <tr>
                       <th className="py-1 pr-3 font-medium">Type</th>
@@ -181,7 +183,7 @@ export function HelpCenterCustomDomainField({
                     {domain.records.map((record) => (
                       <tr
                         key={`${record.type}:${record.name}:${record.value}`}
-                        className="border-t align-top"
+                        className="border-t border-border align-top"
                       >
                         <td className="py-2 pr-3 font-mono">
                           {record.type}
@@ -189,8 +191,8 @@ export function HelpCenterCustomDomainField({
                             {RECORD_NOTES[record.purpose]}
                           </span>
                         </td>
-                        <td className="py-2 pr-3 font-mono break-all">{record.name}</td>
-                        <td className="py-2 pr-3 font-mono break-all">
+                        <td className="break-all py-2 pr-3 font-mono">{record.name}</td>
+                        <td className="break-all py-2 pr-3 font-mono">
                           <div className="flex items-start gap-1">
                             <span className="flex-1">{record.value}</span>
                             <button
@@ -208,6 +210,14 @@ export function HelpCenterCustomDomainField({
                   </tbody>
                 </table>
               </div>
+              <DnsRegistrarGuide
+                kind="help-center"
+                records={domain.records.map((record) => ({
+                  type: record.type,
+                  host: record.name,
+                  value: record.value,
+                }))}
+              />
               {domain.verificationErrors.length > 0 && (
                 <ul className="mt-2 list-disc pl-4 text-xs text-muted-foreground">
                   {domain.verificationErrors.map((message) => (
@@ -221,11 +231,15 @@ export function HelpCenterCustomDomainField({
       )}
 
       {error && (
-        <p className="text-xs text-destructive" role="alert">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription className="text-foreground">{error}</AlertDescription>
+        </Alert>
       )}
-      {notice && <p className="text-xs text-green-700">{notice}</p>}
+      {notice && (
+        <Alert variant="success">
+          <AlertDescription className="text-foreground">{notice}</AlertDescription>
+        </Alert>
+      )}
     </div>
   );
 }

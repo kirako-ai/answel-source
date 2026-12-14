@@ -24,37 +24,30 @@ test.describe("Settings Navigation UX", () => {
     expect(authed).toBe(true);
   });
 
-  test("desktop opens sections from the toggles and the section navigation", async ({ page }) => {
+  test("desktop switches sections from the section navigation", async ({ page }) => {
     await openSettings(page);
 
-    await expect(page.getByTestId("settings-section-toggle-allowed-origins")).toBeVisible();
+    await expect(page.getByTestId("settings-nav-link-security")).toBeVisible();
+    await expect(page.locator("#workspace-content")).toBeVisible();
 
-    await expect(page.locator("#allowed-origins-content")).toHaveCount(0);
-    await page.getByTestId("settings-section-toggle-allowed-origins").click();
-    await expect(page.locator("#allowed-origins-content")).toBeVisible();
-    await expect(page.getByRole("button", { name: /add origin/i })).toBeVisible();
-
-    await page.getByTestId("settings-section-toggle-ai-agent").click();
-    await expect(page.locator("#ai-agent-content")).toBeVisible();
-    await expect(page.locator("#allowed-origins-content")).toHaveCount(0);
-
-    await page.getByTestId("settings-section-toggle-ai-agent").click();
-    await expect(page.locator("#ai-agent-content")).toHaveCount(0);
-    await expect(page.locator("#workspace-content")).toHaveCount(0);
-
-    // Section navigation (maquette #51): a link opens its section.
     await page.getByTestId("settings-nav-link-security").click();
     await expect(page.locator("#security-content")).toBeVisible();
+    await expect(page.locator("#workspace-content")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /add origin/i })).toBeVisible();
+
+    await page.getByTestId("settings-nav-link-messenger").click();
+    await expect(page.locator("#messenger-content")).toBeVisible();
+    await expect(page.locator("#security-content")).toHaveCount(0);
   });
 
-  test("mobile uses the same section toggles and no extra page nav", async ({ page }) => {
+  test("mobile uses the same section navigation", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openSettings(page);
 
     await expect(page.getByTestId("settings-nav-mobile")).toHaveCount(0);
 
     await expect(page.locator("#security-content")).toHaveCount(0);
-    await page.getByTestId("settings-section-toggle-security").click();
+    await page.getByTestId("settings-nav-link-security").click();
     await expect(page.locator("#security-content")).toBeVisible();
   });
 
@@ -62,32 +55,25 @@ test.describe("Settings Navigation UX", () => {
     await gotoWithAuthRecovery(page, "/settings?section=allowed-origins");
 
     await expect(page).toHaveURL(/section=allowed-origins/);
-    await expect(page.locator("#allowed-origins-content")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("#security-content")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("#allowed-origins")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: /add origin/i })).toBeVisible();
   });
 
-  test("relocated sections are linked from settings and available elsewhere", async ({ page }) => {
-    await openSettings(page);
-
-    if (
-      !(await page
-        .locator("#security-content")
-        .isVisible()
-        .catch(() => false))
-    ) {
-      await page.getByTestId("settings-section-toggle-security").click();
-    }
-    await expect(page.getByRole("link", { name: /view full audit logs/i })).toBeVisible();
-    await expect(page.getByText("Event details")).toHaveCount(0);
-
-    await page.getByTestId("settings-section-toggle-installations").click();
-    await expect(page.getByRole("link", { name: /open onboarding setup/i })).toBeVisible();
-    await expect(page.getByText("pnpm add @answel/react-native-sdk")).toHaveCount(0);
-
-    await gotoWithAuthRecovery(page, "/onboarding");
-    await expect(page.getByRole("heading", { name: /install widget/i })).toBeVisible({
+  test("relocated sections show hub links and remain available on their hubs", async ({ page }) => {
+    await gotoWithAuthRecovery(page, "/settings?section=ai-agent");
+    await expect(page.getByRole("link", { name: /open ai agent/i })).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByRole("heading", { name: /install mobile sdk/i })).toBeVisible();
+
+    await gotoWithAuthRecovery(page, "/settings?section=installations");
+    await expect(page.getByRole("link", { name: /open developers/i })).toBeVisible({
+      timeout: 15000,
+    });
+
+    await gotoWithAuthRecovery(page, "/onboarding");
+    await expect(page.getByText(/install widget/i).first()).toBeVisible({
+      timeout: 15000,
+    });
   });
 });

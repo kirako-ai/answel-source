@@ -22,7 +22,7 @@ import {
 import {
   BILLING_MANAGE_PERMISSION,
   EURO_BILLING_COUNTRIES,
-  FOUNDER_SLOTS,
+  FOUNDER_OFFER_ENDS_AT,
   INCLUDED_SEATS,
   extraSeats,
   getFounderPriceIds,
@@ -30,7 +30,7 @@ import {
   isFounderOfferConfigured,
   type BillingInterval,
 } from "./config";
-import { claimFounderSlot, founderPriceAtCheckout, founderSlotsRemaining } from "./founder";
+import { claimFounderSlot, founderPriceAtCheckout } from "./founder";
 import { countPendingInvitations, countWorkspaceMembers } from "./seats";
 
 const LIFECYCLE_BATCH_SIZE = 50;
@@ -63,9 +63,9 @@ export type BillingStatus = {
     current: boolean;
     // The next Checkout would get the founder price
     atCheckout: boolean;
-    // Founder slots left, `null` when the offer is not configured on this deployment
-    remaining: number | null;
-    total: number;
+    // Exclusive deadline timestamp (2027-01-01T00:00:00Z, i.e. valid through Dec 31, 2026 UTC),
+    // or `null` when the offer is not configured on this deployment
+    endsAt: number | null;
   };
 };
 
@@ -83,7 +83,6 @@ export const getBillingStatus = authQuery({
     const access = enforced ? getWorkspaceAccess(subscription, now) : "full";
     const members = await countWorkspaceMembers(ctx, args.workspaceId);
     const founderConfigured = isFounderOfferConfigured();
-    const remaining = founderConfigured ? await founderSlotsRemaining(ctx, now) : null;
     return {
       status: subscription?.status ?? "none",
       access,
@@ -115,9 +114,8 @@ export const getBillingStatus = authQuery({
         current:
           subscription?.stripePriceId !== undefined &&
           getFounderPriceIds().includes(subscription.stripePriceId),
-        atCheckout: founderPriceAtCheckout(subscription, remaining ?? 0, now),
-        remaining,
-        total: FOUNDER_SLOTS,
+        atCheckout: founderPriceAtCheckout(subscription, now),
+        endsAt: founderConfigured ? FOUNDER_OFFER_ENDS_AT : null,
       },
     };
   },

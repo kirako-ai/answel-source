@@ -1,4 +1,4 @@
-import { render, renderHook, screen, within } from "@testing-library/react";
+import { cleanup, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useKeyboardShortcuts } from "@/lib/keyboardShortcuts";
 import { INBOX_SHORTCUTS, getAdjacentConversationId } from "./inboxShortcuts";
@@ -7,6 +7,8 @@ import { InboxShortcutsOverlay } from "./InboxShortcutsOverlay";
 const conversations = [{ _id: "a" }, { _id: "b" }, { _id: "c" }];
 
 afterEach(() => {
+  // Unmount first: the overlay is a portal, which must leave the body before it is emptied
+  cleanup();
   document.body.innerHTML = "";
 });
 

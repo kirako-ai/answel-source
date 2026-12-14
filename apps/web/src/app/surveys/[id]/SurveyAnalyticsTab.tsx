@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button } from "@answel/ui";
+import { Alert, AlertDescription, Button } from "@answel/ui";
 import { getErrorMessage } from "@answel/web-shared";
 import { Download } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
@@ -100,9 +100,9 @@ export function SurveyAnalyticsTab({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center border rounded-lg bg-background">
+        <div className="flex items-center rounded-lg border border-border bg-surface">
           {PERIODS.map((option, index) => (
             <button
               key={option.id}
@@ -111,7 +111,7 @@ export function SurveyAnalyticsTab({
               aria-pressed={period === option.id}
               onClick={() => setPeriod(option.id)}
               className={`px-3 py-1.5 text-sm ${
-                period === option.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                period === option.id ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-2"
               } ${index === 0 ? "rounded-l-lg" : index === PERIODS.length - 1 ? "rounded-r-lg" : ""}`}
             >
               {option.label}
@@ -129,17 +129,14 @@ export function SurveyAnalyticsTab({
       </div>
 
       {exportError && (
-        <div
-          data-testid="survey-export-error"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {exportError}
-        </div>
+        <Alert variant="destructive" data-testid="survey-export-error" className="py-3">
+          <AlertDescription>{exportError}</AlertDescription>
+        </Alert>
       )}
       {exportNotice && (
         <div
           data-testid="survey-export-notice"
-          className="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
+          className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted-foreground"
         >
           {exportNotice}
         </div>
@@ -148,13 +145,12 @@ export function SurveyAnalyticsTab({
       {analytics ? (
         <>
           {analytics.partialSince !== null && (
-            <div
-              data-testid="survey-partial-notice"
-              className="rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800"
-            >
-              This period holds too many events to count them all. The figures below cover{" "}
-              {formatDateTime(analytics.partialSince)} onwards.
-            </div>
+            <Alert variant="warning" data-testid="survey-partial-notice" className="py-3">
+              <AlertDescription>
+                This period holds too many events to count them all. The figures below cover{" "}
+                {formatDateTime(analytics.partialSince)} onwards.
+              </AlertDescription>
+            </Alert>
           )}
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -190,8 +186,8 @@ export function SurveyAnalyticsTab({
 
           <ResponsesOverTime data={analytics.responsesOverTime} />
 
-          <div className="bg-background rounded-lg border p-4">
-            <h3 className="font-medium mb-4">Question Results</h3>
+          <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+            <h3 className="mb-4 font-medium text-foreground">Question Results</h3>
             <div className="space-y-6">
               {analytics.questions.map((qa) => (
                 <QuestionResult
@@ -207,7 +203,7 @@ export function SurveyAnalyticsTab({
           <ResponsesList surveyId={surveyId} startDate={startDate} questions={questions} />
         </>
       ) : (
-        <div className="text-center py-12 text-muted-foreground">Loading analytics...</div>
+        <div className="py-12 text-center text-sm text-muted-foreground">Loading analytics...</div>
       )}
     </div>
   );
@@ -225,8 +221,8 @@ function StatCard({
   hint?: string;
 }) {
   return (
-    <div className="bg-background rounded-lg border p-4">
-      <div data-testid={testId} className="text-2xl font-bold">
+    <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+      <div data-testid={testId} className="text-2xl font-semibold tabular-nums text-foreground">
         {value}
       </div>
       <div className="text-sm text-muted-foreground">{label}</div>
@@ -248,13 +244,13 @@ function BarRow({
 }) {
   return (
     <div className="flex items-center gap-2" data-testid={testId}>
-      <div className="w-32 text-sm truncate" title={label}>
+      <div className="w-32 truncate text-sm text-foreground" title={label}>
         {label}
       </div>
-      <div className="flex-1 bg-muted rounded h-4 overflow-hidden">
-        <div className="bg-primary h-4" style={{ width: `${share}%` }} />
+      <div className="h-4 flex-1 overflow-hidden rounded bg-surface-2">
+        <div className="h-4 bg-primary" style={{ width: `${share}%` }} />
       </div>
-      <div className="w-20 text-sm text-right tabular-nums">
+      <div className="w-20 text-right text-sm tabular-nums text-foreground">
         {count} <span className="text-muted-foreground">({share}%)</span>
       </div>
     </div>
@@ -270,12 +266,12 @@ function ResponsesOverTime({
   const first = data.points[0];
   const last = data.points[data.points.length - 1];
   return (
-    <div className="bg-background rounded-lg border p-4" data-testid="survey-responses-over-time">
-      <h3 className="font-medium mb-4">
+    <div className="terminal-card rounded-2xl border border-border bg-surface p-4" data-testid="survey-responses-over-time">
+      <h3 className="mb-4 font-medium text-foreground">
         Responses per {data.granularity === "day" ? "day" : "week"}
       </h3>
       {max === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-6">
+        <p className="py-6 text-center text-sm text-muted-foreground">
           No responses in the selected period
         </p>
       ) : (
@@ -288,7 +284,7 @@ function ResponsesOverTime({
                 title={`${point.period}: ${point.count}`}
               >
                 <div
-                  className="w-full bg-primary rounded-t-sm"
+                  className="w-full rounded-t-sm bg-primary"
                   style={{ height: `${(point.count / max) * 100}%` }}
                 />
               </div>
@@ -316,13 +312,13 @@ function QuestionResult({
 }) {
   const ratingTotal = qa.ratingDistribution?.reduce((sum, bucket) => sum + bucket.count, 0) ?? 0;
   return (
-    <div className="border-b pb-4 last:border-0" data-testid={`survey-question-${qa.questionId}`}>
+    <div className="border-b border-border pb-4 last:border-0" data-testid={`survey-question-${qa.questionId}`}>
       <div className="flex items-center justify-between mb-2">
         <div>
           <span className="text-xs font-medium text-muted-foreground uppercase">
             {qa.questionType.replace(/_/g, " ")}
           </span>
-          <div className="font-medium">{qa.questionTitle}</div>
+          <div className="font-medium text-foreground">{qa.questionTitle}</div>
         </div>
         <div className="text-sm text-muted-foreground">{qa.totalResponses} responses</div>
       </div>
@@ -331,22 +327,22 @@ function QuestionResult({
         <div className="mb-3 space-y-2">
           <div>
             <span
-              className={`text-2xl font-bold ${
+              className={`text-2xl font-semibold tabular-nums ${
                 qa.nps.score >= 50
-                  ? "text-green-700"
+                  ? "text-status-open"
                   : qa.nps.score >= 0
-                    ? "text-yellow-700"
-                    : "text-red-600"
+                    ? "text-status-snoozed"
+                    : "text-status-error"
               }`}
             >
               {qa.nps.score}
             </span>
             <span className="text-sm text-muted-foreground ml-2">NPS Score</span>
           </div>
-          <div className="flex h-3 rounded overflow-hidden bg-muted">
-            <div className="bg-green-500" style={{ width: `${qa.nps.promoterShare}%` }} />
-            <div className="bg-yellow-400" style={{ width: `${qa.nps.passiveShare}%` }} />
-            <div className="bg-red-500" style={{ width: `${qa.nps.detractorShare}%` }} />
+          <div className="flex h-3 overflow-hidden rounded bg-surface-2">
+            <div className="bg-status-open" style={{ width: `${qa.nps.promoterShare}%` }} />
+            <div className="bg-status-snoozed" style={{ width: `${qa.nps.passiveShare}%` }} />
+            <div className="bg-status-error" style={{ width: `${qa.nps.detractorShare}%` }} />
           </div>
           <div className="grid grid-cols-3 gap-2 text-sm">
             <div data-testid="survey-nps-promoters">
@@ -364,7 +360,7 @@ function QuestionResult({
 
       {qa.average !== undefined && !qa.nps && (
         <div className="mb-2">
-          <span className="text-2xl font-bold">{qa.average.toFixed(1)}</span>
+          <span className="text-2xl font-semibold text-foreground">{qa.average.toFixed(1)}</span>
           <span className="text-sm text-muted-foreground ml-2">Average</span>
         </div>
       )}
@@ -422,8 +418,8 @@ function TextAnswers({
         <p className="text-sm text-muted-foreground">No answers in the selected period</p>
       )}
       {results.map((response) => (
-        <div key={response._id} className="rounded border px-3 py-2">
-          <p className="text-sm whitespace-pre-wrap">
+        <div key={response._id} className="rounded-lg border border-border bg-surface px-3 py-2">
+          <p className="whitespace-pre-wrap text-sm text-foreground">
             {formatAnswer(response.answers.find((answer) => answer.questionId === questionId)?.value)}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
@@ -458,14 +454,14 @@ function ResponsesList({
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   return (
-    <div className="bg-background rounded-lg border p-4">
-      <h3 className="font-medium mb-4">Responses</h3>
+    <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+      <h3 className="mb-4 font-medium text-foreground">Responses</h3>
       {status === "LoadingFirstPage" ? (
         <p className="text-sm text-muted-foreground">Loading responses...</p>
       ) : results.length === 0 && status === "Exhausted" ? (
         <p className="text-sm text-muted-foreground">No responses in the selected period</p>
       ) : (
-        <div className="divide-y border rounded">
+        <div className="divide-y divide-border rounded-lg border border-border">
           {results.map((response) => {
             const isSelected = selectedId === response._id;
             return (
@@ -475,10 +471,10 @@ function ResponsesList({
                   data-testid="survey-response-row"
                   aria-expanded={isSelected}
                   onClick={() => setSelectedId(isSelected ? null : response._id)}
-                  className="w-full flex items-center justify-between gap-4 px-3 py-2 text-left hover:bg-muted"
+                  className="flex w-full items-center justify-between gap-4 px-3 py-2 text-left hover:bg-surface-2"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">
+                    <div className="truncate text-sm font-medium text-foreground">
                       {respondentLabel(response.respondent)}
                     </div>
                     {response.respondent.name && response.respondent.email && (
@@ -495,7 +491,7 @@ function ResponsesList({
                   </div>
                 </button>
                 {isSelected && (
-                  <dl data-testid="survey-response-detail" className="px-3 py-3 space-y-2 bg-muted/40">
+                  <dl data-testid="survey-response-detail" className="space-y-2 bg-surface-2/60 px-3 py-3">
                     {questions.map((question) => {
                       const answer = response.answers.find(
                         (candidate) => candidate.questionId === question.id
@@ -504,7 +500,7 @@ function ResponsesList({
                       return (
                         <div key={question.id}>
                           <dt className="text-xs text-muted-foreground">{question.title}</dt>
-                          <dd className="text-sm whitespace-pre-wrap">
+                          <dd className="whitespace-pre-wrap text-sm text-foreground">
                             {text || <span className="text-muted-foreground">No answer</span>}
                           </dd>
                         </div>

@@ -185,6 +185,19 @@ const GET_RUNTIME_SETTINGS_FOR_WORKSPACE_REF = makeFunctionReference<
   RuntimeSettings
 >;
 
+type AuthorizePlaygroundResult = { userId: Id<"users"> };
+
+const AUTHORIZE_PLAYGROUND_REF = makeFunctionReference<
+  "query",
+  WorkspaceIdArgs,
+  AuthorizePlaygroundResult
+>("aiAgent:authorizeWorkspaceMemberForPlayground") as unknown as ConvexRef<
+  "query",
+  "internal",
+  WorkspaceIdArgs,
+  AuthorizePlaygroundResult
+>;
+
 const RECORD_RUNTIME_DIAGNOSTIC_REF = makeFunctionReference<
   "mutation",
   RuntimeDiagnosticArgs,
@@ -982,6 +995,304 @@ export const generateResponse = action({
       handoff: false,
       handoffReason: null,
       messageId,
+    };
+  },
+});
+
+export type PlaygroundMode = "support" | "visitor";
+
+export type PlaygroundToolCall = {
+  name: string;
+  status: "complete" | "error";
+  durationMs: number;
+  input: Record<string, unknown>;
+  result: unknown;
+};
+
+export type PlaygroundSource = {
+  id: string;
+  type: string;
+  title: string;
+  relevanceScore: number;
+  url?: string;
+};
+
+export type PlaygroundTestResult = {
+  answer: string;
+  sources: PlaygroundSource[];
+  confidence: number;
+  wouldHandoff: boolean;
+  handoffReason: string | null;
+  latencyMs: number;
+  model: string;
+  mode: PlaygroundMode;
+  toolCalls: PlaygroundToolCall[];
+  diagnostic: { code: string; message: string } | null;
+};
+
+type PlaygroundHistoryTurn = { role: "user" | "assistant"; content: string };
+
+const PLAYGROUND_MISSING_KEY_ANSWER =
+  "AI generation is not configured on this environment yet, so this playground test only ran knowledge retrieval. Retrieved knowledge sources are included below.";
+const PLAYGROUND_EMPTY_ANSWER = "The model returned an empty response.";
+const PLAYGROUND_FAILED_ANSWER = "The model call failed, so no answer was generated.";
+
+export function evaluatePlaygroundOutcome(args: {
+  answer: string;
+  query: string;
+  knowledgeResults: Array<{ relevanceScore: number }>;
+  confidenceThreshold: number;
+  presales: boolean;
+}): { confidence: number; wouldHandoff: boolean; handoffReason: string | null } {
+  const confidence = calculateConfidence(args.answer, args.knowledgeResults, args.query);
+  const decision = shouldHandoff(
+    args.answer,
+    confidence,
+    args.confidenceThreshold,
+    args.query,
+    args.presales
+  );
+  return {
+    confidence,
+    wouldHandoff: decision.handoff,
+    handoffReason: decision.reason,
+  };
+}
+
+function toPlaygroundSources(results: RelevantKnowledgeResult[]): PlaygroundSource[] {
+  return results.map((result) => ({
+    id: result.id,
+    type: result.type,
+    title: result.title,
+    relevanceScore: result.relevanceScore,
+    ...(result.url ? { url: result.url } : {}),
+  }));
+}
+
+function formatPlaygroundKnowledgeContext(results: RelevantKnowledgeResult[]): string {
+  return results
+    .map((result, index) => {
+      const label = isVisitorVisibleSource(result)
+        ? `${result.title}${result.url ? ` (${result.url})` : ""}`
+        : "internal note";
+      const excerpt =
+        result.content.length > 2000 ? `${result.content.slice(0, 2000)}...` : result.content;
+      return `[Source ${index + 1}: ${label}]\n${excerpt}`;
+    })
+    .join("\n\n---\n\n");
+}
+
+function playgroundVisitorRuntime(settings: RuntimeSettings): VisitorAgentRuntime {
+  return (
+    settings.visitorAgent ?? {
+      enabled: true,
+      instructions: "",
+      leadCaptureEnabled: false,
+      hasBookingUrl: false,
+      workspaceName: null,
+    }
+  );
+}
+
+async function requestPlaygroundModelAnswer(args: {
+  systemPrompt: string;
+  history: PlaygroundHistoryTurn[];
+  message: string;
+}): Promise<{ ok: true; text: string } | { ok: false; code: string; message: string }> {
+  const { model } = parseModel();
+  const anthropic = createAnthropicClient();
+  const messages: Anthropic.MessageParam[] = [
+    ...args.history,
+    { role: "user", content: args.message },
+  ];
+
+  const readText = async (retrying: boolean): Promise<string> => {
+    const retrySuffix = retrying
+      ? "\n\nRETRY INSTRUCTION: Your first attempt returned empty text. Respond now with at least one complete plain-text sentence."
+      : "";
+    const result = await anthropic.messages.create({
+      model,
+      max_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
+      system: `${args.systemPrompt}${retrySuffix}`,
+      messages,
+      output_config: { effort: "low" },
+    });
+    return splitUsedSources(
+      result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("")
+    ).text;
+  };
+
+  try {
+    let text = await readText(false);
+    if (!text) {
+      text = await readText(true);
+    }
+    if (!text) {
+      return {
+        ok: false,
+        code: "EMPTY_GENERATION_RESPONSE",
+        message: "The model returned an empty response.",
+      };
+    }
+    return { ok: true, text };
+  } catch (error) {
+    return {
+      ok: false,
+      code: "GENERATION_FAILED",
+      message: truncateDiagnosticMessage(readErrorMessage(error, "Unknown generation error")),
+    };
+  }
+}
+
+// Sandboxed agent test: reads settings and knowledge, calls the model, writes nothing.
+export const runPlaygroundTest = action({
+  args: {
+    workspaceId: v.id("workspaces"),
+    message: v.string(),
+    mode: v.optional(v.union(v.literal("support"), v.literal("visitor"))),
+    history: v.optional(
+      v.array(
+        v.object({
+          role: v.union(v.literal("user"), v.literal("assistant")),
+          content: v.string(),
+        })
+      )
+    ),
+  },
+  handler: async (ctx, args): Promise<PlaygroundTestResult> => {
+    const startedAt = Date.now();
+    const runQuery = getShallowRunQuery(ctx);
+    const runAction = maybeGetShallowRunAction(ctx);
+
+    await runQuery(AUTHORIZE_PLAYGROUND_REF, { workspaceId: args.workspaceId });
+
+    const message = args.message.trim();
+    if (!message) {
+      throw createError("INVALID_INPUT", "Message is required");
+    }
+
+    const mode: PlaygroundMode = args.mode ?? "support";
+    const settings = await runQuery(GET_RUNTIME_SETTINGS_FOR_WORKSPACE_REF, {
+      workspaceId: args.workspaceId,
+    });
+    const presales = mode === "visitor";
+    const requestedSources: KnowledgeSource[] = presales
+      ? ["articles"]
+      : (settings.knowledgeSources ?? ["articles"]);
+    const retrievalInput: Record<string, unknown> = {
+      query: message,
+      sources: requestedSources,
+      mode,
+    };
+
+    const retrievalStartedAt = Date.now();
+    let knowledgeResults: RelevantKnowledgeResult[] = [];
+    let retrievalCall: PlaygroundToolCall;
+    if (!runAction) {
+      retrievalCall = {
+        name: "retrieve_knowledge",
+        status: "error",
+        durationMs: Date.now() - retrievalStartedAt,
+        input: retrievalInput,
+        result: { message: "Knowledge retrieval is unavailable" },
+      };
+    } else {
+      try {
+        knowledgeResults = await runAction(GET_RELEVANT_KNOWLEDGE_FOR_RUNTIME_ACTION_REF, {
+          workspaceId: args.workspaceId,
+          query: message,
+          knowledgeSources: requestedSources,
+          limit: 5,
+          embeddingModel: settings.embeddingModel,
+          ...(presales ? { includeWebsite: true } : {}),
+        });
+        const sources = toPlaygroundSources(knowledgeResults);
+        retrievalCall = {
+          name: "retrieve_knowledge",
+          status: "complete",
+          durationMs: Date.now() - retrievalStartedAt,
+          input: retrievalInput,
+          result: {
+            matchCount: sources.length,
+            topSources: sources.map((source) => ({
+              id: source.id,
+              type: source.type,
+              title: source.title,
+              relevanceScore: source.relevanceScore,
+            })),
+          },
+        };
+      } catch (error) {
+        retrievalCall = {
+          name: "retrieve_knowledge",
+          status: "error",
+          durationMs: Date.now() - retrievalStartedAt,
+          input: retrievalInput,
+          result: { message: readErrorMessage(error, "Knowledge retrieval failed") },
+        };
+      }
+    }
+
+    const knowledgeContext =
+      formatPlaygroundKnowledgeContext(knowledgeResults) || "No relevant knowledge found.";
+    const personality = settings.personality ?? null;
+    const systemPrompt = presales
+      ? buildVisitorAgentPrompt(playgroundVisitorRuntime(settings), personality, knowledgeContext)
+      : buildSystemPrompt(personality, knowledgeContext);
+
+    const { provider, model } = parseModel();
+    const modelId = `${provider}/${model}`;
+    const configurationDiagnostic = getAIConfigurationDiagnostic();
+    let answer = PLAYGROUND_MISSING_KEY_ANSWER;
+    let diagnostic: PlaygroundTestResult["diagnostic"] = null;
+    let generationFailed = false;
+
+    if (configurationDiagnostic) {
+      diagnostic = {
+        code: configurationDiagnostic.code,
+        message: configurationDiagnostic.message,
+      };
+    } else {
+      const generated = await requestPlaygroundModelAnswer({
+        systemPrompt,
+        history: args.history ?? [],
+        message,
+      });
+      if (generated.ok) {
+        answer = generated.text;
+      } else {
+        generationFailed = true;
+        answer =
+          generated.code === "EMPTY_GENERATION_RESPONSE"
+            ? PLAYGROUND_EMPTY_ANSWER
+            : PLAYGROUND_FAILED_ANSWER;
+        diagnostic = { code: generated.code, message: generated.message };
+      }
+    }
+
+    const outcome = evaluatePlaygroundOutcome({
+      answer,
+      query: message,
+      knowledgeResults,
+      confidenceThreshold: settings.confidenceThreshold ?? 0.6,
+      presales,
+    });
+    const wouldHandoff = generationFailed ? true : outcome.wouldHandoff;
+    const handoffReason = generationFailed
+      ? (outcome.handoffReason ?? "AI generation failed")
+      : outcome.handoffReason;
+
+    return {
+      answer,
+      sources: toPlaygroundSources(knowledgeResults),
+      confidence: outcome.confidence,
+      wouldHandoff,
+      handoffReason,
+      latencyMs: Date.now() - startedAt,
+      model: modelId,
+      mode,
+      toolCalls: [retrievalCall],
+      diagnostic,
     };
   },
 });

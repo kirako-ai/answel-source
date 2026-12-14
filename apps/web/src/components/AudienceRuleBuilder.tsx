@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input } from "@answel/ui";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  cn,
+} from "@answel/ui";
 import { Plus, Trash2, ChevronDown, GripVertical, Users, Layers } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import type {
@@ -15,6 +25,44 @@ import type {
 } from "@answel/types";
 import { isAudienceSegmentReference } from "@answel/types";
 import { useAudienceRuleBuilderConvex } from "@/components/hooks/useAudienceRuleBuilderConvex";
+
+const EMPTY_OPTION_VALUE = "__none__";
+
+/** Radix Select with a flat option list. An empty `value` maps to the placeholder. */
+function RuleSelect({
+  value,
+  onValueChange,
+  options,
+  placeholder,
+  className,
+  ariaLabel,
+}: {
+  value: string;
+  onValueChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+  placeholder?: string;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <Select
+      value={value === "" ? EMPTY_OPTION_VALUE : value}
+      onValueChange={(next) => onValueChange(next === EMPTY_OPTION_VALUE ? "" : next)}
+    >
+      <SelectTrigger className={cn("h-9 w-auto min-w-[8rem]", className)} aria-label={ariaLabel}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {placeholder ? <SelectItem value={EMPTY_OPTION_VALUE}>{placeholder}</SelectItem> : null}
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export type SegmentReference = AudienceSegmentReference<Id<"segments">>;
 export type AudienceRule = SharedAudienceRule<Id<"segments">>;
@@ -210,32 +258,28 @@ function ConditionEditor({ condition, onChange, onRemove, eventNames = [] }: Con
   const needsValue = !["is_set", "is_not_set"].includes(operator);
 
   return (
-    <div className="flex items-start gap-2 p-3 bg-gray-50 rounded-lg">
+    <div className="flex items-start gap-2 rounded-xl border border-border bg-surface p-3">
       <div className="flex-1 flex flex-wrap items-center gap-2">
-        <select
+        <RuleSelect
           value={property.source}
-          onChange={(e) =>
-            handlePropertySourceChange(e.target.value as "system" | "custom" | "event")
+          onValueChange={(next) =>
+            handlePropertySourceChange(next as "system" | "custom" | "event")
           }
-          className="px-2 py-1.5 border rounded text-sm"
-        >
-          <option value="system">User Property</option>
-          <option value="custom">Custom Attribute</option>
-          <option value="event">Event</option>
-        </select>
+          options={[
+            { value: "system", label: "User Property" },
+            { value: "custom", label: "Custom Attribute" },
+            { value: "event", label: "Event" },
+          ]}
+          ariaLabel="Property source"
+        />
 
         {property.source === "system" && (
-          <select
+          <RuleSelect
             value={property.key}
-            onChange={(e) => handleSystemPropertyChange(e.target.value)}
-            className="px-2 py-1.5 border rounded text-sm"
-          >
-            {SYSTEM_PROPERTIES.map((prop) => (
-              <option key={prop.key} value={prop.key}>
-                {prop.label}
-              </option>
-            ))}
-          </select>
+            onValueChange={handleSystemPropertyChange}
+            options={SYSTEM_PROPERTIES.map((prop) => ({ value: prop.key, label: prop.label }))}
+            ariaLabel="Property"
+          />
         )}
 
         {property.source === "custom" && (
@@ -249,29 +293,25 @@ function ConditionEditor({ condition, onChange, onRemove, eventNames = [] }: Con
 
         {property.source === "event" && (
           <>
-            <select
+            <RuleSelect
               value={property.eventFilter?.name || ""}
-              onChange={(e) => handleEventNameChange(e.target.value)}
-              className="px-2 py-1.5 border rounded text-sm"
-            >
-              <option value="">Select event...</option>
-              {eventNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
+              onValueChange={handleEventNameChange}
+              placeholder="Select event..."
+              options={eventNames.map((name) => ({ value: name, label: name }))}
+              ariaLabel="Event"
+            />
+            <RuleSelect
               value={property.eventFilter?.countOperator || "at_least"}
-              onChange={(e) =>
-                handleEventCountOperatorChange(e.target.value as "at_least" | "at_most" | "exactly")
+              onValueChange={(next) =>
+                handleEventCountOperatorChange(next as "at_least" | "at_most" | "exactly")
               }
-              className="px-2 py-1.5 border rounded text-sm"
-            >
-              <option value="at_least">at least</option>
-              <option value="at_most">at most</option>
-              <option value="exactly">exactly</option>
-            </select>
+              options={[
+                { value: "at_least", label: "at least" },
+                { value: "at_most", label: "at most" },
+                { value: "exactly", label: "exactly" },
+              ]}
+              ariaLabel="Count operator"
+            />
             <Input
               type="number"
               value={property.eventFilter?.count ?? 1}
@@ -279,36 +319,34 @@ function ConditionEditor({ condition, onChange, onRemove, eventNames = [] }: Con
               className="w-16 text-sm"
               min={0}
             />
-            <span className="text-sm text-gray-500">times</span>
-            <select
-              value={property.eventFilter?.withinDays ?? ""}
-              onChange={(e) =>
-                handleEventWithinDaysChange(e.target.value ? parseInt(e.target.value) : undefined)
+            <span className="text-sm text-muted-foreground">times</span>
+            <RuleSelect
+              value={
+                property.eventFilter?.withinDays ? String(property.eventFilter.withinDays) : ""
               }
-              className="px-2 py-1.5 border rounded text-sm"
-            >
-              <option value="">all time</option>
-              <option value="1">last 1 day</option>
-              <option value="7">last 7 days</option>
-              <option value="30">last 30 days</option>
-              <option value="90">last 90 days</option>
-            </select>
+              onValueChange={(next) =>
+                handleEventWithinDaysChange(next ? parseInt(next) : undefined)
+              }
+              placeholder="all time"
+              options={[
+                { value: "1", label: "last 1 day" },
+                { value: "7", label: "last 7 days" },
+                { value: "30", label: "last 30 days" },
+                { value: "90", label: "last 90 days" },
+              ]}
+              ariaLabel="Time window"
+            />
           </>
         )}
 
         {property.source !== "event" && (
           <>
-            <select
+            <RuleSelect
               value={operator}
-              onChange={(e) => handleOperatorChange(e.target.value as ConditionOperator)}
-              className="px-2 py-1.5 border rounded text-sm"
-            >
-              {operators.map((op) => (
-                <option key={op.value} value={op.value}>
-                  {op.label}
-                </option>
-              ))}
-            </select>
+              onValueChange={(next) => handleOperatorChange(next as ConditionOperator)}
+              options={operators}
+              ariaLabel="Operator"
+            />
 
             {needsValue && (
               <Input
@@ -326,7 +364,8 @@ function ConditionEditor({ condition, onChange, onRemove, eventNames = [] }: Con
         variant="ghost"
         size="sm"
         onClick={onRemove}
-        className="text-red-600 hover:text-red-700"
+        aria-label="Remove condition"
+        className="text-status-error hover:text-status-error"
       >
         <Trash2 className="h-4 w-4" />
       </Button>
@@ -428,20 +467,31 @@ function GroupEditor({
   };
 
   return (
-    <div className={`border rounded-lg p-4 ${depth > 0 ? "bg-gray-50" : "bg-background"}`}>
+    <div
+      className={cn(
+        "rounded-2xl border border-border p-4",
+        depth > 0 ? "bg-surface" : "bg-background"
+      )}
+    >
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-sm text-gray-600">Match</span>
+        <span className="label-mono text-muted-foreground">Match</span>
         <button
           type="button"
           onClick={handleOperatorToggle}
-          className="flex items-center gap-1 px-2 py-1 bg-primary/10 text-primary rounded text-sm font-medium hover:bg-primary/20"
+          className="label-mono inline-flex items-center gap-1 rounded-sm border border-border-strong bg-surface-2 px-2 py-1 text-foreground transition-colors hover:bg-surface"
         >
           {group.operator.toUpperCase()}
           <ChevronDown className="h-3 w-3" />
         </button>
-        <span className="text-sm text-gray-600">of the following conditions</span>
+        <span className="text-sm text-muted-foreground">of the following conditions</span>
         {onRemove && (
-          <Button variant="ghost" size="sm" onClick={onRemove} className="ml-auto text-red-600">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onRemove}
+            aria-label="Remove group"
+            className="ml-auto text-status-error hover:text-status-error"
+          >
             <Trash2 className="h-4 w-4" />
           </Button>
         )}
@@ -461,7 +511,7 @@ function GroupEditor({
               draggedIndex === index ? "opacity-50" : ""
             } ${dragOverIndex === index ? "border-t-2 border-primary" : ""}`}
           >
-            <div className="cursor-grab active:cursor-grabbing p-2 text-gray-400 hover:text-gray-600">
+            <div className="cursor-grab p-2 text-muted-foreground hover:text-foreground active:cursor-grabbing">
               <GripVertical className="h-4 w-4" />
             </div>
             <div className="flex-1">
@@ -525,10 +575,7 @@ export function AudienceRuleBuilder({
   const [targetingMode, setTargetingMode] = useState<"custom" | "segment">(
     isSegmentRule(value) ? "segment" : "custom"
   );
-  const { preview, segments } = useAudienceRuleBuilderConvex(
-    workspaceId,
-    isEnabled ? value : null
-  );
+  const { preview, segments } = useAudienceRuleBuilderConvex(workspaceId, isEnabled ? value : null);
 
   const handleToggle = () => {
     if (isEnabled) {
@@ -567,64 +614,57 @@ export function AudienceRuleBuilder({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={isEnabled} onChange={handleToggle} className="rounded" />
+        <label className="flex cursor-pointer items-center gap-2">
+          <Checkbox checked={isEnabled} onCheckedChange={handleToggle} />
           <span className="text-sm font-medium">{toggleLabel}</span>
         </label>
       </div>
 
       {isEnabled && showSegmentSelector && segments && segments.length > 0 && (
         <div className="flex gap-2">
-          <button
+          <Button
             type="button"
+            variant={targetingMode === "custom" ? "secondary" : "outline"}
+            size="sm"
             onClick={() => handleModeChange("custom")}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-              targetingMode === "custom"
-                ? "bg-primary/10 text-primary border border-primary/30"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
           >
-            <Users className="h-4 w-4" />
+            <Users className="mr-2 h-4 w-4" />
             Custom Rules
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant={targetingMode === "segment" ? "secondary" : "outline"}
+            size="sm"
             onClick={() => handleModeChange("segment")}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-              targetingMode === "segment"
-                ? "bg-primary/10 text-primary border border-primary/30"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
           >
-            <Layers className="h-4 w-4" />
+            <Layers className="mr-2 h-4 w-4" />
             Saved Segment
-          </button>
+          </Button>
         </div>
       )}
 
       {isEnabled && targetingMode === "segment" && (
         <div className="space-y-3">
-          <select
+          <RuleSelect
             value={isSegmentRule(value) ? value.segmentId : ""}
-            onChange={(e) => handleSegmentSelect(e.target.value)}
-            className="w-full px-3 py-2 border rounded-lg text-sm"
-          >
-            <option value="">Select a segment...</option>
-            {segments?.map((segment) => (
-              <option key={segment._id} value={segment._id}>
-                {segment.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={handleSegmentSelect}
+            placeholder="Select a segment..."
+            options={(segments ?? []).map((segment) => ({
+              value: segment._id,
+              label: segment.name,
+            }))}
+            className="w-full"
+            ariaLabel="Segment"
+          />
           {isSegmentRule(value) && preview && (
-            <div className="flex items-center gap-2 p-3 bg-primary/5 rounded-lg text-sm">
-              <Layers className="h-4 w-4 text-primary" />
-              <span className="text-primary">
+            <div className="flex items-center gap-2 rounded-xl border border-border bg-surface p-3 text-sm">
+              <Layers className="h-4 w-4 text-muted-foreground" />
+              <span className="text-foreground">
                 <strong>{preview.matching}</strong> of <strong>{preview.total}</strong> contacts in
                 this segment
               </span>
               {preview.total > 0 && (
-                <span className="text-primary/80">
+                <span className="text-muted-foreground">
                   ({Math.round((preview.matching / preview.total) * 100)}%)
                 </span>
               )}
@@ -646,14 +686,14 @@ export function AudienceRuleBuilder({
               allowNestedGroups={allowNestedGroups}
             />
             {preview && (
-              <div className="flex items-center gap-2 p-3 bg-primary/5 rounded-lg text-sm">
-                <Users className="h-4 w-4 text-primary" />
-                <span className="text-primary">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-surface p-3 text-sm">
+                <Users className="h-4 w-4 text-muted-foreground" />
+                <span className="text-foreground">
                   <strong>{preview.matching}</strong> of <strong>{preview.total}</strong> contacts
                   match these rules
                 </span>
                 {preview.total > 0 && (
-                  <span className="text-primary/80">
+                  <span className="text-muted-foreground">
                     ({Math.round((preview.matching / preview.total) * 100)}%)
                   </span>
                 )}

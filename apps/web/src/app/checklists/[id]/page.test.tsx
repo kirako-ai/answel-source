@@ -23,6 +23,10 @@ vi.mock("@/components/AppLayout", () => ({
   AppLayout: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
+vi.mock("@/components/PermissionGate", () => ({
+  PermissionGate: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
 vi.mock("@/components/hooks/useAudienceRuleBuilderConvex", () => ({
   useAudienceRuleBuilderConvex: () => ({
     preview: undefined,

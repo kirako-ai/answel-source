@@ -12,8 +12,14 @@ export type BillingBannerStatus = {
   status: "trialing" | "active" | "past_due" | "canceled" | "trial_expired" | "none";
   access: "full" | "read_only";
   enforced: boolean;
+  canManage?: boolean;
   readOnlySince: number | null;
   dataDeletionAt: number | null;
+  founder?: {
+    current: boolean;
+    atCheckout: boolean;
+    endsAt: number | null;
+  };
 };
 
 const BILLING_STATUS_QUERY_REF = webQueryRef<WorkspaceArgs, BillingBannerStatus>(

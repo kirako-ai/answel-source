@@ -81,7 +81,9 @@ describe("AIAgentSection fixed model", () => {
   it("shows the answel-provided model without a model picker", () => {
     render(<AIAgentSection workspaceId={workspaceId} />);
 
-    expect(screen.getByText(/claude haiku 5\.5 \(anthropic\), provided by answel/i)).toBeInTheDocument();
+    expect(screen.getByText(/powered by claude, provided by answel/i)).toBeInTheDocument();
+    expect(screen.queryByText(/haiku/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/anthropic/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/claude-haiku/i)).not.toBeInTheDocument();
   });
 

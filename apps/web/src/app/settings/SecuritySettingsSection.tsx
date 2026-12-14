@@ -1,7 +1,15 @@
 "use client";
 
-import { Card } from "@answel/ui";
-import { Shield } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  SettingGroup,
+  SettingRow,
+  buttonVariants,
+} from "@answel/ui";
+import { ArrowUpRight, History, Shield } from "lucide-react";
+import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import type { Id } from "@answel/convex/dataModel";
 import { AuditLogViewer } from "./AuditLogViewer";
 import { useSecuritySettingsSectionConvex } from "./hooks/useSettingsSectionsConvex";
@@ -24,43 +32,48 @@ export function SecuritySettingsSection({
 
   if (auditAccess === undefined) {
     return (
-      <Card className="p-6" data-testid="security-settings-loading">
-        <div className="flex items-center gap-2 mb-2">
-          <Shield className="h-5 w-5" />
-          <h2 className="text-base font-medium">Security Settings</h2>
-        </div>
-        <p className="text-sm text-muted-foreground">Loading security permissions...</p>
-      </Card>
+      <SettingGroup
+        icon={<Shield />}
+        title="Security Settings"
+        description="Loading security permissions..."
+        data-testid="security-settings-loading"
+      />
     );
   }
 
   if (isSecurityUnauthenticated) {
     return (
-      <Card className="p-6" data-testid="security-settings-unauthenticated">
-        <div className="flex items-center gap-2 mb-2">
-          <Shield className="h-5 w-5" />
-          <h2 className="text-base font-medium">Security Settings</h2>
+      <SettingGroup
+        icon={<Shield />}
+        title="Security Settings"
+        data-testid="security-settings-unauthenticated"
+      >
+        <div className="px-5 py-4">
+          <Alert>
+            <AlertTitle>Sign in required</AlertTitle>
+            <AlertDescription>Authenticate to manage security settings.</AlertDescription>
+          </Alert>
         </div>
-        <p className="font-medium">Sign in required</p>
-        <p className="text-sm text-muted-foreground mt-1">
-          Authenticate to manage security settings.
-        </p>
-      </Card>
+      </SettingGroup>
     );
   }
 
   if (!canManageSecurity) {
     return (
-      <Card className="p-6" data-testid="security-settings-denied">
-        <div className="flex items-center gap-2 mb-2">
-          <Shield className="h-5 w-5" />
-          <h2 className="text-base font-medium">Security Settings</h2>
+      <SettingGroup
+        icon={<Shield />}
+        title="Security Settings"
+        data-testid="security-settings-denied"
+      >
+        <div className="px-5 py-4">
+          <Alert variant="warning" role="status">
+            <AlertTitle>Permission denied</AlertTitle>
+            <AlertDescription>
+              Your account does not have permission to manage security settings.
+            </AlertDescription>
+          </Alert>
         </div>
-        <p className="font-medium">Permission denied</p>
-        <p className="text-sm text-muted-foreground mt-1">
-          Your account does not have permission to manage security settings.
-        </p>
-      </Card>
+      </SettingGroup>
     );
   }
 
@@ -73,46 +86,46 @@ export function SecuritySettingsSection({
   };
 
   return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-4">
-        <Shield className="h-5 w-5" />
-        <h2 className="text-base font-medium">Security Settings</h2>
-      </div>
+    <div className="space-y-6">
+      <SecurityIdentitySettingsCard workspaceId={workspaceId} />
 
-      <div className="space-y-4">
-        <SecurityIdentitySettingsCard workspaceId={workspaceId} />
+      <SignedSessionsSettings workspaceId={workspaceId} />
 
-        <SignedSessionsSettings workspaceId={workspaceId} />
-
-        <div className="p-4 border rounded-lg">
-          <h3 className="font-medium mb-2">Audit Log Retention</h3>
-          <p className="text-sm text-muted-foreground mb-3">How long to keep security audit logs</p>
-          <select
+      <SettingGroup
+        headingLevel={3}
+        icon={<History />}
+        title="Audit Log Retention"
+        description="How long to keep security audit logs"
+      >
+        <SettingRow
+          label="Retention period"
+          htmlFor="audit-log-retention"
+          description="Older entries are deleted automatically."
+        >
+          <NativeSelect
+            id="audit-log-retention"
             value={auditLogSettings?.retentionDays ?? 90}
             onChange={(event) => handleRetentionChange(Number(event.target.value))}
-            className="w-full px-3 py-2 border rounded-md text-sm bg-background"
+            aria-describedby="audit-log-retention-description"
+            wrapperClassName="w-full sm:w-56"
           >
             <option value={30}>30 days</option>
             <option value={90}>90 days (recommended)</option>
             <option value={365}>365 days</option>
-          </select>
-        </div>
-
-        <div className="p-4 border rounded-lg">
-          <h3 className="font-medium mb-2">Audit Logs</h3>
-          <p className="text-sm text-muted-foreground mb-3">
-            Investigate security events with advanced filtering and export in the dedicated viewer.
-          </p>
-          <a
-            href="/audit-logs"
-            className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted"
-          >
+          </NativeSelect>
+        </SettingRow>
+        <SettingRow
+          label="Full audit log"
+          description="Investigate security events with advanced filtering and export in the dedicated viewer."
+        >
+          <a href="/audit-logs" className={buttonVariants({ variant: "outline", size: "sm" })}>
             View Full Audit Logs
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </a>
-        </div>
+        </SettingRow>
+      </SettingGroup>
 
-        <AuditLogViewer workspaceId={workspaceId} />
-      </div>
-    </Card>
+      <AuditLogViewer workspaceId={workspaceId} />
+    </div>
   );
 }

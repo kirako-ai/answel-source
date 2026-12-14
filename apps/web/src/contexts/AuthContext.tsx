@@ -18,6 +18,8 @@ export interface User {
   _id: Id<"users">;
   email: string;
   name?: string;
+  avatarUrl?: string;
+  image?: string;
   workspaceId: Id<"workspaces">;
   role: "owner" | "admin" | "agent" | "viewer";
 }
@@ -27,6 +29,7 @@ export interface Workspace {
   name: string;
   role: "owner" | "admin" | "agent" | "viewer";
   allowedOrigins?: string[];
+  logoUrl?: string;
 }
 
 /** OAuth providers configured in Convex Auth (see packages/convex/convex/auth.ts). */

@@ -98,11 +98,70 @@ describe("getBillingBannerContent", () => {
       getBillingBannerContent(status({ status: "active", access: "full" }), NOW)
     ).toBeNull();
   });
+
+  it("reminds trialing admins about the Founder price deadline while open", () => {
+    const endsAt = Date.UTC(2027, 0, 1, 0, 0, 0);
+    const content = getBillingBannerContent(
+      status({
+        status: "trialing",
+        access: "full",
+        canManage: true,
+        founder: { current: false, atCheckout: true, endsAt },
+      }),
+      NOW
+    );
+    expect(content?.kind).toBe("trial_founder_promo");
+    expect(content?.message).toContain("December 31, 2026");
+    expect(content?.message).toContain("$0 charged until your free trial ends");
+    expect(content?.linkLabel).toBe("Lock Founder price");
+
+    // Hidden for non-admins or after deadline
+    expect(
+      getBillingBannerContent(
+        status({
+          status: "trialing",
+          access: "full",
+          canManage: false,
+          founder: { current: false, atCheckout: true, endsAt },
+        }),
+        NOW
+      )
+    ).toBeNull();
+    expect(
+      getBillingBannerContent(
+        status({
+          status: "trialing",
+          access: "full",
+          canManage: true,
+          founder: { current: false, atCheckout: true, endsAt },
+        }),
+        endsAt
+      )
+    ).toBeNull();
+  });
 });
 
 describe("BillingBanner", () => {
   beforeEach(() => {
     billingRef.current = undefined;
+  });
+
+  it("renders the Founder price promo banner for trialing admins", () => {
+    billingRef.current = status({
+      status: "trialing",
+      access: "full",
+      canManage: true,
+      founder: { current: false, atCheckout: true, endsAt: Date.now() + 10 * DAY_MS },
+    });
+    render(<BillingBanner workspaceId={WORKSPACE_ID} />);
+
+    const banner = screen.getByTestId("billing-banner");
+    expect(banner).toHaveAttribute("role", "status");
+    expect(banner).toHaveAttribute("data-kind", "trial_founder_promo");
+    expect(screen.getByRole("link", { name: "Lock Founder price" })).toHaveAttribute(
+      "href",
+      BILLING_SETTINGS_HREF
+    );
   });
 
   it("renders the read-only banner with a link to billing settings", () => {

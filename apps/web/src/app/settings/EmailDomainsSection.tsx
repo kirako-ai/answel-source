@@ -1,23 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, Input } from "@answel/ui";
-import { Copy, Globe, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Input,
+  SettingGroup,
+  type BadgeDotColor,
+} from "@answel/ui";
+import { AtSign, Copy, Globe, RefreshCw, Trash2 } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { appConfirm } from "@/lib/appConfirm";
+import { DnsRegistrarGuide } from "./DnsRegistrarGuide";
 import { EmailCreditsPanel } from "./EmailCreditsPanel";
-import {
-  useEmailDomainsConvex,
-  type EmailDomainStatus,
-} from "./hooks/useEmailDomainsConvex";
+import { useEmailDomainsConvex, type EmailDomainStatus } from "./hooks/useEmailDomainsConvex";
 
-const STATUS_LABELS: Record<EmailDomainStatus, { label: string; className: string }> = {
-  verified: { label: "Verified", className: "bg-green-100 text-green-800" },
-  pending: { label: "Checking DNS", className: "bg-yellow-100 text-yellow-800" },
-  not_started: { label: "Not verified", className: "bg-gray-100 text-gray-700" },
-  failed: { label: "Failed", className: "bg-red-100 text-red-800" },
-  temporary_failure: { label: "Temporary failure", className: "bg-red-100 text-red-800" },
+const STATUS_LABELS: Record<EmailDomainStatus, { label: string; dot: BadgeDotColor }> = {
+  verified: { label: "Verified", dot: "open" },
+  pending: { label: "Checking DNS", dot: "snoozed" },
+  not_started: { label: "Not verified", dot: "neutral" },
+  failed: { label: "Failed", dot: "error" },
+  temporary_failure: { label: "Temporary failure", dot: "error" },
 };
 
 /** Sending domains and sender of campaigns and series (#25). */
@@ -26,8 +32,15 @@ export function EmailDomainsSection({
 }: {
   workspaceId: Id<"workspaces">;
 }): React.JSX.Element {
-  const { settings, addDomain, verifyDomain, removeDomain, setSender, packOffer, createPackCheckout } =
-    useEmailDomainsConvex(workspaceId);
+  const {
+    settings,
+    addDomain,
+    verifyDomain,
+    removeDomain,
+    setSender,
+    packOffer,
+    createPackCheckout,
+  } = useEmailDomainsConvex(workspaceId);
   const [newDomain, setNewDomain] = useState("");
   const [fromName, setFromName] = useState("");
   const [fromEmail, setFromEmail] = useState("");
@@ -79,187 +92,220 @@ export function EmailDomainsSection({
   };
 
   if (settings === undefined) {
-    return <Card className="p-6 text-sm text-muted-foreground">Loading...</Card>;
+    return <SettingGroup icon={<Globe />} title="Email domains" description="Loading..." />;
   }
 
   const verifiedDomains = settings.domains.filter((domain) => domain.status === "verified");
 
   return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-2">
-        <Globe className="h-5 w-5" />
-        <h2 className="text-base font-medium">Email domains</h2>
-      </div>
-      <p className="text-sm text-muted-foreground mb-6">
-        Campaigns and series are sent from your own domain. Add it, publish the DNS records at
-        your DNS provider, then verify it.
-      </p>
+    <div className="space-y-6">
+      <SettingGroup
+        icon={<Globe />}
+        title="Email domains"
+        description="Campaigns and series are sent from your own domain. Add it, publish the DNS records at your DNS provider, then verify it."
+      >
+        {(error || notice) && (
+          <div className="space-y-2 px-5 py-4">
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">{error}</AlertDescription>
+              </Alert>
+            )}
+            {notice && (
+              <Alert variant="success" role="status">
+                <AlertDescription className="text-foreground">{notice}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+        )}
 
-      {error && (
-        <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>
-      )}
-
-      <div className="space-y-4">
-        {settings.domains.map((domain) => {
-          const status = STATUS_LABELS[domain.status];
-          return (
-            <div key={domain._id} className="rounded-lg border p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm">{domain.domain}</span>
-                  <span className={`rounded px-2 py-0.5 text-xs font-medium ${status.className}`}>
-                    {status.label}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  {domain.status !== "verified" && (
+        <div className="space-y-3 px-5 py-4">
+          {settings.domains.map((domain) => {
+            const status = STATUS_LABELS[domain.status];
+            return (
+              <div key={domain._id} className="rounded-xl border border-border bg-surface-2/30 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-sm text-foreground">{domain.domain}</span>
+                    <Badge variant="status" dotColor={status.dot}>
+                      {status.label}
+                    </Badge>
+                  </div>
+                  <div className="flex gap-2">
+                    {domain.status !== "verified" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void run(`verify:${domain._id}`, async () => {
+                            const result = await verifyDomain({
+                              workspaceId,
+                              domainId: domain._id,
+                            });
+                            setNotice(
+                              result === "verified"
+                                ? `${domain.domain} is verified.`
+                                : "Verification started. DNS changes can take a few minutes to a few hours."
+                            );
+                          })
+                        }
+                      >
+                        <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                        {busy === `verify:${domain._id}` ? "Checking..." : "Verify"}
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
                       disabled={busy !== null}
-                      onClick={() =>
-                        void run(`verify:${domain._id}`, async () => {
-                          const result = await verifyDomain({ workspaceId, domainId: domain._id });
-                          setNotice(
-                            result === "verified"
-                              ? `${domain.domain} is verified.`
-                              : "Verification started. DNS changes can take a few minutes to a few hours."
-                          );
-                        })
-                      }
+                      aria-label={`Remove ${domain.domain}`}
+                      onClick={() => void handleRemove(domain._id, domain.domain)}
                     >
-                      <RefreshCw className="h-4 w-4 mr-1" />
-                      {busy === `verify:${domain._id}` ? "Checking..." : "Verify"}
+                      <Trash2 className="h-4 w-4" />
                     </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy !== null}
-                    aria-label={`Remove ${domain.domain}`}
-                    onClick={() => void handleRemove(domain._id, domain.domain)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  </div>
                 </div>
-              </div>
 
-              {domain.status !== "verified" && domain.records.length > 0 && (
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="text-muted-foreground">
-                      <tr>
-                        <th className="py-1 pr-3 font-medium">Type</th>
-                        <th className="py-1 pr-3 font-medium">Name</th>
-                        <th className="py-1 pr-3 font-medium">Value</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {domain.records.map((record) => (
-                        <tr key={`${record.type}:${record.name}:${record.value}`} className="border-t align-top">
-                          <td className="py-2 pr-3 font-mono">
-                            {record.type}
-                            {record.status === "recommended" && (
-                              <span className="block font-sans text-muted-foreground">recommended</span>
-                            )}
-                          </td>
-                          <td className="py-2 pr-3 font-mono break-all">{record.name}</td>
-                          <td className="py-2 pr-3 font-mono break-all">
-                            <div className="flex items-start gap-1">
-                              <span className="flex-1">{record.value}</span>
-                              <button
-                                type="button"
-                                aria-label="Copy value"
-                                className="text-muted-foreground hover:text-foreground"
-                                onClick={() => void navigator.clipboard.writeText(record.value)}
-                              >
-                                <Copy className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </td>
+                {domain.status !== "verified" && domain.records.length > 0 && (
+                  <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-surface">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-border bg-surface-2/40">
+                        <tr>
+                          <th className="label-mono px-3 py-2 font-normal text-muted-foreground">
+                            Type
+                          </th>
+                          <th className="label-mono px-3 py-2 font-normal text-muted-foreground">
+                            Name
+                          </th>
+                          <th className="label-mono px-3 py-2 font-normal text-muted-foreground">
+                            Value
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          );
-        })}
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {domain.records.map((record) => (
+                          <tr
+                            key={`${record.type}:${record.name}:${record.value}`}
+                            className="align-top"
+                          >
+                            <td className="px-3 py-2 font-mono text-foreground">
+                              {record.type}
+                              {record.status === "recommended" && (
+                                <span className="block font-sans text-muted-foreground">
+                                  recommended
+                                </span>
+                              )}
+                            </td>
+                            <td className="break-all px-3 py-2 font-mono text-foreground">
+                              {record.name}
+                            </td>
+                            <td className="break-all px-3 py-2 font-mono text-foreground">
+                              <div className="flex items-start gap-1">
+                                <span className="flex-1">{record.value}</span>
+                                <button
+                                  type="button"
+                                  aria-label="Copy value"
+                                  className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                                  onClick={() => void navigator.clipboard.writeText(record.value)}
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {domain.status !== "verified" && domain.records.length > 0 && (
+                  <DnsRegistrarGuide
+                    kind="email"
+                    records={domain.records.map((record) => ({
+                      type: record.type,
+                      host: record.name,
+                      value: record.value,
+                    }))}
+                  />
+                )}
+              </div>
+            );
+          })}
 
-        <div className="flex gap-2">
-          <Input
-            value={newDomain}
-            onChange={(event) => setNewDomain(event.target.value)}
-            placeholder="mail.yourcompany.com"
-            aria-label="Domain"
-          />
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              className="flex-1 font-mono"
+              value={newDomain}
+              onChange={(event) => setNewDomain(event.target.value)}
+              placeholder="mail.yourcompany.com"
+              aria-label="Domain"
+            />
+            <Button
+              onClick={() => void handleAdd()}
+              disabled={busy !== null || newDomain.trim().length === 0}
+            >
+              {busy === "add" ? "Adding..." : "Add domain"}
+            </Button>
+          </div>
+        </div>
+      </SettingGroup>
+
+      <SettingGroup
+        icon={<AtSign />}
+        title="Sender"
+        description="Name and address shown to recipients of campaigns and series. The address must be on a verified domain."
+      >
+        <div className="space-y-4 px-5 py-4">
+          {settings.sender && !settings.sender.verified && (
+            <Alert variant="warning">
+              <AlertDescription className="text-foreground">
+                The domain of {settings.sender.fromEmail} is not verified: nothing can be sent.
+              </AlertDescription>
+            </Alert>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="text-sm font-medium text-foreground" htmlFor="sender-name">
+                Sender name
+              </label>
+              <Input
+                id="sender-name"
+                value={fromName}
+                onChange={(event) => setFromName(event.target.value)}
+                placeholder="Acme"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium text-foreground" htmlFor="sender-email">
+                Sender address
+              </label>
+              <Input
+                id="sender-email"
+                value={fromEmail}
+                onChange={(event) => setFromEmail(event.target.value)}
+                placeholder={
+                  verifiedDomains[0]
+                    ? `hello@${verifiedDomains[0].domain}`
+                    : "hello@yourcompany.com"
+                }
+              />
+            </div>
+          </div>
           <Button
-            onClick={() => void handleAdd()}
-            disabled={busy !== null || newDomain.trim().length === 0}
+            onClick={() =>
+              void run(
+                "sender",
+                () => setSender({ workspaceId, fromName, fromEmail }),
+                "Sender saved."
+              )
+            }
+            disabled={busy !== null || verifiedDomains.length === 0}
           >
-            {busy === "add" ? "Adding..." : "Add domain"}
+            {busy === "sender" ? "Saving..." : "Save sender"}
           </Button>
         </div>
-      </div>
-
-      <div className="mt-8 space-y-4 border-t pt-6">
-        <div>
-          <h3 className="font-medium">Sender</h3>
-          <p className="text-sm text-muted-foreground">
-            Name and address shown to recipients of campaigns and series. The address must be on
-            a verified domain.
-          </p>
-        </div>
-        {settings.sender && !settings.sender.verified && (
-          <p className="rounded-md bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-            The domain of {settings.sender.fromEmail} is not verified: nothing can be sent.
-          </p>
-        )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="sender-name">
-              Sender name
-            </label>
-            <Input
-              id="sender-name"
-              value={fromName}
-              onChange={(event) => setFromName(event.target.value)}
-              placeholder="Acme"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="sender-email">
-              Sender address
-            </label>
-            <Input
-              id="sender-email"
-              value={fromEmail}
-              onChange={(event) => setFromEmail(event.target.value)}
-              placeholder={
-                verifiedDomains[0] ? `hello@${verifiedDomains[0].domain}` : "hello@yourcompany.com"
-              }
-            />
-          </div>
-        </div>
-        <Button
-          onClick={() =>
-            void run(
-              "sender",
-              () => setSender({ workspaceId, fromName, fromEmail }),
-              "Sender saved."
-            )
-          }
-          disabled={busy !== null || verifiedDomains.length === 0}
-        >
-          {busy === "sender" ? "Saving..." : "Save sender"}
-        </Button>
-      </div>
+      </SettingGroup>
 
       <EmailCreditsPanel
         workspaceId={workspaceId}
@@ -267,6 +313,6 @@ export function EmailDomainsSection({
         offer={packOffer}
         buy={createPackCheckout}
       />
-    </Card>
+    </div>
   );
 }

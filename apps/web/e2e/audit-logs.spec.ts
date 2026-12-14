@@ -48,12 +48,17 @@ async function openAuditLogsTable(page: import("@playwright/test").Page): Promis
       continue;
     }
 
-    const viewLogsButton = page.getByRole("button", { name: /view logs/i }).first();
-    if (!(await viewLogsButton.isVisible({ timeout: 8000 }).catch(() => false))) {
-      await page.waitForTimeout(400);
-      continue;
+    const alreadyVisible = await page
+      .locator("tbody tr")
+      .first()
+      .isVisible({ timeout: 2000 })
+      .catch(() => false);
+    if (!alreadyVisible) {
+      const viewLogsButton = page.getByRole("button", { name: /view logs|show logs/i }).first();
+      if (await viewLogsButton.isVisible({ timeout: 5000 }).catch(() => false)) {
+        await viewLogsButton.click();
+      }
     }
-    await viewLogsButton.click();
 
     if (
       isAuthRoute(page) ||
@@ -163,9 +168,11 @@ test.describe.serial("Web Admin - Audit Logs", () => {
 
     const tableRows = page.locator("tbody tr");
     await expect(
-      tableRows.filter({ hasText: /Workspace → Security → Changed/i }).first()
+      tableRows.filter({ hasText: /Security settings changed|Workspace → Security → Changed/i }).first()
     ).toBeVisible({ timeout: 15000 });
-    await expect(tableRows.filter({ hasText: /User → Role → Changed/i })).toHaveCount(0);
+    await expect(
+      tableRows.filter({ hasText: /Role changed|User → Role → Changed/i })
+    ).toHaveCount(0);
   });
 
   test("should trigger filtered export", async ({ page, testState }) => {

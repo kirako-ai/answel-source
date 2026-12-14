@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input } from "@answel/ui";
+import { Button, Input, Textarea } from "@answel/ui";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { AudienceRuleBuilder, type AudienceRule } from "@/components/AudienceRuleBuilder";
 import { describeRuleProblems, toBuilderRule } from "./seriesTriggers";
@@ -48,7 +48,7 @@ function RuleBlockEditor({
 
   return (
     <div className="space-y-2" data-testid="series-rule-block-editor">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted-foreground">
         Contacts who match go down the yes branch, the others down the no branch.
       </p>
       <AudienceRuleBuilder
@@ -63,12 +63,12 @@ function RuleBlockEditor({
         toggleLabel="Check conditions"
       />
       {!rule && (
-        <p className="text-xs text-red-700" role="alert">
+        <p className="text-xs text-status-error" role="alert">
           Add at least one condition: a rule block without condition blocks activation.
         </p>
       )}
       {problems.map((problem) => (
-        <p key={problem} className="text-xs text-red-700" role="alert">
+        <p key={problem} className="text-xs text-status-error" role="alert">
           {problem}
         </p>
       ))}
@@ -92,12 +92,12 @@ export function SeriesEditorInspector({
   eventNames,
 }: SeriesEditorInspectorProps): React.JSX.Element {
   return (
-    <div className="w-[28rem] shrink-0 border-l bg-background p-6 overflow-auto">
+    <div className="w-[28rem] shrink-0 overflow-auto border-l border-border bg-surface p-6">
       {(selectedBlock || selectedConnection) && (
         <button
           type="button"
           onClick={onShowSettings}
-          className="mb-4 flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900"
+          className="mb-4 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Series settings
@@ -105,31 +105,31 @@ export function SeriesEditorInspector({
       )}
 
       {selectedConnection && (
-        <div className="space-y-4 mb-6">
+        <div className="mb-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="font-medium">Connection</h3>
+            <h3 className="font-medium text-foreground">Connection</h3>
             <Button
               variant="ghost"
               size="sm"
-              className="text-red-600 hover:text-red-700"
+              className="text-status-error hover:text-status-error/80"
               onClick={() => onDeleteConnection(selectedConnection._id)}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted-foreground">
             {(blockMap.get(selectedConnection.fromBlockId)?.type ?? "?") +
               " -> " +
               (blockMap.get(selectedConnection.toBlockId)?.type ?? "?")}
           </p>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Condition</label>
+            <label className="mb-1 block text-sm font-medium text-foreground">Condition</label>
             <select
               value={selectedConnection.condition ?? "default"}
               onChange={(event) =>
                 onUpdateConnectionCondition(selectedConnection, event.target.value as ConnectionCondition)
               }
-              className="w-full rounded-md border px-3 py-2"
+              className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="default">default</option>
               <option value="yes">yes</option>
@@ -141,13 +141,13 @@ export function SeriesEditorInspector({
 
       {selectedBlock && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="font-medium capitalize">{selectedBlock.type} Block</h3>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="font-medium capitalize text-foreground">{selectedBlock.type} Block</h3>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => onDeleteBlock(selectedBlock._id)}
-              className="text-red-600 hover:text-red-700"
+              className="text-status-error hover:text-status-error/80"
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -165,7 +165,7 @@ export function SeriesEditorInspector({
           {selectedBlock.type === "wait" && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Wait Type</label>
+                <label className="mb-1 block text-sm font-medium text-foreground">Wait Type</label>
                 <select
                   value={(selectedBlock.config.waitType as string) || "duration"}
                   onChange={(event) =>
@@ -174,7 +174,7 @@ export function SeriesEditorInspector({
                       waitType: event.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 border rounded-md"
+                  className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <option value="duration">Duration</option>
                   <option value="until_date">Until Date</option>
@@ -202,7 +202,7 @@ export function SeriesEditorInspector({
                         waitUnit: event.target.value,
                       })
                     }
-                    className="px-3 py-2 border rounded-md"
+                    className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     <option value="minutes">Minutes</option>
                     <option value="hours">Hours</option>
@@ -212,8 +212,8 @@ export function SeriesEditorInspector({
               )}
               {selectedBlock.config.waitType === "until_date" && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Resume At</label>
-                  <input
+                  <label className="mb-1 block text-sm font-medium text-foreground">Resume At</label>
+                  <Input
                     type="datetime-local"
                     value={toLocalDateTimeInput(selectedBlock.config.waitUntilDate as number | undefined)}
                     onChange={(event) =>
@@ -222,13 +222,13 @@ export function SeriesEditorInspector({
                         waitUntilDate: fromLocalDateTimeInput(event.target.value),
                       })
                     }
-                    className="w-full rounded-md border px-3 py-2"
+                    className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
               )}
               {selectedBlock.config.waitType === "until_event" && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Event Name</label>
+                  <label className="mb-1 block text-sm font-medium text-foreground">Event Name</label>
                   <Input
                     value={(selectedBlock.config.waitUntilEvent as string) || ""}
                     onChange={(event) =>
@@ -252,7 +252,7 @@ export function SeriesEditorInspector({
             <div className="space-y-4">
               {selectedBlock.type === "email" && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                  <label className="mb-1 block text-sm font-medium text-foreground">Subject</label>
                   <Input
                     value={(selectedBlock.config.subject as string) || ""}
                     onChange={(event) =>
@@ -267,7 +267,7 @@ export function SeriesEditorInspector({
               )}
               {selectedBlock.type === "push" && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                  <label className="mb-1 block text-sm font-medium text-foreground">Title</label>
                   <Input
                     value={(selectedBlock.config.title as string) || ""}
                     onChange={(event) =>
@@ -281,8 +281,8 @@ export function SeriesEditorInspector({
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Body</label>
-                <textarea
+                <label className="mb-1 block text-sm font-medium text-foreground">Body</label>
+                <Textarea
                   value={(selectedBlock.config.body as string) || ""}
                   onChange={(event) =>
                     onUpdateBlockConfig(selectedBlock._id, {
@@ -290,7 +290,7 @@ export function SeriesEditorInspector({
                       body: event.target.value,
                     })
                   }
-                  className="w-full h-32 px-3 py-2 border rounded-md resize-none"
+                  className="h-32 resize-none"
                   placeholder="Message content"
                 />
               </div>
@@ -300,7 +300,7 @@ export function SeriesEditorInspector({
           {selectedBlock.type === "tag" && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Action</label>
+                <label className="mb-1 block text-sm font-medium text-foreground">Action</label>
                 <select
                   value={(selectedBlock.config.tagAction as string) || "add"}
                   onChange={(event) =>
@@ -309,14 +309,14 @@ export function SeriesEditorInspector({
                       tagAction: event.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 border rounded-md"
+                  className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <option value="add">Add Tag</option>
                   <option value="remove">Remove Tag</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tag Name</label>
+                <label className="mb-1 block text-sm font-medium text-foreground">Tag Name</label>
                 <Input
                   value={(selectedBlock.config.tagName as string) || ""}
                   onChange={(event) =>
@@ -332,8 +332,8 @@ export function SeriesEditorInspector({
           )}
 
           {selectedBlockConnections.length > 0 && (
-            <div className="border-t pt-4 space-y-2">
-              <p className="text-sm font-medium">Outgoing Connections</p>
+            <div className="space-y-2 border-t border-border pt-4">
+              <p className="text-sm font-medium text-foreground">Outgoing Connections</p>
               {selectedBlockConnections.map((connection) => (
                 <button
                   type="button"
@@ -342,7 +342,7 @@ export function SeriesEditorInspector({
                     onSelectConnection(connection._id);
                     onSelectBlock(null);
                   }}
-                  className="w-full rounded-md border px-2 py-2 text-left text-xs hover:bg-gray-50"
+                  className="w-full rounded-lg border border-border bg-surface px-2 py-2 text-left text-xs text-foreground hover:bg-surface-2"
                 >
                   <span className="font-medium">{connection.condition ?? "default"}</span>
                   {" -> "}

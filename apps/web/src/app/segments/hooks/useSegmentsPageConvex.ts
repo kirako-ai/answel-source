@@ -2,12 +2,7 @@
 
 import type { Id } from "@answel/convex/dataModel";
 import type { InlineAudienceRule } from "@/lib/audienceRules";
-import {
-  useWebMutation,
-  useWebQuery,
-  webMutationRef,
-  webQueryRef,
-} from "@/lib/convex/hooks";
+import { useWebMutation, useWebQuery, webMutationRef, webQueryRef } from "@/lib/convex/hooks";
 
 type WorkspaceArgs = {
   workspaceId: Id<"workspaces">;
@@ -40,10 +35,9 @@ const SEGMENT_PREVIEW_QUERY_REF = webQueryRef<
   WorkspaceArgs & { audienceRules: SegmentAudienceRulesInput },
   { matching: number; total: number } | null
 >("segments:preview");
-const SEGMENT_USAGE_QUERY_REF = webQueryRef<
-  SegmentIdArgs,
-  Array<{ type: string; name: string }>
->("segments:getUsage");
+const SEGMENT_USAGE_QUERY_REF = webQueryRef<SegmentIdArgs, Array<{ type: string; name: string }>>(
+  "segments:getUsage"
+);
 const SEGMENT_GET_QUERY_REF = webQueryRef<
   SegmentIdArgs,
   {
@@ -78,10 +72,7 @@ export function useSegmentCardConvex(
   };
 }
 
-export function useSegmentModalConvex(
-  workspaceId: Id<"workspaces">,
-  segmentId?: Id<"segments">
-) {
+export function useSegmentModalConvex(workspaceId: Id<"workspaces">, segmentId?: Id<"segments">) {
   return {
     createSegment: useWebMutation(CREATE_SEGMENT_REF),
     eventNames: useWebQuery(EVENT_NAMES_QUERY_REF, { workspaceId }),

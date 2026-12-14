@@ -18,6 +18,7 @@ vi.mock("@/contexts/AuthContext", () => ({
 
 vi.mock("@/components/AppLayout", () => ({
   AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AppPageShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
 vi.mock("next/link", () => ({
@@ -111,7 +112,7 @@ describe("HelpCenterReportPage", () => {
 
   it("switches to 7 days and shows empty states", async () => {
     render(<HelpCenterReportPage />);
-    fireEvent.click(screen.getByRole("button", { name: "7 Days" }));
+    fireEvent.click(screen.getByRole("radio", { name: "7 Days" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("help-center-report-views")).toHaveTextContent("5");

@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   },
   taskAction: {
     fontSize: 16,
-    color: "#792cd4",
+    color: "#0a0a0a",
     fontWeight: "600",
     marginLeft: 8,
   },

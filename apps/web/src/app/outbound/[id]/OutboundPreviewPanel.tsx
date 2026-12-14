@@ -22,14 +22,14 @@ export function OutboundPreviewPanel({
   clickActionSummary,
 }: OutboundPreviewPanelProps) {
   return (
-    <div className="bg-gray-100 border rounded-lg p-6">
-      <h2 className="text-lg font-semibold mb-4">Preview</h2>
+    <div className="terminal-card rounded-2xl border border-border bg-surface p-6">
+      <h2 className="mb-4 text-lg font-medium text-foreground">Preview</h2>
       <div className="flex justify-center">
         {renderPreview(messageType, content, postButtonForm)}
       </div>
-      <div className="mt-4 flex items-center gap-2 text-xs text-gray-500 border-t pt-3">
-        <span className="font-medium text-gray-700">Click action:</span>
-        <span className="font-medium text-gray-700">{clickActionSummary}</span>
+      <div className="mt-4 flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">Click action:</span>
+        <span className="font-medium text-foreground">{clickActionSummary}</span>
       </div>
     </div>
   );
@@ -43,13 +43,13 @@ function renderPreview(
   switch (messageType) {
     case "chat":
       return (
-        <div className="bg-background rounded-lg shadow-lg p-4 max-w-sm">
+        <div className="max-w-sm rounded-xl border border-border bg-background p-4">
           <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-primary/50 flex items-center justify-center text-primary-foreground text-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/50 text-sm text-primary-foreground">
               {content.senderId ? "A" : "B"}
             </div>
             <div className="flex-1">
-              <div className="bg-gray-100 rounded-lg p-3">
+              <div className="rounded-lg bg-surface-2 p-3">
                 <p className="text-sm">{content.text || "Your message here..."}</p>
               </div>
             </div>
@@ -61,7 +61,7 @@ function renderPreview(
       const postPreviewButtons = getPostPreviewButtons(postButtonForm);
 
       return (
-        <div className="bg-background rounded-lg shadow-lg max-w-md overflow-hidden">
+        <div className="max-w-md overflow-hidden rounded-xl border border-border bg-background">
           {content.imageUrl && (
             <img src={content.imageUrl} alt="" className="w-full h-40 object-cover" />
           )}
@@ -69,8 +69,8 @@ function renderPreview(
             <video src={content.videoUrl} controls className="w-full max-h-64 bg-black" />
           )}
           <div className="p-6">
-            <h3 className="text-xl font-bold mb-2">{content.title || "Title"}</h3>
-            <p className="text-gray-600">{content.body || "Your announcement content..."}</p>
+            <h3 className="mb-2 text-xl font-semibold text-foreground">{content.title || "Title"}</h3>
+            <p className="text-muted-foreground">{content.body || "Your announcement content..."}</p>
             {postPreviewButtons.length > 0 && (
               <div className="mt-4 flex gap-2">
                 {postPreviewButtons.map((button, index) =>
@@ -94,7 +94,7 @@ function renderPreview(
     case "banner":
       return (
         <div
-          className={`${content.style === "floating" ? "shadow-lg" : ""} bg-primary text-primary-foreground p-3 flex items-center justify-between`}
+          className={`${content.style === "floating" ? "rounded-lg border border-border" : ""} flex items-center justify-between bg-primary p-3 text-primary-foreground`}
         >
           <p className="text-sm font-medium">{content.text || "Your banner text..."}</p>
           {content.dismissible !== false && (

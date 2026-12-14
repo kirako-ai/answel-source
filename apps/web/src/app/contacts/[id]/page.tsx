@@ -1,15 +1,72 @@
 "use client";
 
-import { AppLayout } from "@/components/AppLayout";
+import { useEffect, useState } from "react";
+import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, Button } from "@answel/ui";
-import { ArrowLeft, Circle, UserRound } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Card,
+  PageHeader,
+  buttonVariants,
+  cn,
+  toast,
+} from "@answel/ui";
+import { ArrowLeft, Copy } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { Id } from "@answel/convex/dataModel";
+import { getPersonInitials } from "@/lib/personIdentity";
 import { formatVisitorIdentityLabel } from "@/lib/visitorIdentity";
 import { useVisitorDetailConvex } from "../hooks/useVisitorsConvex";
 import { VisitorDataActions } from "./VisitorDataActions";
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+const shortDateWithYear = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+const fullDateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "medium" });
+
+function startOfDay(timestamp: number): number {
+  const date = new Date(timestamp);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+function formatContactTimestamp(timestamp: number, now: number): string {
+  const elapsed = now - timestamp;
+  if (elapsed < MINUTE_MS) return "Just now";
+  if (elapsed < HOUR_MS) return `${Math.floor(elapsed / MINUTE_MS)}m ago`;
+  const today = startOfDay(now);
+  if (timestamp >= today) return `${Math.floor(elapsed / HOUR_MS)}h ago`;
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (timestamp >= yesterday.getTime()) return "Yesterday";
+  const sameYear = new Date(timestamp).getFullYear() === new Date(now).getFullYear();
+  return (sameYear ? shortDate : shortDateWithYear).format(timestamp);
+}
+
+function RelativeTime({ timestamp }: { timestamp: number }): React.JSX.Element {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
+    return () => window.clearInterval(interval);
+  }, []);
+  const full = fullDateTime.format(timestamp);
+  return (
+    <time dateTime={new Date(timestamp).toISOString()} title={full} suppressHydrationWarning>
+      {now === null ? full : formatContactTimestamp(timestamp, now)}
+    </time>
+  );
+}
 
 function unknown(value?: string): string {
   const normalized = value?.trim();
@@ -17,6 +74,38 @@ function unknown(value?: string): string {
     return "Unknown";
   }
   return normalized;
+}
+
+function statusDot(status?: string): "open" | "snoozed" | "neutral" {
+  if (status === "open") {
+    return "open";
+  }
+  if (status === "snoozed" || status === "pending") {
+    return "snoozed";
+  }
+  return "neutral";
+}
+
+function MetaList({
+  items,
+}: {
+  items: Array<{ label: string; value: React.ReactNode; testId?: string; mono?: boolean }>;
+}): React.JSX.Element {
+  return (
+    <dl className="grid gap-3">
+      {items.map((item) => (
+        <div key={item.label} className="grid gap-0.5">
+          <dt className="label-mono text-muted-foreground">{item.label}</dt>
+          <dd
+            className={cn("break-all text-sm", item.mono && "font-mono text-xs")}
+            data-testid={item.testId}
+          >
+            {item.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function VisitorDetailContent(): React.JSX.Element | null {
@@ -31,9 +120,11 @@ function VisitorDetailContent(): React.JSX.Element | null {
 
   if (detail === undefined) {
     return (
-      <div className="p-6" data-testid="visitor-detail-loading-state">
-        Loading contact...
-      </div>
+      <AppPageShell>
+        <p className="text-sm text-muted-foreground" data-testid="visitor-detail-loading-state">
+          Loading contact...
+        </p>
+      </AppPageShell>
     );
   }
 
@@ -49,18 +140,19 @@ function VisitorDetailContent(): React.JSX.Element | null {
     }
 
     return (
-      <div className="p-6 space-y-4" data-testid="visitor-detail-error-state">
-        <Link href="/contacts">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to contacts
-          </Button>
+      <AppPageShell data-testid="visitor-detail-error-state">
+        <Link
+          href="/contacts"
+          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "w-fit")}
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+          Back to contacts
         </Link>
-        <Card className="p-6">
-          <p className="font-semibold">{title}</p>
-          <p className="text-sm text-muted-foreground mt-1">{message}</p>
-        </Card>
-      </div>
+        <Alert variant="destructive">
+          <AlertTitle>{title}</AlertTitle>
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      </AppPageShell>
     );
   }
 
@@ -68,95 +160,126 @@ function VisitorDetailContent(): React.JSX.Element | null {
   // "data.export" and "data.delete" belong to owners and admins; the server checks them again
   const canManageData = activeWorkspace.role === "owner" || activeWorkspace.role === "admin";
   const customAttributes = Object.entries(visitor.customAttributes ?? {});
+  const contactLabel = formatVisitorIdentityLabel({
+    visitorId: visitor._id,
+    readableId: visitor.readableId,
+    name: visitor.name,
+    email: visitor.email,
+  });
+  const copyContactId = () => {
+    void navigator.clipboard.writeText(visitor._id).then(() => {
+      toast.success("Contact ID copied");
+    });
+  };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link href="/contacts">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight" data-testid="visitor-detail-heading">
-              {formatVisitorIdentityLabel({
-                visitorId: visitor._id,
-                readableId: visitor.readableId,
-                name: visitor.name,
-                email: visitor.email,
-              })}
-            </h1>
-            <p className="text-muted-foreground">Contact profile and linked activity</p>
-          </div>
-        </div>
-        <span
-          className="inline-flex items-center gap-1 text-sm"
-          data-testid="visitor-detail-presence"
-        >
-          <Circle
-            className={`h-2.5 w-2.5 ${
-              visitor.isOnline ? "fill-green-500 text-green-700" : "fill-gray-300 text-gray-300"
-            }`}
-          />
-          {visitor.isOnline ? "Online" : "Offline"}
-        </span>
-      </div>
+    <AppPageShell className="h-full overflow-y-auto">
+      <Link
+        href="/contacts"
+        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ml-2 w-fit")}
+      >
+        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+        Back
+      </Link>
+
+      <PageHeader
+        eyebrow="CONTACT"
+        title={
+          <span className="inline-flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 font-mono text-[11px] font-semibold uppercase text-primary ring-1 ring-primary/30"
+            >
+              {getPersonInitials({ name: visitor.name, email: visitor.email })}
+              {visitor.isOnline ? (
+                <span className="glow-dot-open absolute -bottom-px -right-px ring-2 ring-background" />
+              ) : null}
+            </span>
+            <span data-testid="visitor-detail-heading">{contactLabel}</span>
+          </span>
+        }
+        description="Contact profile and linked activity"
+        badge={
+          <Badge
+            variant="status"
+            dotColor={visitor.isOnline ? "open" : "neutral"}
+            data-testid="visitor-detail-presence"
+          >
+            {visitor.isOnline ? "Online" : "Offline"}
+          </Badge>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={copyContactId}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            aria-label="Copy contact ID"
+          >
+            <Copy className="h-3 w-3" aria-hidden="true" />
+            Copy ID
+          </button>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-5 space-y-2" data-testid="visitor-profile-panel">
-          <h2 className="font-semibold">Profile</h2>
-          <p className="text-sm">
-            <span className="text-muted-foreground">Email:</span>{" "}
-            <span data-testid="visitor-profile-email">{unknown(visitor.email)}</span>
-          </p>
-          <p className="text-sm">
-            <span className="text-muted-foreground">External user ID:</span>{" "}
-            <span data-testid="visitor-profile-external-id">{unknown(visitor.externalUserId)}</span>
-          </p>
-          <p className="text-sm">
-            <span className="text-muted-foreground">Session:</span> {unknown(visitor.sessionId)}
-          </p>
-          <p className="text-sm">
-            <span className="text-muted-foreground">Last active:</span>{" "}
-            {visitor.lastActiveAt ? new Date(visitor.lastActiveAt).toLocaleString() : "Unknown"}
-          </p>
+        <Card className="terminal-card space-y-4 p-5" data-testid="visitor-profile-panel">
+          <h2 className="text-base font-medium">Profile</h2>
+          <MetaList
+            items={[
+              {
+                label: "Email",
+                value: unknown(visitor.email),
+                testId: "visitor-profile-email",
+              },
+              {
+                label: "External user ID",
+                value: unknown(visitor.externalUserId),
+                testId: "visitor-profile-external-id",
+                mono: true,
+              },
+              { label: "Session", value: unknown(visitor.sessionId), mono: true },
+              {
+                label: "Last active",
+                value: visitor.lastActiveAt ? (
+                  <RelativeTime timestamp={visitor.lastActiveAt} />
+                ) : (
+                  "Unknown"
+                ),
+              },
+            ]}
+          />
         </Card>
 
-        <Card className="p-5 space-y-2" data-testid="visitor-context-panel">
-          <h2 className="font-semibold">Context</h2>
-          <p className="text-sm">
-            <span className="text-muted-foreground">Location:</span>{" "}
-            {unknown(visitor.location?.city)}, {unknown(visitor.location?.region)},{" "}
-            {unknown(visitor.location?.country)}
-          </p>
-          <p className="text-sm">
-            <span className="text-muted-foreground">Device:</span>{" "}
-            {unknown(visitor.device?.deviceType)} / {unknown(visitor.device?.os)} /{" "}
-            {unknown(visitor.device?.browser)}
-          </p>
-          <p className="text-sm">
-            <span className="text-muted-foreground">Referrer:</span> {unknown(visitor.referrer)}
-          </p>
-          <p className="text-sm break-all">
-            <span className="text-muted-foreground">Current URL:</span>{" "}
-            {unknown(visitor.currentUrl)}
-          </p>
+        <Card className="terminal-card space-y-4 p-5" data-testid="visitor-context-panel">
+          <h2 className="text-base font-medium">Context</h2>
+          <MetaList
+            items={[
+              {
+                label: "Location",
+                value: `${unknown(visitor.location?.city)}, ${unknown(visitor.location?.region)}, ${unknown(visitor.location?.country)}`,
+              },
+              {
+                label: "Device",
+                value: `${unknown(visitor.device?.deviceType)} / ${unknown(visitor.device?.os)} / ${unknown(visitor.device?.browser)}`,
+              },
+              { label: "Referrer", value: unknown(visitor.referrer) },
+              { label: "Current URL", value: unknown(visitor.currentUrl) },
+            ]}
+          />
         </Card>
       </div>
 
-      <Card className="p-5" data-testid="visitor-custom-attributes-panel">
-        <h2 className="font-semibold mb-3">Custom attributes</h2>
+      <Card className="terminal-card p-5" data-testid="visitor-custom-attributes-panel">
+        <h2 className="mb-3 text-base font-medium">Custom attributes</h2>
         {customAttributes.length === 0 ? (
           <p className="text-sm text-muted-foreground">No custom attributes</p>
         ) : (
           <div className="grid gap-2 md:grid-cols-2">
             {customAttributes.map(([key, value]) => (
-              <div key={key} className="text-sm border rounded-md p-2">
-                <p className="text-muted-foreground">{key}</p>
+              <div key={key} className="rounded-lg border border-border p-2.5">
+                <p className="label-mono text-muted-foreground">{key}</p>
                 <p
-                  className="font-medium break-all"
+                  className="break-all text-sm font-medium"
                   data-testid={`visitor-custom-attribute-${key}`}
                 >
                   {typeof value === "string" ? value : JSON.stringify(value)}
@@ -168,8 +291,8 @@ function VisitorDetailContent(): React.JSX.Element | null {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-5" data-testid="visitor-linked-conversations-panel">
-          <h2 className="font-semibold mb-3">Linked conversations</h2>
+        <Card className="terminal-card p-5" data-testid="visitor-linked-conversations-panel">
+          <h2 className="mb-3 text-base font-medium">Linked conversations</h2>
           {!detail.resourceAccess.conversations ? (
             <p
               className="text-sm text-muted-foreground"
@@ -185,14 +308,21 @@ function VisitorDetailContent(): React.JSX.Element | null {
                 <Link
                   key={conversation._id}
                   href={`/inbox?conversationId=${conversation._id}`}
-                  className="block border rounded-md p-3 hover:bg-muted/50 transition-colors"
+                  className="block rounded-lg border border-border p-3 transition-colors hover:bg-surface"
                   data-testid={`visitor-linked-conversation-${conversation._id}`}
                 >
-                  <p className="font-medium text-sm">{conversation.subject || "Conversation"}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Status: {conversation.status} • {conversation.channel || "chat"}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-medium">
+                      {conversation.subject || "Conversation"}
+                    </p>
+                    <Badge variant="status" dotColor={statusDot(conversation.status)}>
+                      {conversation.status ?? "unknown"}
+                    </Badge>
+                  </div>
+                  <p className="label-mono mt-1 text-muted-foreground">
+                    {conversation.channel || "chat"}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1 truncate">
+                  <p className="mt-1 truncate text-xs text-muted-foreground">
                     {conversation.lastMessagePreview || "No messages yet"}
                   </p>
                 </Link>
@@ -201,8 +331,8 @@ function VisitorDetailContent(): React.JSX.Element | null {
           )}
         </Card>
 
-        <Card className="p-5" data-testid="visitor-linked-tickets-panel">
-          <h2 className="font-semibold mb-3">Linked tickets</h2>
+        <Card className="terminal-card p-5" data-testid="visitor-linked-tickets-panel">
+          <h2 className="mb-3 text-base font-medium">Linked tickets</h2>
           {!detail.resourceAccess.tickets ? (
             <p
               className="text-sm text-muted-foreground"
@@ -218,12 +348,17 @@ function VisitorDetailContent(): React.JSX.Element | null {
                 <Link
                   key={ticket._id}
                   href={`/tickets/${ticket._id}`}
-                  className="block border rounded-md p-3 hover:bg-muted/50 transition-colors"
+                  className="block rounded-lg border border-border p-3 transition-colors hover:bg-surface"
                   data-testid={`visitor-linked-ticket-${ticket._id}`}
                 >
-                  <p className="font-medium text-sm">{ticket.subject}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Status: {ticket.status} • Priority: {ticket.priority}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-medium">{ticket.subject}</p>
+                    <Badge variant="status" dotColor={statusDot(ticket.status)}>
+                      {ticket.status}
+                    </Badge>
+                  </div>
+                  <p className="label-mono mt-1 text-muted-foreground">
+                    Priority: {ticket.priority}
                   </p>
                 </Link>
               ))}
@@ -238,14 +373,11 @@ function VisitorDetailContent(): React.JSX.Element | null {
         canDelete={canManageData}
       />
 
-      <Card className="p-5 flex items-start gap-3 text-sm text-muted-foreground">
-        <UserRound className="h-4 w-4 mt-0.5" />
-        <p className="leading-relaxed">
-          Missing metadata fields are shown as <strong>Unknown</strong> so operators can distinguish
-          absent data from loading issues.
-        </p>
-      </Card>
-    </div>
+      <p className="text-xs text-muted-foreground">
+        Missing metadata fields are shown as Unknown so operators can distinguish absent data from
+        loading issues.
+      </p>
+    </AppPageShell>
   );
 }
 

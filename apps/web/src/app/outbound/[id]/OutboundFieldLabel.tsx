@@ -9,7 +9,7 @@ interface OutboundFieldLabelProps {
 
 export function OutboundFieldLabel({ children, htmlFor }: OutboundFieldLabelProps) {
   return (
-    <label htmlFor={htmlFor} className="block text-sm font-medium text-gray-700 mb-1">
+    <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-foreground">
       {children}
     </label>
   );

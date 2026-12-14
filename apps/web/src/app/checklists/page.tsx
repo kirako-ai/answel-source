@@ -4,15 +4,37 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { appConfirm } from "@/lib/appConfirm";
 import { useAuth } from "@/contexts/AuthContext";
-import { AppLayout } from "@/components/AppLayout";
+import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
 import { NameDialog } from "@/components/NameDialog";
-import { Button, Input } from "@answel/ui";
+import {
+  Badge,
+  Button,
+  DataTableShell,
+  EmptyState,
+  Input,
+  PageHeader,
+  type BadgeDotColor,
+} from "@answel/ui";
 import { Pencil, Trash2, Play, Pause, Search, CheckSquare } from "lucide-react";
 import Link from "next/link";
 import type { Id } from "@answel/convex/dataModel";
 import type { ChecklistStatus } from "./checklistTypes";
 import { useChecklistsPageConvex } from "./hooks/useChecklistsPageConvex";
+
+const SELECT_CLASS =
+  "h-9 rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function statusDot(status: string): BadgeDotColor {
+  switch (status) {
+    case "active":
+      return "open";
+    case "archived":
+      return "error";
+    default:
+      return "neutral";
+  }
+}
 
 function ChecklistsContent() {
   const router = useRouter();
@@ -60,46 +82,39 @@ function ChecklistsContent() {
     cl.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800";
-      case "draft":
-        return "bg-gray-100 text-gray-800";
-      case "archived":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold">Checklists</h1>
-          <p className="text-gray-500">Guide users through onboarding with task lists</p>
-        </div>
-        <Button onClick={() => setIsNameDialogOpen(true)}>
-          <CheckSquare className="h-4 w-4 mr-2" />
-          New Checklist
-        </Button>
-      </div>
+    <AppPageShell className="h-full overflow-y-auto">
+      <PageHeader
+        ambient
+        eyebrow="ENGAGE"
+        title="Checklists"
+        description="Guide users through onboarding with task lists."
+        actions={
+          <Button onClick={() => setIsNameDialogOpen(true)}>
+            <CheckSquare className="mr-2 h-4 w-4" aria-hidden="true" />
+            New Checklist
+          </Button>
+        }
+      />
 
-      <div className="flex items-center gap-4 mb-6">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             placeholder="Search checklists..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-9"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-          className="px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+          className={SELECT_CLASS}
+          aria-label="Filter by status"
         >
           <option value="all">All Status</option>
           <option value="draft">Draft</option>
@@ -108,92 +123,95 @@ function ChecklistsContent() {
         </select>
       </div>
 
-      {filteredChecklists?.length === 0 ? (
-        <div className="text-center py-12 border rounded-lg bg-background">
-          <CheckSquare className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-          <h3 className="text-lg font-medium mb-2">No checklists yet</h3>
-          <p className="text-gray-500 mb-4">
-            Create your first checklist to guide users through onboarding
-          </p>
-          <Button onClick={() => setIsNameDialogOpen(true)}>
-            <CheckSquare className="h-4 w-4 mr-2" />
-            Create Checklist
-          </Button>
-        </div>
-      ) : (
-        <div className="bg-background border rounded-lg overflow-hidden">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
-              <tr>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Name</th>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Tasks</th>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Status</th>
-                <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">Created</th>
-                <th className="text-right px-6 py-3 text-sm font-medium text-gray-500">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {filteredChecklists?.map((checklist: NonNullable<typeof checklists>[number]) => (
-                <tr key={checklist._id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4">
-                    <Link href={`/checklists/${checklist._id}`} className="hover:text-primary">
-                      <div className="font-medium">{checklist.name}</div>
-                      {checklist.description && (
-                        <div className="text-sm text-gray-500 truncate max-w-md">
-                          {checklist.description}
-                        </div>
-                      )}
-                    </Link>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {checklist.tasks.length} task{checklist.tasks.length !== 1 ? "s" : ""}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${getStatusBadge(checklist.status)}`}
-                    >
-                      {checklist.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {new Date(checklist.createdAt).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleToggleStatus(checklist)}
-                        title={checklist.status === "active" ? "Deactivate" : "Activate"}
-                      >
-                        {checklist.status === "active" ? (
-                          <Pause className="h-4 w-4" />
-                        ) : (
-                          <Play className="h-4 w-4" />
-                        )}
-                      </Button>
-                      <Link href={`/checklists/${checklist._id}`}>
-                        <Button variant="ghost" size="sm" title="Edit">
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      </Link>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(checklist._id)}
-                        className="text-red-600 hover:text-red-700"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </td>
+      <div className="mt-6">
+        {filteredChecklists?.length === 0 ? (
+          <EmptyState
+            icon={<CheckSquare />}
+            title="No checklists yet"
+            description="Create your first checklist to guide users through onboarding."
+            action={
+              <Button onClick={() => setIsNameDialogOpen(true)}>
+                <CheckSquare className="mr-2 h-4 w-4" aria-hidden="true" />
+                Create Checklist
+              </Button>
+            }
+          />
+        ) : (
+          <DataTableShell>
+            <table>
+              <thead>
+                <tr>
+                  <th className="text-left">Name</th>
+                  <th className="text-left">Tasks</th>
+                  <th className="text-left">Status</th>
+                  <th className="text-left">Created</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {filteredChecklists?.map((checklist: NonNullable<typeof checklists>[number]) => (
+                  <tr key={checklist._id}>
+                    <td>
+                      <Link href={`/checklists/${checklist._id}`} className="group block min-w-0">
+                        <div className="font-medium text-foreground group-hover:text-primary">
+                          {checklist.name}
+                        </div>
+                        {checklist.description && (
+                          <div className="max-w-md truncate text-sm text-muted-foreground">
+                            {checklist.description}
+                          </div>
+                        )}
+                      </Link>
+                    </td>
+                    <td className="text-sm text-muted-foreground">
+                      {checklist.tasks.length} task{checklist.tasks.length !== 1 ? "s" : ""}
+                    </td>
+                    <td>
+                      <Badge variant="status" dotColor={statusDot(checklist.status)}>
+                        {checklist.status}
+                      </Badge>
+                    </td>
+                    <td className="font-mono text-xs tabular-nums text-muted-foreground">
+                      {new Date(checklist.createdAt).toLocaleDateString()}
+                    </td>
+                    <td>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleToggleStatus(checklist)}
+                          title={checklist.status === "active" ? "Deactivate" : "Activate"}
+                        >
+                          {checklist.status === "active" ? (
+                            <Pause className="h-4 w-4" />
+                          ) : (
+                            <Play className="h-4 w-4" />
+                          )}
+                        </Button>
+                        <Link href={`/checklists/${checklist._id}`}>
+                          <Button variant="ghost" size="sm" title="Edit">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(checklist._id)}
+                          className="text-status-error hover:text-status-error"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTableShell>
+        )}
+      </div>
+
       {isNameDialogOpen && (
         <NameDialog
           title="New Checklist"
@@ -203,7 +221,7 @@ function ChecklistsContent() {
           onClose={() => setIsNameDialogOpen(false)}
         />
       )}
-    </div>
+    </AppPageShell>
   );
 }
 

@@ -29,6 +29,8 @@ export interface InboxConversation {
   lastMessageAt?: number;
   unreadByAgent?: number;
   status: "open" | "closed" | "snoozed";
+  // When a snoozed conversation reopens on its own
+  snoozedUntil?: number;
   channel?: "chat" | "email";
   subject?: string;
   visitorId?: Id<"visitors">;

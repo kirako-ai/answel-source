@@ -8,6 +8,7 @@ import {
   getAssigneeName,
 } from "./InboxAssignee";
 import { InboxConversationListPane } from "./InboxConversationListPane";
+import { InboxViewTabs } from "./InboxViewTabs";
 import type { InboxConversation } from "./inboxRenderTypes";
 
 vi.mock("./hooks/useInboxConversationListPaneConvex", () => ({
@@ -107,12 +108,25 @@ describe("InboxConversationListPane views", () => {
     { _id: "conv-2" as Id<"conversations">, createdAt: Date.now(), status: "open", assignee: null },
   ];
 
-  it("switches between All, Mine and Unassigned and shows each assignee", () => {
-    const onAssigneeViewChange = vi.fn();
+  it("switches between inbox views from the top strip", () => {
+    const onViewChange = vi.fn();
+    render(<InboxViewTabs view="all" onViewChange={onViewChange} />);
+
+    expect(screen.getByTestId("inbox-view-all")).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByTestId("inbox-view-mine"));
+    expect(onViewChange).toHaveBeenCalledWith("mine");
+    fireEvent.click(screen.getByTestId("inbox-view-unassigned"));
+    expect(onViewChange).toHaveBeenCalledWith("unassigned");
+    fireEvent.click(screen.getByTestId("inbox-view-tickets"));
+    expect(onViewChange).toHaveBeenCalledWith("tickets");
+    fireEvent.click(screen.getByTestId("inbox-view-mentions"));
+    expect(onViewChange).toHaveBeenCalledWith("mentions");
+  });
+
+  it("shows each assignee", () => {
     render(
       <InboxConversationListPane
         assigneeView="all"
-        onAssigneeViewChange={onAssigneeViewChange}
         aiWorkflowFilter="all"
         onAiWorkflowFilterChange={vi.fn()}
         isConversationsLoading={false}
@@ -123,12 +137,6 @@ describe("InboxConversationListPane views", () => {
         getConversationIdentityLabel={() => "Visitor"}
       />
     );
-
-    expect(screen.getByTestId("inbox-view-all")).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(screen.getByTestId("inbox-view-mine"));
-    expect(onAssigneeViewChange).toHaveBeenCalledWith("mine");
-    fireEvent.click(screen.getByTestId("inbox-view-unassigned"));
-    expect(onAssigneeViewChange).toHaveBeenCalledWith("unassigned");
 
     expect(screen.getByTestId("conversation-assignee-conv-1")).toHaveTextContent("BS");
     expect(screen.queryByTestId("conversation-assignee-conv-2")).not.toBeInTheDocument();

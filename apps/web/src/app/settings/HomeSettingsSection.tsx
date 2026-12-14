@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button, Card } from "@answel/ui";
+import { Button, EmptyState, SettingGroup, Switch } from "@answel/ui";
 import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-shared";
 import {
   getDefaultHomeTabs,
@@ -96,6 +96,9 @@ const TAB_TYPES = [
   description: string;
   locked: boolean;
 }>;
+
+const selectClassName =
+  "h-9 rounded-lg border border-border bg-surface px-3 text-sm text-foreground disabled:opacity-60";
 
 export function HomeSettingsSection({
   workspaceId,
@@ -230,45 +233,42 @@ export function HomeSettingsSection({
   if (!workspaceId) return null;
 
   return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Home className="h-5 w-5" />
-          <h2 className="text-base font-medium">Messenger Home</h2>
-        </div>
-        <button
-          onClick={handleToggleEnabled}
+    <SettingGroup
+      title="Messenger Home"
+      description="Configure a customizable Home space as the default entry point for your messenger. Add cards to help visitors find answers and take action."
+      icon={<Home />}
+      headerAction={
+        <Switch
+          checked={enabled}
+          onCheckedChange={() => void handleToggleEnabled()}
           disabled={isLoading}
-          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 ${
-            enabled ? "bg-primary" : "bg-gray-300"
-          }`}
-        >
-          <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-background transition-transform ${
-              enabled ? "translate-x-6" : "translate-x-1"
-            }`}
-          />
-        </button>
-      </div>
-      <p className="text-sm text-muted-foreground mb-6">
-        Configure a customizable Home space as the default entry point for your messenger. Add cards
-        to help visitors find answers and take action.
-      </p>
-      {errorFeedback && <ErrorFeedbackBanner feedback={errorFeedback} className="mb-4" />}
+          aria-label="Enable Messenger Home"
+        />
+      }
+    >
+      {errorFeedback && (
+        <div className="px-5 pt-4">
+          <ErrorFeedbackBanner feedback={errorFeedback} />
+        </div>
+      )}
 
       {isLoading && (
-        <p className="py-6 text-center text-sm text-muted-foreground">Loading Home settings...</p>
+        <p className="px-5 py-6 text-center text-sm text-muted-foreground">
+          Loading Home settings...
+        </p>
       )}
 
       {!isLoading && enabled && (
-        <div className="space-y-6">
-          {/* Default Space Fallback */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Default Space (when Home is disabled)</label>
+        <>
+          <div className="space-y-2 px-5 py-4">
+            <label className="text-sm font-medium text-foreground" htmlFor="home-default-space">
+              Default Space (when Home is disabled)
+            </label>
             <select
+              id="home-default-space"
               value={defaultSpace}
               onChange={(e) => setDefaultSpace(e.target.value as HomeDefaultSpace)}
-              className="w-full px-3 py-2 border rounded-md text-sm bg-background"
+              className={`${selectClassName} w-full sm:w-auto sm:min-w-[11rem]`}
             >
               <option value="home">Home</option>
               <option value="messages">Messages</option>
@@ -276,8 +276,8 @@ export function HomeSettingsSection({
             </select>
           </div>
 
-          <div className="space-y-3">
-            <label className="text-sm font-medium">Messenger Tabs</label>
+          <div className="space-y-3 px-5 py-4">
+            <p className="text-sm font-medium text-foreground">Messenger Tabs</p>
             <div className="space-y-2">
               {TAB_TYPES.map((tabType) => {
                 const tab = tabs.find((item) => item.id === tabType.id) ?? {
@@ -291,10 +291,10 @@ export function HomeSettingsSection({
                 return (
                   <div
                     key={tabType.id}
-                    className="flex flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:gap-3"
+                    className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3 sm:flex-row sm:items-center sm:gap-3"
                   >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">{tabType.label}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-foreground">{tabType.label}</p>
                       <p className="text-xs text-muted-foreground">{tabType.description}</p>
                     </div>
                     <select
@@ -303,26 +303,19 @@ export function HomeSettingsSection({
                         updateTabVisibility(tabType.id, e.target.value as HomeVisibility)
                       }
                       disabled={visibilityDisabled}
-                      className="px-2 py-1 text-xs border rounded bg-background disabled:opacity-60"
+                      aria-label={`${tabType.label} visibility`}
+                      className={selectClassName}
                     >
                       <option value="all">All</option>
                       <option value="visitors">Visitors only</option>
                       <option value="users">Users only</option>
                     </select>
-                    <button
-                      type="button"
-                      onClick={() => updateTabEnabled(tabType.id, !tab.enabled)}
+                    <Switch
+                      checked={tab.enabled}
+                      onCheckedChange={(checked) => updateTabEnabled(tabType.id, checked)}
                       disabled={toggleDisabled}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                        tab.enabled ? "bg-primary" : "bg-gray-300"
-                      } disabled:cursor-not-allowed disabled:opacity-60`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-background transition-transform ${
-                          tab.enabled ? "translate-x-6" : "translate-x-1"
-                        }`}
-                      />
-                    </button>
+                      aria-label={`${tabType.label} enabled`}
+                    />
                   </div>
                 );
               })}
@@ -332,35 +325,35 @@ export function HomeSettingsSection({
             </p>
           </div>
 
-          {/* Card List */}
-          <div className="space-y-3">
+          <div className="space-y-3 px-5 py-4">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium">Home Cards</label>
+              <p className="text-sm font-medium text-foreground">Home Cards</p>
               <Button variant="outline" size="sm" onClick={() => setShowAddCard(!showAddCard)}>
-                <Plus className="h-4 w-4 mr-1" />
+                <Plus className="h-4 w-4" />
                 Add Card
               </Button>
             </div>
 
             {showAddCard && (
-              <div className="grid grid-cols-2 gap-2 p-4 bg-muted/50 rounded-lg">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface-2/50 p-4">
                 {CARD_TYPES.map((cardType) => {
                   const Icon = cardType.icon;
                   const isAdded = cards.some((c) => c.type === cardType.type);
                   return (
                     <button
                       key={cardType.type}
+                      type="button"
                       onClick={() => !isAdded && addCard(cardType.type)}
                       disabled={isAdded}
-                      className={`flex items-start gap-3 p-3 rounded-lg border text-left transition-colors ${
+                      className={`flex items-start gap-3 rounded-xl border border-border p-3 text-left transition-colors ${
                         isAdded
-                          ? "bg-muted opacity-50 cursor-not-allowed"
-                          : "bg-background hover:bg-muted/50"
+                          ? "cursor-not-allowed bg-surface-2 opacity-50"
+                          : "bg-surface hover:bg-surface-2"
                       }`}
                     >
-                      <Icon className="h-5 w-5 mt-0.5 shrink-0" />
+                      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium">{cardType.label}</p>
+                        <p className="text-sm font-medium text-foreground">{cardType.label}</p>
                         <p className="text-xs text-muted-foreground">{cardType.description}</p>
                       </div>
                     </button>
@@ -370,11 +363,12 @@ export function HomeSettingsSection({
             )}
 
             {cards.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
-                <Home className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                <p className="text-sm">No cards added yet</p>
-                <p className="text-xs">Click &quot;Add Card&quot; to get started</p>
-              </div>
+              <EmptyState
+                icon={<Home />}
+                title="No cards added yet"
+                description='Click "Add Card" to get started'
+                className="py-8"
+              />
             ) : (
               <div className="space-y-2">
                 {cards.map((card, index) => {
@@ -386,29 +380,34 @@ export function HomeSettingsSection({
                       onDragStart={() => handleDragStart(index)}
                       onDragOver={(e) => handleDragOver(e, index)}
                       onDragEnd={handleDragEnd}
-                      className={`flex items-center gap-3 p-3 bg-background border rounded-lg ${
+                      className={`flex items-center gap-3 rounded-xl border border-border bg-surface p-3 ${
                         draggedIndex === index ? "opacity-50" : ""
                       }`}
                     >
-                      <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
-                      <Icon className="h-5 w-5 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium">{getCardLabel(card.type)}</p>
+                      <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground" />
+                      <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">
+                          {getCardLabel(card.type)}
+                        </p>
                       </div>
                       <select
                         value={card.visibleTo}
                         onChange={(e) =>
                           updateCardVisibility(card.id, e.target.value as HomeVisibility)
                         }
-                        className="px-2 py-1 text-xs border rounded bg-background"
+                        aria-label={`${getCardLabel(card.type)} visibility`}
+                        className={selectClassName}
                       >
                         <option value="all">All</option>
                         <option value="visitors">Visitors only</option>
                         <option value="users">Users only</option>
                       </select>
                       <button
+                        type="button"
                         onClick={() => removeCard(card.id)}
-                        className="p-1 text-muted-foreground hover:text-destructive"
+                        className="rounded-full p-1 text-muted-foreground hover:text-destructive"
+                        aria-label={`Remove ${getCardLabel(card.type)}`}
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -419,48 +418,53 @@ export function HomeSettingsSection({
             )}
           </div>
 
-          {/* Preview */}
-          <div className="border rounded-lg p-4 bg-muted/30">
-            <p className="text-xs text-muted-foreground mb-3 text-center">Home Preview</p>
-            <div className="bg-background rounded-lg border overflow-hidden max-w-xs mx-auto">
-              <div className="p-3 bg-primary text-primary-foreground text-sm font-medium">Home</div>
-              <div className="p-3 space-y-2">
-                {cards.map((card) => {
-                  const Icon = getCardIcon(card.type);
-                  return (
-                    <div
-                      key={card.id}
-                      className="flex items-center gap-2 p-2 bg-muted/50 rounded text-xs"
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span>{getCardLabel(card.type)}</span>
-                    </div>
-                  );
-                })}
-                {cards.length === 0 && (
-                  <p className="text-xs text-muted-foreground text-center py-4">
-                    Add cards to see preview
-                  </p>
-                )}
+          <div className="px-5 py-4">
+            <div className="rounded-xl border border-border bg-surface-2/40 p-4">
+              <p className="mb-3 text-center text-xs text-muted-foreground">Home Preview</p>
+              <div className="mx-auto max-w-xs overflow-hidden rounded-xl border border-border bg-background">
+                <div className="bg-primary p-3 text-sm font-medium text-primary-foreground">
+                  Home
+                </div>
+                <div className="space-y-2 p-3">
+                  {cards.map((card) => {
+                    const Icon = getCardIcon(card.type);
+                    return (
+                      <div
+                        key={card.id}
+                        className="flex items-center gap-2 rounded-lg bg-surface-2 p-2 text-xs text-foreground"
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span>{getCardLabel(card.type)}</span>
+                      </div>
+                    );
+                  })}
+                  {cards.length === 0 && (
+                    <p className="py-4 text-center text-xs text-muted-foreground">
+                      Add cards to see preview
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          <Button onClick={handleSave} disabled={isSaving} className="w-full">
-            {isSaving ? "Saving..." : "Save Home Settings"}
-          </Button>
-        </div>
+          <div className="flex justify-end px-5 py-4">
+            <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
+              {isSaving ? "Saving..." : "Save Home Settings"}
+            </Button>
+          </div>
+        </>
       )}
 
       {!isLoading && !enabled && (
-        <div className="text-center py-6 text-muted-foreground">
-          <Home className="h-12 w-12 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Enable Messenger Home to configure cards</p>
-          <p className="text-xs mt-1">
-            The Home space provides a customizable entry point for your messenger
-          </p>
+        <div className="p-5">
+          <EmptyState
+            icon={<Home />}
+            title="Messenger Home is off"
+            description="Enable Messenger Home to configure cards. The Home space provides a customizable entry point for your messenger."
+          />
         </div>
       )}
-    </Card>
+    </SettingGroup>
   );
 }

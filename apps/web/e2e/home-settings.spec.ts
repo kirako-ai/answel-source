@@ -2,25 +2,18 @@ import { test, expect } from "./fixtures";
 import { ensureAuthenticatedInPage, gotoWithAuthRecovery } from "./helpers/auth-refresh";
 
 async function openSettings(page: import("@playwright/test").Page): Promise<void> {
-  await gotoWithAuthRecovery(page, "/settings");
+  await gotoWithAuthRecovery(page, "/settings?section=messenger");
   await page.waitForLoadState("networkidle").catch(() => {});
-
-  const sectionToggle = page.getByTestId("settings-section-toggle-messenger-home");
-  const isExpanded = (await sectionToggle.getAttribute("aria-expanded")) === "true";
-  if (!isExpanded) {
-    await sectionToggle.click({ timeout: 5000 });
-  }
 }
 
 async function expectHomeSection(page: import("@playwright/test").Page): Promise<void> {
-  const sectionToggle = page.getByTestId("settings-section-toggle-messenger-home");
-  await sectionToggle.scrollIntoViewIfNeeded().catch(() => {});
-  await expect(sectionToggle).toHaveAttribute("aria-expanded", "true", { timeout: 10000 });
-  await expect(page.locator("#messenger-home-content")).toBeVisible({ timeout: 10000 });
+  const section = page.locator("#messenger-home");
+  await section.scrollIntoViewIfNeeded().catch(() => {});
+  await expect(section).toBeVisible({ timeout: 10000 });
 }
 
 function getHomeEnabledToggle(page: import("@playwright/test").Page) {
-  return page.locator("#messenger-home-content button").first();
+  return page.getByRole("switch", { name: /enable messenger home/i });
 }
 
 async function expectHomeEnabled(page: import("@playwright/test").Page): Promise<void> {

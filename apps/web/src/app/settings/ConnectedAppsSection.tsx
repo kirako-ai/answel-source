@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, EmptyState, SettingGroup, cn } from "@answel/ui";
 import { PlugZap } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
@@ -54,57 +54,70 @@ export function ConnectedAppsSection({
   };
 
   return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-2">
-        <PlugZap className="h-5 w-5" />
-        <h2 className="text-base font-medium">Connected apps</h2>
-      </div>
-      <p className="text-sm text-muted-foreground mb-6">
-        Apps you connect to answel with your account, such as claude.ai or ChatGPT through the MCP
-        server. Each one sees this workspace only, with the access chosen when it was connected.
-      </p>
-
+    <SettingGroup
+      icon={<PlugZap />}
+      title="Connected apps"
+      description="Apps you connect to answel with your account, such as claude.ai or ChatGPT through the MCP server. Each one sees this workspace only, with the access chosen when it was connected."
+    >
       {error && (
-        <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          {error}
-        </p>
+        <div className="px-5 py-4">
+          <Alert variant="destructive">
+            <AlertDescription className="text-foreground">{error}</AlertDescription>
+          </Alert>
+        </div>
       )}
 
       {apps === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">Loading...</p>
       ) : apps.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No connected apps.</p>
+        <EmptyState
+          icon={<PlugZap />}
+          title="No connected apps."
+          description="Connect claude.ai, ChatGPT or any MCP client to manage this workspace from an agent."
+          className="border-0"
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-muted-foreground">
+            <thead className="border-b border-border bg-surface-2/40">
               <tr>
-                <th className="py-2 pr-3 font-medium">App</th>
-                <th className="py-2 pr-3 font-medium">Access</th>
-                <th className="py-2 pr-3 font-medium">Connected</th>
-                <th className="py-2 pr-3 font-medium">Last used</th>
-                <th className="py-2 font-medium">
+                <th className="label-mono px-5 py-2.5 font-normal text-muted-foreground">App</th>
+                <th className="label-mono px-3 py-2.5 font-normal text-muted-foreground">Access</th>
+                <th className="label-mono px-3 py-2.5 font-normal text-muted-foreground">
+                  Connected
+                </th>
+                <th className="label-mono px-3 py-2.5 font-normal text-muted-foreground">
+                  Last used
+                </th>
+                <th className="px-5 py-2.5">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {apps.map((app) => {
                 const revoked = app.revokedAt !== null;
                 return (
                   <tr
                     key={app._id}
-                    className={`border-t align-top ${revoked ? "text-muted-foreground" : ""}`}
+                    className={cn(
+                      "align-top transition-colors hover:bg-foreground/[0.02]",
+                      revoked && "text-muted-foreground"
+                    )}
                   >
-                    <td className="py-2 pr-3">
+                    <td className="px-5 py-3">
                       <span className="font-medium">{app.name}</span>
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block font-mono text-xs text-muted-foreground">
                         {app.host}
                         {app.verified ? "" : " (unverified)"}
                       </span>
                     </td>
-                    <td className="py-2 pr-3">{SCOPE_LABELS[app.scope]}</td>
-                    <td className="py-2 pr-3">
+                    <td className="px-3 py-3">
+                      <Badge variant={app.scope === "read_write" ? "ai" : "secondary"}>
+                        {SCOPE_LABELS[app.scope]}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-3 tabular-nums">
                       {formatDate(app.createdAt)}
                       {app.createdByName && (
                         <span className="block text-xs text-muted-foreground">
@@ -112,12 +125,12 @@ export function ConnectedAppsSection({
                         </span>
                       )}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="px-3 py-3 tabular-nums">
                       {app.lastUsedAt !== null ? formatDate(app.lastUsedAt) : "Never"}
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="px-5 py-3 text-right">
                       {revoked ? (
-                        <span className="text-xs">Revoked {formatDate(app.revokedAt!)}</span>
+                        <Badge variant="status">Revoked {formatDate(app.revokedAt!)}</Badge>
                       ) : (
                         <Button
                           variant="outline"
@@ -137,6 +150,6 @@ export function ConnectedAppsSection({
           </table>
         </div>
       )}
-    </Card>
+    </SettingGroup>
   );
 }

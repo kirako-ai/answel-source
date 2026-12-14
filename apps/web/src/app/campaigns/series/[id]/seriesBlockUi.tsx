@@ -43,25 +43,25 @@ export function getSeriesBlockIcon(type: BlockType): React.JSX.Element {
 export function getSeriesBlockColor(type: BlockType): string {
   switch (type) {
     case "rule":
-      return "bg-purple-100 border-purple-300";
+      return "bg-status-ai/10 border-status-ai/30 text-foreground";
     case "wait":
-      return "bg-yellow-100 border-yellow-300";
+      return "bg-status-snoozed/10 border-status-snoozed/30 text-foreground";
     case "email":
-      return "bg-primary/10 border-primary/30";
+      return "bg-primary/10 border-primary/30 text-foreground";
     case "push":
-      return "bg-green-100 border-green-300";
+      return "bg-status-open/10 border-status-open/30 text-foreground";
     case "chat":
-      return "bg-cyan-100 border-cyan-300";
+      return "bg-status-ai/10 border-status-ai/30 text-foreground";
     case "post":
-      return "bg-indigo-100 border-indigo-300";
+      return "bg-surface-2 border-border-strong text-foreground";
     case "carousel":
-      return "bg-pink-100 border-pink-300";
+      return "bg-surface-2 border-border-strong text-foreground";
     case "tag":
-      return "bg-orange-100 border-orange-300";
+      return "bg-status-snoozed/10 border-status-snoozed/30 text-foreground";
     default: {
       const _exhaustive: never = type;
       void _exhaustive;
-      return "bg-gray-100 border-gray-300";
+      return "bg-surface border-border text-foreground";
     }
   }
 }

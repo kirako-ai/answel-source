@@ -16,15 +16,15 @@ function parseOptionalInteger(value: string): number | undefined {
 
 export function OutboundTriggerPanel({ value, onChange }: OutboundTriggerPanelProps) {
   return (
-    <div className="bg-background border rounded-lg p-6">
-      <h2 className="text-lg font-semibold mb-4">Trigger</h2>
+    <div className="terminal-card rounded-2xl border border-border bg-surface p-6">
+      <h2 className="mb-4 text-lg font-medium text-foreground">Trigger</h2>
       <div className="space-y-4">
         <div>
           <OutboundFieldLabel>Show message when</OutboundFieldLabel>
           <select
             value={value.type}
             onChange={(e) => onChange({ ...value, type: e.target.value as MessageTrigger["type"] })}
-            className="w-full mt-1 p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+            className="mt-1 h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="immediate">Immediately on page load</option>
             <option value="page_visit">On specific page visit</option>
@@ -50,7 +50,7 @@ export function OutboundTriggerPanel({ value, onChange }: OutboundTriggerPanelPr
                   pageUrlMatch: e.target.value as NonNullable<MessageTrigger["pageUrlMatch"]>,
                 })
               }
-              className="w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="exact">Exact match</option>
               <option value="contains">Contains</option>

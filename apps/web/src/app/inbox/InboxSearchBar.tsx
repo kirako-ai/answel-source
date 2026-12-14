@@ -2,6 +2,7 @@
 
 import { useState, type RefObject } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Button, Input } from "@answel/ui";
 import type { Id } from "@answel/convex/dataModel";
 import { INBOX_SEARCH_DATE_PRESETS, splitHighlightedText } from "@answel/types";
 import { getAssigneeName } from "./InboxAssignee";
@@ -20,7 +21,7 @@ export function HighlightedText({
     <>
       {splitHighlightedText(text, terms).map((segment, index) =>
         segment.match ? (
-          <mark key={index} className="rounded-sm bg-yellow-200 px-0.5 text-inherit">
+          <mark key={index} className="rounded-sm bg-primary/20 px-0.5 text-foreground">
             {segment.text}
           </mark>
         ) : (
@@ -43,7 +44,8 @@ interface InboxSearchBarProps {
   inputRef: RefObject<HTMLInputElement | null>;
 }
 
-const selectClassName = "text-xs border rounded px-2 py-1 bg-background";
+const selectClassName =
+  "h-8 rounded-md border border-border-strong/70 bg-canvas/60 px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Search field at the top of the inbox list, with its filters (#185). Shortcut: /. */
 export function InboxSearchBar({
@@ -67,8 +69,8 @@ export function InboxSearchBar({
     <div className="space-y-2" data-testid="inbox-search">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
             ref={inputRef}
             type="search"
             value={text}
@@ -82,7 +84,7 @@ export function InboxSearchBar({
             }}
             placeholder="Search messages and contacts"
             aria-label="Search conversations"
-            className="w-full rounded-md border bg-background py-1.5 pl-8 pr-8 text-sm"
+            className="h-9 w-full pl-8 pr-8 text-sm"
             data-testid="inbox-search-input"
           />
           {isFiltered && (
@@ -90,19 +92,20 @@ export function InboxSearchBar({
               type="button"
               onClick={onClear}
               aria-label="Clear search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground"
               data-testid="inbox-search-clear"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={() => setShowFilters((open) => !open)}
           aria-expanded={showFilters}
           aria-controls="inbox-search-filters"
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs ${
+          className={`h-9 gap-1.5 px-3 text-xs ${
             activeFilterCount > 0 ? "border-primary text-primary" : "text-muted-foreground"
           }`}
           data-testid="inbox-search-filters-toggle"
@@ -110,7 +113,7 @@ export function InboxSearchBar({
           <SlidersHorizontal className="h-3.5 w-3.5" />
           Filters
           {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
-        </button>
+        </Button>
       </div>
       {showFilters && (
         <div

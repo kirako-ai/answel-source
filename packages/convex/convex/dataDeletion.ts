@@ -1376,7 +1376,15 @@ export async function startDataDeletion(
       await emitContactDeleted(ctx, args.workspaceId, args.visitorId);
     }
   } else {
-    if (await ctx.db.get(args.workspaceId)) {
+    const workspace = await ctx.db.get(args.workspaceId);
+    if (workspace) {
+      if (workspace.logoStorageId) {
+        try {
+          await ctx.storage.delete(workspace.logoStorageId);
+        } catch {
+          // Already removed
+        }
+      }
       await ctx.db.delete(args.workspaceId);
     }
     const subscription = await ctx.db

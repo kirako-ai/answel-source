@@ -2,16 +2,119 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Button, Card } from "@answel/ui";
-import { AppLayout } from "@/components/AppLayout";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Card,
+  PageHeader,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  cn,
+} from "@answel/ui";
+import { ArrowRight, Bot, Inbox, Plug, type LucideIcon } from "lucide-react";
+import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { WidgetInstallGuide } from "@/components/WidgetInstallGuide";
+import { PlatformInstallSnippets } from "@/app/developers/platform-snippets";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBackend } from "@/contexts/BackendContext";
 import { useOnboardingConvex } from "./hooks/useOnboardingConvex";
 
 type VerificationStatus = "idle" | "checking" | "success" | "error";
+type OnboardingStepId = "install" | "verify" | "launch";
+type OnboardingStepState = "complete" | "active" | "upcoming";
 
 const VERIFY_TIMEOUT_MS = 15000;
+
+const ONBOARDING_STEPS: Array<{ id: OnboardingStepId; index: number; label: string }> = [
+  { id: "install", index: 1, label: "Install" },
+  { id: "verify", index: 2, label: "Verify signal" },
+  { id: "launch", index: 3, label: "Launch" },
+];
+
+const NEXT_STEPS: Array<{
+  href: string;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  wellClassName: string;
+}> = [
+  {
+    href: "/ai-agent",
+    title: "Configure AI Agent",
+    description: "Turn on replies, set the sources the agent may use, and try a conversation.",
+    icon: Bot,
+    wellClassName:
+      "border-status-ai/35 bg-status-ai/[0.08] text-status-ai shadow-[inset_0_1px_0_var(--card-highlight),var(--glow-ai)]",
+  },
+  {
+    href: "/developers?tab=mcp",
+    title: "Connect MCP & Apps",
+    description: "Give Claude, Cursor, or ChatGPT this workspace through the MCP server.",
+    icon: Plug,
+    wellClassName:
+      "border-primary/35 bg-primary/[0.08] text-primary shadow-[inset_0_1px_0_var(--card-highlight),var(--glow-primary-sm)]",
+  },
+  {
+    href: "/inbox",
+    title: "Open Inbox",
+    description: "Read the first conversation once the widget or SDK is live.",
+    icon: Inbox,
+    wellClassName:
+      "border-status-open/35 bg-status-open/[0.08] text-status-open shadow-[inset_0_1px_0_var(--card-highlight),var(--glow-open)]",
+  },
+];
+
+function OnboardingStepper({
+  states,
+}: {
+  states: Record<OnboardingStepId, OnboardingStepState>;
+}): React.JSX.Element {
+  return (
+    <nav aria-label="Setup progress">
+      <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        {ONBOARDING_STEPS.map((step, index) => {
+          const state = states[step.id];
+          return (
+            <li key={step.id} className="flex items-center gap-2">
+              {index > 0 ? (
+                <span aria-hidden="true" className="text-sm text-muted-foreground">
+                  →
+                </span>
+              ) : null}
+              <span
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm",
+                  state === "active" &&
+                    "border-status-ai/40 bg-status-ai/[0.06] text-foreground shadow-[var(--glow-ai)]",
+                  state === "complete" &&
+                    "border-status-open/35 bg-status-open/[0.06] text-foreground shadow-[var(--glow-open)]",
+                  state === "upcoming" && "border-border/70 text-muted-foreground"
+                )}
+                aria-current={state === "active" ? "step" : undefined}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    state === "active" && "glow-dot-ai",
+                    state === "complete" && "glow-dot-open",
+                    state === "upcoming" &&
+                      "inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/40"
+                  )}
+                />
+                <span className="font-mono text-xs tabular-nums">{step.index}.</span>
+                {step.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
 
 function formatTimestamp(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -195,177 +298,236 @@ function OnboardingContent(): React.JSX.Element {
   const onboardingVerificationToken =
     onboardingState?.verificationToken ?? localOnboardingVerificationToken;
   const detectedIntegrations = integrationSignals?.integrations ?? [];
+  const ready = Boolean(activeBackend?.convexUrl && activeWorkspace?._id);
+  const signalConfirmed =
+    Boolean(onboardingState?.isWidgetVerified) || verificationStatus === "success";
+  const stepStates: Record<OnboardingStepId, OnboardingStepState> = widgetStepCompleted
+    ? { install: "complete", verify: "complete", launch: "complete" }
+    : signalConfirmed
+      ? { install: "complete", verify: "complete", launch: "active" }
+      : verificationStatus === "checking" || detectedIntegrations.length > 0
+        ? { install: "complete", verify: "active", launch: "upcoming" }
+        : { install: "active", verify: "upcoming", launch: "upcoming" };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-bold tracking-tight">Hosted onboarding</h1>
-          <span
-            className={`rounded-full px-2 py-1 text-xs font-medium ${
-              widgetStepCompleted ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"
-            }`}
-          >
-            {widgetStepCompleted ? "Setup complete" : "Setup in progress"}
-          </span>
-        </div>
-        <p className="text-muted-foreground">
-          Install once, then we auto-detect active web/mobile widget sessions to confirm setup.
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-5xl space-y-8">
+      <PageHeader
+        eyebrow="SETUP"
+        title="Connect answel to your product"
+        description="Install once, then we auto-detect active web/mobile widget sessions to confirm setup."
+        badge={
+          <Badge variant="status" dotColor={widgetStepCompleted ? "open" : "snoozed"}>
+            {widgetStepCompleted ? "SETUP COMPLETE" : "SETUP IN PROGRESS"}
+          </Badge>
+        }
+      />
 
-      {activeBackend?.convexUrl && activeWorkspace?._id ? (
-        <Card className="space-y-4 p-6">
-          <WidgetInstallGuide
-            convexUrl={activeBackend.convexUrl}
-            workspaceId={activeWorkspace._id}
-            onboardingVerificationToken={tokenModeEnabled ? onboardingVerificationToken : null}
-            isOpenByDefault
-            title="Install widget"
-            description="Copy this snippet into your website. Token mode is optional and only needed for strict install gating."
-          />
+      {ready && activeBackend?.convexUrl && activeWorkspace?._id ? (
+        <>
+          <OnboardingStepper states={stepStates} />
 
-          <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Install Mobile SDK</h3>
-              <span className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">
-                React Native
-              </span>
+          <section className="space-y-3">
+            <p className="label-mono text-muted-foreground">1. Install</p>
+            <Card>
+              <CardHeader>
+                <CardTitle>Install the widget or a mobile SDK</CardTitle>
+                <CardDescription>
+                  Copy the snippet for your platform. Token mode is optional and only needed for
+                  strict install gating.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <PlatformInstallSnippets
+                  workspaceId={activeWorkspace._id}
+                  convexUrl={activeBackend.convexUrl}
+                  onboardingVerificationToken={
+                    tokenModeEnabled ? onboardingVerificationToken : null
+                  }
+                />
+                <WidgetInstallGuide
+                  convexUrl={activeBackend.convexUrl}
+                  workspaceId={activeWorkspace._id}
+                  onboardingVerificationToken={
+                    tokenModeEnabled ? onboardingVerificationToken : null
+                  }
+                  isOpenByDefault
+                  title="Install widget"
+                  description="Copy this snippet into your website. Token mode is optional and only needed for strict install gating."
+                />
+              </CardContent>
+            </Card>
+          </section>
+
+          <section className="space-y-3">
+            <p className="label-mono text-muted-foreground">2. Verify signal</p>
+            <Card>
+              <CardHeader>
+                <CardTitle>Verify the live signal</CardTitle>
+                <CardDescription>
+                  Signals are based on widget sessions from the last 30 days.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {verificationStatus === "checking" && !signalConfirmed ? (
+                  <div
+                    role="status"
+                    className="flex items-center gap-3 rounded-2xl border border-status-ai/35 bg-status-ai/[0.06] px-4 py-3 shadow-[var(--glow-ai)]"
+                  >
+                    <span
+                      className="relative flex h-8 w-8 items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <span className="absolute h-8 w-8 animate-ping rounded-full bg-status-ai/30 motion-reduce:animate-none" />
+                      <span className="absolute h-5 w-5 rounded-full bg-status-ai/20" />
+                      <span className="glow-dot-ai relative" />
+                    </span>
+                    <p className="text-sm text-foreground">Listening for your first live ping…</p>
+                  </div>
+                ) : null}
+                {signalConfirmed ? (
+                  <div className="terminal-card flex items-center gap-3 rounded-2xl border-status-open/35 px-4 py-3 shadow-[var(--glow-open)]">
+                    <span aria-hidden="true" className="glow-dot-open" />
+                    <p className="text-sm font-medium text-foreground">Live signal confirmed</p>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-medium">Detected integrations</h3>
+                  <Badge variant="secondary">{detectedIntegrations.length}</Badge>
+                </div>
+
+                {detectedIntegrations.length > 0 ? (
+                  <div className="space-y-2">
+                    {detectedIntegrations.map((signal) => {
+                      const recognized =
+                        signal.isActiveNow && signal.matchesCurrentVerificationWindow;
+                      const statusLabel = recognized
+                        ? "Recognized"
+                        : signal.isActiveNow
+                          ? "Active"
+                          : "Inactive";
+
+                      return (
+                        <div key={signal.id} className="rounded-lg border border-border px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-medium">
+                              {formatClientType(signal.clientType)}
+                              {signal.clientVersion ? ` v${signal.clientVersion}` : ""}
+                            </p>
+                            <Badge
+                              variant="status"
+                              dotColor={recognized ? "open" : signal.isActiveNow ? "ai" : "neutral"}
+                            >
+                              {statusLabel}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {signal.origin ??
+                              signal.currentUrl ??
+                              signal.clientIdentifier ??
+                              "Unknown source"}
+                            {" · "}
+                            Last seen {formatTimestamp(signal.lastSeenAt)}
+                            {" · "}
+                            Active sessions {signal.activeSessionCount}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No integrations detected yet. Once the widget boots on your site or app, it will
+                    appear here.
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Button
+                    onClick={() => void handleVerify()}
+                    disabled={verificationStatus === "checking"}
+                  >
+                    {verificationStatus === "checking" ? "Checking..." : "Check detection"}
+                  </Button>
+
+                  {!tokenModeEnabled ? (
+                    <Button variant="outline" onClick={() => void handleEnableTokenMode()}>
+                      Enable token verification (advanced)
+                    </Button>
+                  ) : (
+                    <Button variant="outline" onClick={() => void handleRegenerateToken()}>
+                      Regenerate token
+                    </Button>
+                  )}
+
+                  <Link
+                    href="/inbox"
+                    className="text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    I&apos;ll finish this later
+                  </Link>
+                </div>
+
+                {verificationMessage ? (
+                  <p
+                    className={cn(
+                      "text-sm",
+                      verificationStatus === "error"
+                        ? "text-status-error"
+                        : verificationStatus === "success"
+                          ? "text-status-open"
+                          : "text-muted-foreground"
+                    )}
+                  >
+                    {verificationMessage}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          </section>
+
+          <section className="space-y-3">
+            <p className="label-mono text-muted-foreground">3. Launch</p>
+            <div className="grid gap-3 md:grid-cols-3">
+              {NEXT_STEPS.map((step) => {
+                const Icon = step.icon;
+                return (
+                  <Link
+                    key={step.href}
+                    href={step.href}
+                    className="terminal-card terminal-card-interactive group flex h-full flex-col rounded-2xl p-5 hover:border-primary/40 hover:shadow-[inset_0_1px_0_var(--card-sheen),0_0_32px_-14px_rgb(var(--primary)/0.65)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-lg border bg-surface-2/80",
+                        step.wellClassName
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <h3 className="mt-4 text-base font-medium text-foreground">{step.title}</h3>
+                    <p className="mt-1 flex-1 text-sm text-muted-foreground">{step.description}</p>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="mt-4 h-4 w-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-1 group-hover:text-primary"
+                    />
+                  </Link>
+                );
+              })}
             </div>
-            <p className="text-xs text-muted-foreground">
-              Use these values to initialize the React Native SDK and connect to this workspace.
-            </p>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-md border bg-background p-3">
-                <p className="text-xs text-muted-foreground">Workspace ID</p>
-                <code className="mt-1 block break-all text-xs">{activeWorkspace._id}</code>
-              </div>
-              <div className="rounded-md border bg-background p-3">
-                <p className="text-xs text-muted-foreground">Convex URL</p>
-                <code className="mt-1 block break-all text-xs">{activeBackend.convexUrl}</code>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-medium">Install package</p>
-              <pre className="overflow-x-auto rounded-md bg-surface border p-3 text-xs text-foreground font-mono">{`pnpm add @answel/react-native-sdk`}</pre>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-medium">Initialize on app startup</p>
-              <pre className="overflow-x-auto rounded-md bg-surface border p-3 text-xs text-foreground font-mono">{`await AnswelSDK.initialize({
-  workspaceId: "${activeWorkspace._id}",
-  convexUrl: "${activeBackend.convexUrl}",
-});`}</pre>
-            </div>
-          </div>
-
-          <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Detected integrations</h3>
-              <span className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">
-                {detectedIntegrations.length}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Signals are based on widget sessions from the last 30 days.
-            </p>
-
-            {detectedIntegrations.length > 0 ? (
-              <div className="space-y-2">
-                {detectedIntegrations.map((signal) => {
-                  const recognized = signal.isActiveNow && signal.matchesCurrentVerificationWindow;
-                  const statusLabel = recognized
-                    ? "Recognized"
-                    : signal.isActiveNow
-                      ? "Active"
-                      : "Inactive";
-
-                  return (
-                    <div key={signal.id} className="rounded-md border bg-background px-3 py-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-medium">
-                          {formatClientType(signal.clientType)}
-                          {signal.clientVersion ? ` v${signal.clientVersion}` : ""}
-                        </p>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            recognized
-                              ? "bg-green-100 text-green-700"
-                              : signal.isActiveNow
-                                ? "bg-blue-100 text-blue-700"
-                                : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {statusLabel}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {signal.origin ??
-                          signal.currentUrl ??
-                          signal.clientIdentifier ??
-                          "Unknown source"}
-                        {" · "}
-                        Last seen {formatTimestamp(signal.lastSeenAt)}
-                        {" · "}
-                        Active sessions {signal.activeSessionCount}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No integrations detected yet. Once the widget boots on your site or app, it will
-                appear here.
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button
-              onClick={() => void handleVerify()}
-              disabled={verificationStatus === "checking"}
-            >
-              {verificationStatus === "checking" ? "Checking..." : "Check detection"}
-            </Button>
-
-            {!tokenModeEnabled ? (
-              <Button variant="outline" onClick={() => void handleEnableTokenMode()}>
-                Enable token verification (advanced)
-              </Button>
-            ) : (
-              <Button variant="outline" onClick={() => void handleRegenerateToken()}>
-                Regenerate token
-              </Button>
-            )}
-
-            <Link href="/inbox" className="text-sm text-muted-foreground hover:text-foreground">
-              I&apos;ll finish this later
-            </Link>
-          </div>
-
-          {verificationMessage && (
-            <p
-              className={`text-sm ${
-                verificationStatus === "error"
-                  ? "text-red-600"
-                  : verificationStatus === "success"
-                    ? "text-green-700"
-                    : "text-muted-foreground"
-              }`}
-            >
-              {verificationMessage}
-            </p>
-          )}
-        </Card>
+          </section>
+        </>
       ) : (
-        <Card className="p-6">
-          <p className="text-sm text-muted-foreground">
-            A backend and active workspace are required before onboarding can continue.
-          </p>
-        </Card>
+        <>
+          <Alert>
+            <AlertDescription>
+              A backend and active workspace are required before onboarding can continue.
+            </AlertDescription>
+          </Alert>
+          <Link href="/inbox" className="text-sm text-muted-foreground hover:text-foreground">
+            I&apos;ll finish this later
+          </Link>
+        </>
       )}
     </div>
   );
@@ -374,7 +536,9 @@ function OnboardingContent(): React.JSX.Element {
 export default function OnboardingPage(): React.JSX.Element {
   return (
     <AppLayout>
-      <OnboardingContent />
+      <AppPageShell className="h-full overflow-y-auto" data-testid="onboarding-responsive-shell">
+        <OnboardingContent />
+      </AppPageShell>
     </AppLayout>
   );
 }

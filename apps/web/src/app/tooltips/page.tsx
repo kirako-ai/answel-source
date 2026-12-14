@@ -3,9 +3,25 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { appConfirm } from "@/lib/appConfirm";
 import { useAuth } from "@/contexts/AuthContext";
-import { AppLayout } from "@/components/AppLayout";
+import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
-import { Button, Input } from "@answel/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Input,
+  PageHeader,
+  Textarea,
+  toast,
+  type BadgeDotColor,
+} from "@answel/ui";
 import { scoreSelectorQuality, type SelectorQualityMetadata, getErrorMessage } from "@answel/web-shared";
 import {
   Plus,
@@ -24,6 +40,13 @@ import {
   type TriggerType,
   useTooltipsConvex,
 } from "./hooks/useTooltipsConvex";
+
+const SELECT_CLASS =
+  "h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function statusDot(status: string | undefined): BadgeDotColor {
+  return status === "active" ? "open" : "neutral";
+}
 
 interface TooltipFormData {
   name: string;
@@ -125,7 +148,7 @@ function TooltipsContent() {
       }
       handleCloseModal();
     } catch (error) {
-      alert(getErrorMessage(error, "Failed to save tooltip"));
+      toast.error(getErrorMessage(error, "Failed to save tooltip"));
     }
   };
 
@@ -136,7 +159,7 @@ function TooltipsContent() {
         status: tooltip.status === "draft" ? "active" : "draft",
       });
     } catch (error) {
-      alert(getErrorMessage(error, "Failed to update tooltip"));
+      toast.error(getErrorMessage(error, "Failed to update tooltip"));
     }
   };
 
@@ -170,7 +193,7 @@ function TooltipsContent() {
       url.searchParams.set("answel_tooltip_authoring", token);
       window.open(url.toString(), "_blank");
     } catch (error) {
-      alert(getErrorMessage(error, "Failed to start visual picker"));
+      toast.error(getErrorMessage(error, "Failed to start visual picker"));
     }
   };
 
@@ -190,7 +213,7 @@ function TooltipsContent() {
     if (authoringSession.status === "expired") {
       setIsPollingSession(false);
       setActiveSessionToken(null);
-      alert("Visual picker session expired. Please start a new picker session.");
+      toast.info("Visual picker session expired. Please start a new picker session.");
     }
   }, [authoringSession, isPollingSession]);
 
@@ -218,302 +241,305 @@ function TooltipsContent() {
   };
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="tooltips-page-heading">
-            Tooltips
-          </h1>
-          <p className="text-gray-500">Contextual hints attached to page elements</p>
-        </div>
-        <Button data-testid="tooltips-new-button" onClick={() => handleOpenModal()}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Tooltip
-        </Button>
-      </div>
+    <AppPageShell className="h-full overflow-y-auto">
+      <PageHeader
+        ambient
+        eyebrow="ENGAGE"
+        title={<span data-testid="tooltips-page-heading">Tooltips</span>}
+        description="Contextual hints attached to the elements of your product."
+        actions={
+          <Button data-testid="tooltips-new-button" onClick={() => handleOpenModal()}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            New Tooltip
+          </Button>
+        }
+      />
 
-      <div className="flex items-center gap-4 mb-6">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+      <div className="mt-6 flex items-center gap-3">
+        <div className="relative w-full max-w-xs">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             data-testid="tooltips-search-input"
             placeholder="Search tooltips..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-9"
           />
         </div>
       </div>
 
-      {filteredTooltips?.length === 0 ? (
-        <div className="text-center py-12 border rounded-lg bg-background">
-          <Info className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-          <h3 className="text-lg font-medium mb-2">No tooltips yet</h3>
-          <p className="text-gray-500 mb-4">
-            Create tooltips to provide contextual help on your pages
-          </p>
-          <Button onClick={() => handleOpenModal()}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Tooltip
-          </Button>
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {filteredTooltips?.map((tooltip: TooltipListItem) => (
-            <div
-              key={tooltip._id}
-              data-testid={`tooltip-card-${tooltip._id}`}
-              className="bg-background border rounded-lg p-4 hover:shadow-md transition-shadow"
-            >
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <h3 className="font-medium">{tooltip.name}</h3>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span
-                      data-testid={`tooltip-status-${tooltip._id}`}
-                      className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${
-                        tooltip.status === "draft"
-                          ? "bg-gray-100 text-gray-800"
-                          : "bg-green-100 text-green-800"
-                      }`}
+      <div className="mt-6">
+        {filteredTooltips?.length === 0 ? (
+          <EmptyState
+            icon={<Info />}
+            title="No tooltips yet"
+            description="Create tooltips to provide contextual help on your pages."
+            action={
+              <Button onClick={() => handleOpenModal()}>
+                <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+                Create Tooltip
+              </Button>
+            }
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {filteredTooltips?.map((tooltip: TooltipListItem) => (
+              <div
+                key={tooltip._id}
+                data-testid={`tooltip-card-${tooltip._id}`}
+                className="terminal-card-interactive rounded-2xl border border-border p-4"
+              >
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-2">
+                    <h3 className="truncate font-medium text-foreground">{tooltip.name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="status"
+                        dotColor={statusDot(tooltip.status)}
+                        data-testid={`tooltip-status-${tooltip._id}`}
+                      >
+                        {tooltip.status === "draft" ? "draft" : "active"}
+                      </Badge>
+                      <Badge variant="outline">{getTriggerLabel(tooltip.triggerType)}</Badge>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      data-testid={`tooltip-toggle-status-${tooltip._id}`}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleToggleStatus(tooltip)}
+                      title={tooltip.status === "draft" ? "Activate" : "Deactivate"}
                     >
-                      {tooltip.status === "draft" ? "draft" : "active"}
-                    </span>
-                    <span className="inline-flex px-2 py-0.5 text-xs bg-gray-100 rounded">
-                      {getTriggerLabel(tooltip.triggerType)}
-                    </span>
+                      {tooltip.status === "draft" ? (
+                        <Play className="h-4 w-4" />
+                      ) : (
+                        <Pause className="h-4 w-4" />
+                      )}
+                    </Button>
+                    <Button
+                      data-testid={`tooltip-edit-${tooltip._id}`}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleOpenModal(tooltip)}
+                      title="Edit"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      data-testid={`tooltip-delete-${tooltip._id}`}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDelete(tooltip._id)}
+                      className="text-status-error hover:text-status-error"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
-                <div className="flex gap-1">
-                  <Button
-                    data-testid={`tooltip-toggle-status-${tooltip._id}`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleToggleStatus(tooltip)}
-                    title={tooltip.status === "draft" ? "Activate" : "Deactivate"}
+                <p className="mb-2 line-clamp-2 text-sm text-muted-foreground">{tooltip.content}</p>
+                <p className="truncate font-mono text-xs text-muted-foreground/80">
+                  {tooltip.elementSelector}
+                </p>
+                {tooltip.selectorQuality && (
+                  <div
+                    className="mt-3 text-xs text-muted-foreground"
+                    data-testid={`tooltip-quality-${tooltip._id}`}
                   >
-                    {tooltip.status === "draft" ? (
-                      <Play className="h-4 w-4" />
-                    ) : (
-                      <Pause className="h-4 w-4" />
-                    )}
-                  </Button>
-                  <Button
-                    data-testid={`tooltip-edit-${tooltip._id}`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleOpenModal(tooltip)}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    data-testid={`tooltip-delete-${tooltip._id}`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDelete(tooltip._id)}
-                    className="text-red-600 hover:text-red-700"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              <p className="text-sm text-gray-600 line-clamp-2 mb-2">{tooltip.content}</p>
-              <p className="text-xs text-gray-400 font-mono truncate">{tooltip.elementSelector}</p>
-              {tooltip.selectorQuality && (
-                <div
-                  className="mt-2 text-xs text-gray-600"
-                  data-testid={`tooltip-quality-${tooltip._id}`}
-                >
-                  Quality:{" "}
-                  <span className="font-medium">
-                    {tooltip.selectorQuality.grade} ({tooltip.selectorQuality.score})
-                  </span>
-                  {tooltip.selectorQuality.warnings.length > 0 && (
-                    <span className="ml-2 text-amber-700">
-                      {tooltip.selectorQuality.warnings.length} warning
-                      {tooltip.selectorQuality.warnings.length > 1 ? "s" : ""}
+                    Quality:{" "}
+                    <span className="font-medium text-foreground">
+                      {tooltip.selectorQuality.grade} ({tooltip.selectorQuality.score})
                     </span>
+                    {tooltip.selectorQuality.warnings.length > 0 && (
+                      <span className="ml-2 text-status-snoozed">
+                        {tooltip.selectorQuality.warnings.length} warning
+                        {tooltip.selectorQuality.warnings.length > 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if (!open) handleCloseModal();
+        }}
+      >
+        <DialogContent className="max-w-lg" data-testid="tooltip-modal" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{editingId ? "Edit Tooltip" : "New Tooltip"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="grid gap-4" data-testid="tooltip-form">
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium text-foreground">Name</label>
+              <Input
+                data-testid="tooltip-name-input"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="e.g., Dashboard Help"
+                required
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium text-foreground">Element Selector</label>
+              <div className="flex gap-2">
+                <Input
+                  data-testid="tooltip-selector-input"
+                  value={formData.elementSelector}
+                  onChange={(e) => {
+                    setFormData({ ...formData, elementSelector: e.target.value });
+                    setPendingSelectorQuality(null);
+                  }}
+                  placeholder="#help-button or .nav-item"
+                  className="flex-1 font-mono"
+                  required
+                />
+                <Button
+                  data-testid="tooltip-pick-element-button"
+                  type="button"
+                  variant="outline"
+                  onClick={handleOpenVisualPicker}
+                  className="shrink-0"
+                >
+                  <MousePointer2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Pick Element
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                CSS selector for the element to attach the tooltip to, or use the visual picker
+              </p>
+              {isPollingSession && (
+                <Alert
+                  className="mt-1 flex items-center gap-2 py-2.5 text-sm"
+                  data-testid="tooltip-picker-pending"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent"
+                  />
+                  Waiting for element selection... Complete the selection in the opened tab.
+                </Alert>
+              )}
+              {currentSelectorQuality && (
+                <Alert
+                  variant={
+                    currentSelectorQuality.grade === "poor" || currentSelectorQuality.grade === "fair"
+                      ? "warning"
+                      : "success"
+                  }
+                  className="mt-1 py-2.5 text-xs"
+                  data-testid="tooltip-selector-quality-warning"
+                >
+                  <div className="font-medium text-foreground">
+                    Selector quality: {currentSelectorQuality.grade} (
+                    {currentSelectorQuality.score})
+                  </div>
+                  {currentSelectorQuality.warnings.length > 0 && (
+                    <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
+                      {currentSelectorQuality.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
                   )}
-                </div>
+                </Alert>
               )}
             </div>
-          ))}
-        </div>
-      )}
-
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-background rounded-lg p-6 w-full max-w-lg" data-testid="tooltip-modal">
-            <h2 className="text-xl font-bold mb-4">{editingId ? "Edit Tooltip" : "New Tooltip"}</h2>
-            <form onSubmit={handleSubmit} className="space-y-4" data-testid="tooltip-form">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                <Input
-                  data-testid="tooltip-name-input"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g., Dashboard Help"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Element Selector
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    data-testid="tooltip-selector-input"
-                    value={formData.elementSelector}
-                    onChange={(e) => {
-                      setFormData({ ...formData, elementSelector: e.target.value });
-                      setPendingSelectorQuality(null);
-                    }}
-                    placeholder="#help-button or .nav-item"
-                    className="font-mono flex-1"
-                    required
-                  />
-                  <Button
-                    data-testid="tooltip-pick-element-button"
-                    type="button"
-                    variant="outline"
-                    onClick={handleOpenVisualPicker}
-                    className="shrink-0"
-                  >
-                    <MousePointer2 className="h-4 w-4 mr-2" />
-                    Pick Element
-                  </Button>
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  CSS selector for the element to attach the tooltip to, or use the visual picker
-                </p>
-                {isPollingSession && (
-                  <div
-                    className="mt-2 p-2 bg-primary/5 text-primary text-sm rounded flex items-center gap-2"
-                    data-testid="tooltip-picker-pending"
-                  >
-                    <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
-                    Waiting for element selection... Complete the selection in the opened tab.
-                  </div>
-                )}
-                {currentSelectorQuality && (
-                  <div
-                    className={`mt-2 rounded border px-3 py-2 text-xs ${
-                      currentSelectorQuality.grade === "poor"
-                        ? "border-amber-300 bg-amber-50 text-amber-900"
-                        : currentSelectorQuality.grade === "fair"
-                          ? "border-yellow-300 bg-yellow-50 text-yellow-900"
-                          : "border-green-300 bg-green-50 text-green-900"
-                    }`}
-                    data-testid="tooltip-selector-quality-warning"
-                  >
-                    <div className="font-medium">
-                      Selector quality: {currentSelectorQuality.grade} (
-                      {currentSelectorQuality.score})
-                    </div>
-                    {currentSelectorQuality.warnings.length > 0 && (
-                      <ul className="list-disc pl-4 mt-1 space-y-1">
-                        {currentSelectorQuality.warnings.map((warning) => (
-                          <li key={warning}>{warning}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Content</label>
-                <textarea
-                  data-testid="tooltip-content-input"
-                  value={formData.content}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  placeholder="Helpful information about this feature..."
-                  className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                  rows={3}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Trigger Type</label>
-                <select
-                  data-testid="tooltip-trigger-select"
-                  value={formData.triggerType}
-                  onChange={(e) =>
-                    setFormData({ ...formData, triggerType: e.target.value as TriggerType })
-                  }
-                  className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="hover">On Hover</option>
-                  <option value="click">On Click (Beacon)</option>
-                  <option value="auto">Auto Show</option>
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  {formData.triggerType === "hover" &&
-                    "Tooltip appears when user hovers over the element"}
-                  {formData.triggerType === "click" &&
-                    "A beacon animation draws attention; clicking shows the tooltip"}
-                  {formData.triggerType === "auto" &&
-                    "Tooltip appears automatically when the element is visible"}
-                </p>
-              </div>
-              <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="outline" onClick={handleCloseModal}>
-                  Cancel
-                </Button>
-                <Button data-testid="tooltip-save-button" type="submit">
-                  {editingId ? "Save Changes" : "Create Tooltip"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {isPickerModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div
-            className="bg-background rounded-lg p-6 w-full max-w-md"
-            data-testid="tooltip-picker-modal"
-          >
-            <h2 className="text-xl font-bold mb-4">Pick Element Visually</h2>
-            <p className="text-gray-600 mb-4">
-              Enter the URL of your website where you want to pick an element. The page will open in
-              a new tab with the visual picker enabled.
-            </p>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Website URL</label>
-                <Input
-                  data-testid="tooltip-picker-url-input"
-                  value={pickerUrl}
-                  onChange={(e) => setPickerUrl(e.target.value)}
-                  placeholder="https://your-website.com"
-                  type="url"
-                />
-              </div>
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                <p className="text-sm text-amber-800">
-                  <strong>Note:</strong> Make sure the answel widget is installed on this page for
-                  the visual picker to work.
-                </p>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={() => setIsPickerModalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  data-testid="tooltip-picker-open-button"
-                  onClick={handleStartVisualPicker}
-                  disabled={!pickerUrl}
-                >
-                  <ExternalLink className="h-4 w-4 mr-2" />
-                  Open Visual Picker
-                </Button>
-              </div>
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium text-foreground">Content</label>
+              <Textarea
+                data-testid="tooltip-content-input"
+                value={formData.content}
+                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                placeholder="Helpful information about this feature..."
+                rows={3}
+                required
+              />
             </div>
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium text-foreground">Trigger Type</label>
+              <select
+                data-testid="tooltip-trigger-select"
+                value={formData.triggerType}
+                onChange={(e) =>
+                  setFormData({ ...formData, triggerType: e.target.value as TriggerType })
+                }
+                className={SELECT_CLASS}
+              >
+                <option value="hover">On Hover</option>
+                <option value="click">On Click (Beacon)</option>
+                <option value="auto">Auto Show</option>
+              </select>
+              <p className="text-xs text-muted-foreground">
+                {formData.triggerType === "hover" &&
+                  "Tooltip appears when user hovers over the element"}
+                {formData.triggerType === "click" &&
+                  "A beacon animation draws attention; clicking shows the tooltip"}
+                {formData.triggerType === "auto" &&
+                  "Tooltip appears automatically when the element is visible"}
+              </p>
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={handleCloseModal}>
+                Cancel
+              </Button>
+              <Button data-testid="tooltip-save-button" type="submit">
+                {editingId ? "Save Changes" : "Create Tooltip"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isPickerModalOpen} onOpenChange={setIsPickerModalOpen}>
+        <DialogContent className="max-w-md" data-testid="tooltip-picker-modal">
+          <DialogHeader>
+            <DialogTitle>Pick Element Visually</DialogTitle>
+            <DialogDescription>
+              Enter the URL of your website where you want to pick an element. The page will open
+              in a new tab with the visual picker enabled.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium text-foreground">Website URL</label>
+              <Input
+                data-testid="tooltip-picker-url-input"
+                value={pickerUrl}
+                onChange={(e) => setPickerUrl(e.target.value)}
+                placeholder="https://your-website.com"
+                type="url"
+              />
+            </div>
+            <Alert variant="warning" className="text-sm">
+              <strong className="text-foreground">Note:</strong> Make sure the answel widget is
+              installed on this page for the visual picker to work.
+            </Alert>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsPickerModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                data-testid="tooltip-picker-open-button"
+                onClick={handleStartVisualPicker}
+                disabled={!pickerUrl}
+              >
+                <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
+                Open Visual Picker
+              </Button>
+            </DialogFooter>
           </div>
-        </div>
-      )}
-    </div>
+        </DialogContent>
+      </Dialog>
+    </AppPageShell>
   );
 }
 

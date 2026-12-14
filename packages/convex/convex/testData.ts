@@ -18,6 +18,8 @@ export const seedAll: ReturnType<typeof internalMutation> = cleanupMutations.see
 export const cleanupAll: ReturnType<typeof internalMutation> = cleanupMutations.cleanupAll;
 export const clearAllTours: ReturnType<typeof internalMutation> = cleanupMutations.clearAllTours;
 export const seedDemoData: ReturnType<typeof internalMutation> = demoWorkspaceMutations.seedDemoData;
+export const polishDemoWorkspace: ReturnType<typeof internalMutation> =
+  demoWorkspaceMutations.polishDemoWorkspace;
 export const getTourCount: ReturnType<typeof internalMutation> = cleanupMutations.getTourCount;
 export const cleanupLandingDemo: ReturnType<typeof internalMutation> = landingDemoMutations.cleanupLandingDemo;
 export const seedLandingDemo: ReturnType<typeof internalMutation> = landingDemoMutations.seedLandingDemo;

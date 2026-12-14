@@ -1,16 +1,16 @@
 /* CSS Custom Properties for Theming (light defaults) */
 :root {
-  --answel-primary-color: #792cd4;
-  --answel-background-color: #792cd4;
+  --answel-primary-color: #0a0a0a;
+  --answel-background-color: #0a0a0a;
   --answel-launcher-position-right: 20px;
   --answel-launcher-position-left: auto;
   --answel-launcher-bottom: 20px;
   --answel-text-on-primary: white;
   --answel-text-on-background: white;
-  --answel-primary-text-light: #792cd4;
-  --answel-primary-text-hover-light: #5c20a3;
-  --answel-primary-text-dark: #c084fc;
-  --answel-primary-text-hover-dark: #d8b4fe;
+  --answel-primary-text-light: #0a0a0a;
+  --answel-primary-text-hover-light: #404040;
+  --answel-primary-text-dark: #ededed;
+  --answel-primary-text-hover-dark: #ffffff;
   --answel-primary-text: var(--answel-primary-text-light);
   --answel-primary-text-hover: var(--answel-primary-text-hover-light);
   --answel-primary-hover: #6522b8;
@@ -2253,8 +2253,8 @@
 
 .answel-ticket-status-waiting,
 .answel-ticket-status-waiting_on_customer {
-  background: color-mix(in srgb, #7c3aed 18%, var(--answel-bg-surface));
-  color: color-mix(in srgb, #7c3aed 35%, var(--answel-text-color));
+  background: color-mix(in srgb, #a16207 18%, var(--answel-bg-surface));
+  color: color-mix(in srgb, #a16207 35%, var(--answel-text-color));
 }
 
 .answel-ticket-status-resolved,
@@ -3725,8 +3725,8 @@
 
 .answel-ticket-status-waiting,
 .answel-ticket-status-waiting_on_customer {
-  background: color-mix(in srgb, #7c3aed 18%, var(--answel-bg-surface));
-  color: color-mix(in srgb, #7c3aed 35%, var(--answel-text-color));
+  background: color-mix(in srgb, #a16207 18%, var(--answel-bg-surface));
+  color: color-mix(in srgb, #a16207 35%, var(--answel-text-color));
 }
 
 .answel-ticket-status-resolved {

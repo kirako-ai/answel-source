@@ -1,27 +1,153 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Copy, Search, UserRound } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  DataTableShell,
+  EmptyState,
+  Input,
+  PageHeader,
+  Skeleton,
+  SkeletonRows,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  toast,
+} from "@answel/ui";
 import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, Input, Button } from "@answel/ui";
-import { Search, UserRound, Circle } from "lucide-react";
-import Link from "next/link";
+import { getPersonInitials } from "@/lib/personIdentity";
 import { formatVisitorEmailLabel, formatVisitorIdentityLabel } from "@/lib/visitorIdentity";
+import { SegmentsWorkspace } from "@/app/segments/SegmentsWorkspace";
+import { useSegmentsListConvex } from "@/app/segments/hooks/useSegmentsPageConvex";
 import { useVisitorsPageConvex } from "./hooks/useVisitorsConvex";
+
+function CountPill({ count }: { count: number | undefined }): React.JSX.Element | null {
+  if (count === undefined) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="rounded bg-surface-2 px-1.5 py-px font-mono text-[10px] tabular-nums text-muted-foreground"
+    >
+      {count}
+    </span>
+  );
+}
 
 const PAGE_SIZE = 20;
 
 type PresenceFilter = "all" | "online" | "offline";
+type ContactsTab = "people" | "segments";
 
-function formatLastActive(timestamp?: number): string {
-  if (!timestamp) {
-    return "Unknown";
-  }
-  return new Date(timestamp).toLocaleString();
+const PRESENCE_FILTERS: Array<{ value: PresenceFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "online", label: "Online" },
+  { value: "offline", label: "Offline" },
+];
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+const shortDateWithYear = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+const fullDateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "medium" });
+
+function startOfDay(timestamp: number): number {
+  const date = new Date(timestamp);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
 }
 
-function VisitorsContent(): React.JSX.Element | null {
-  const { user, activeWorkspace } = useAuth();
+/** "Just now", "5m ago", "2h ago", "Yesterday", "Dec 12", or "Jun 3, 2025". */
+function formatContactTimestamp(timestamp: number, now: number): string {
+  const elapsed = now - timestamp;
+  if (elapsed < MINUTE_MS) return "Just now";
+  if (elapsed < HOUR_MS) return `${Math.floor(elapsed / MINUTE_MS)}m ago`;
+  const today = startOfDay(now);
+  if (timestamp >= today) return `${Math.floor(elapsed / HOUR_MS)}h ago`;
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (timestamp >= yesterday.getTime()) return "Yesterday";
+  const sameYear = new Date(timestamp).getFullYear() === new Date(now).getFullYear();
+  return (sameYear ? shortDate : shortDateWithYear).format(timestamp);
+}
+
+function formatContactFullTimestamp(timestamp: number): string {
+  return fullDateTime.format(timestamp);
+}
+
+function RelativeTime({ timestamp }: { timestamp: number }): React.JSX.Element {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
+    return () => window.clearInterval(interval);
+  }, []);
+  const full = formatContactFullTimestamp(timestamp);
+  return (
+    <time dateTime={new Date(timestamp).toISOString()} title={full} suppressHydrationWarning>
+      {now === null ? full : formatContactTimestamp(timestamp, now)}
+    </time>
+  );
+}
+
+function ContactMonogram({
+  name,
+  email,
+  online,
+}: {
+  name?: string;
+  email?: string;
+  online: boolean;
+}): React.JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 font-mono text-[10px] font-semibold uppercase text-primary ring-1 ring-primary/30"
+    >
+      {getPersonInitials({ name, email })}
+      {online ? (
+        <span className="glow-dot-open absolute -bottom-px -right-px ring-2 ring-background" />
+      ) : null}
+    </span>
+  );
+}
+
+function CopyEmailButton({ email }: { email: string }): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-label="Copy email"
+      title="Copy email"
+      className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-surface-2 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100"
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void navigator.clipboard.writeText(email).then(() => {
+          toast.success("Email copied");
+        });
+      }}
+    >
+      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  );
+}
+
+function PeopleTab(): React.JSX.Element {
+  const { activeWorkspace } = useAuth();
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [presenceFilter, setPresenceFilter] = useState<PresenceFilter>("all");
@@ -37,6 +163,7 @@ function VisitorsContent(): React.JSX.Element | null {
   useEffect(() => {
     setOffset(0);
   }, [debouncedSearch, presenceFilter, activeWorkspace?._id]);
+
   const { directoryResult } = useVisitorsPageConvex(
     activeWorkspace?._id,
     debouncedSearch,
@@ -54,10 +181,6 @@ function VisitorsContent(): React.JSX.Element | null {
     return { from, to, total: directoryResult.totalCount };
   }, [directoryResult, offset]);
 
-  if (!user || !activeWorkspace) {
-    return null;
-  }
-
   const isLoading = directoryResult === undefined;
   const isPermissionDenied = directoryResult?.status === "forbidden";
   const isUnauthenticated = directoryResult?.status === "unauthenticated";
@@ -65,126 +188,62 @@ function VisitorsContent(): React.JSX.Element | null {
   const canGoPrev = offset > 0;
   const canGoNext = directoryResult?.status === "ok" ? directoryResult.hasMore : false;
 
-  return (
-    <AppPageShell className="h-full overflow-y-auto" data-testid="visitors-responsive-shell">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight" data-testid="visitors-page-heading">
-          Contacts
-        </h1>
-        <p className="text-muted-foreground">
-          Browse and inspect contacts in your active workspace.
-        </p>
+  const toolbar = (
+    <>
+      <div className="relative w-full max-w-xl flex-1">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Search by name, email, external user ID, contact ID, or readable ID"
+          aria-label="Search contacts"
+          className="pl-9"
+          data-testid="visitors-search-input"
+        />
       </div>
-
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="relative flex-1 max-w-xl">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search by name, email, external user ID, contact ID, or readable ID"
-            className="pl-10"
-            data-testid="visitors-search-input"
-          />
-        </div>
-        <select
-          value={presenceFilter}
-          onChange={(event) => setPresenceFilter(event.target.value as PresenceFilter)}
-          className="h-10 rounded-md border bg-background px-3 text-sm"
-          data-testid="visitors-presence-filter"
-        >
-          <option value="all">All</option>
-          <option value="online">Online</option>
-          <option value="offline">Offline</option>
-        </select>
-      </div>
-
-      <p className="text-xs text-muted-foreground" data-testid="visitors-search-help">
-        Search supports name, email, external user ID, internal contact ID, and readable contact ID.
-      </p>
-
-      <p className="text-sm text-muted-foreground" data-testid="visitors-results-meta">
-        {isLoading ? "Loading contacts..." : `${pageMeta.from}-${pageMeta.to} of ${pageMeta.total}`}
-      </p>
-
-      {isLoading ? (
-        <Card className="p-6 text-muted-foreground" data-testid="visitors-loading-state">
-          Loading contacts...
-        </Card>
-      ) : isUnauthenticated ? (
-        <Card className="p-6" data-testid="visitors-error-state">
-          <p className="font-medium">Sign in required</p>
-          <p className="text-sm text-muted-foreground mt-1">Authenticate to access contact data.</p>
-        </Card>
-      ) : isPermissionDenied ? (
-        <Card className="p-6" data-testid="visitors-error-state">
-          <p className="font-medium">Permission denied</p>
-          <p className="text-sm text-muted-foreground mt-1">
-            Your account does not have permission to read contacts.
-          </p>
-        </Card>
-      ) : visitors.length === 0 ? (
-        <Card className="p-10 text-center text-muted-foreground" data-testid="visitors-empty-state">
-          <UserRound className="h-10 w-10 mx-auto mb-3 opacity-60" />
-          <p className="font-medium text-foreground">No contacts found</p>
-          <p className="text-sm mt-1">Adjust your search or wait for new contact activity.</p>
-        </Card>
-      ) : (
-        <Card className="divide-y" data-testid="visitors-list">
-          {visitors.map((visitor) => (
-            <Link
-              key={visitor._id}
-              href={`/contacts/${visitor._id}`}
-              className="flex items-center justify-between gap-4 p-4 hover:bg-muted/50 transition-colors"
-              data-testid={`visitors-row-${visitor._id}`}
+      <div
+        className="inline-flex items-center gap-0.5 rounded-full border border-border/50 bg-surface-2/90 p-1 shadow-[inset_0_1px_2px_rgb(0_0_0/0.28)]"
+        role="group"
+        aria-label="Filter by presence"
+        data-testid="visitors-presence-filter"
+      >
+        {PRESENCE_FILTERS.map((option) => {
+          const active = presenceFilter === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setPresenceFilter(option.value)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-[color,background-color,border-color,box-shadow] duration-150",
+                active
+                  ? "border-primary/50 bg-background text-foreground shadow-[0_0_16px_-6px_rgb(92_225_230/0.75),inset_0_1px_0_rgb(255_255_255/0.08)] ring-1 ring-primary/40"
+                  : "border-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"
+              )}
             >
-              <div className="min-w-0">
-                <p className="font-medium truncate" data-testid={`visitors-name-${visitor._id}`}>
-                  {formatVisitorIdentityLabel({
-                    visitorId: visitor._id,
-                    readableId: visitor.readableId,
-                    name: visitor.name,
-                    email: visitor.email,
-                  })}
-                </p>
-                <p
-                  className="text-sm text-muted-foreground truncate"
-                  data-testid={`visitors-email-${visitor._id}`}
-                >
-                  {formatVisitorEmailLabel({
-                    visitorId: visitor._id,
-                    readableId: visitor.readableId,
-                    email: visitor.email,
-                  })}
-                </p>
-                <p className="text-xs text-muted-foreground truncate">
-                  External ID: {visitor.externalUserId || "Unknown"}
-                </p>
-              </div>
-              <div className="text-right">
-                <span
-                  className="inline-flex items-center gap-1 text-xs"
-                  data-testid={`visitors-presence-${visitor._id}`}
-                >
-                  <Circle
-                    className={`h-2 w-2 ${
-                      visitor.isOnline
-                        ? "fill-green-500 text-green-700"
-                        : "fill-gray-300 text-gray-300"
-                    }`}
-                  />
-                  {visitor.isOnline ? "Online" : "Offline"}
-                </span>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Last active: {formatLastActive(visitor.lastActiveAt)}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </Card>
-      )}
+              {active ? <span aria-hidden="true" className="glow-dot-ai" /> : null}
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
 
-      <div className="flex items-center justify-end gap-2">
+  const footer = (
+    <>
+      {isLoading ? (
+        <Skeleton className="h-3 w-24" data-testid="visitors-results-meta" />
+      ) : (
+        <span className="font-mono tabular-nums" data-testid="visitors-results-meta">
+          {`${pageMeta.from}-${pageMeta.to} of ${pageMeta.total}`}
+        </span>
+      )}
+      <div className="flex items-center gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -210,6 +269,173 @@ function VisitorsContent(): React.JSX.Element | null {
           Next
         </Button>
       </div>
+    </>
+  );
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground" data-testid="visitors-search-help">
+        Search supports name, email, external user ID, internal contact ID, and readable contact ID.
+      </p>
+
+      {isUnauthenticated ? (
+        <Alert variant="warning" data-testid="visitors-error-state">
+          <AlertTitle>Sign in required</AlertTitle>
+          <AlertDescription>Authenticate to access contact data.</AlertDescription>
+        </Alert>
+      ) : isPermissionDenied ? (
+        <Alert variant="destructive" data-testid="visitors-error-state">
+          <AlertTitle>Permission denied</AlertTitle>
+          <AlertDescription>
+            Your account does not have permission to read contacts.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <DataTableShell toolbar={toolbar} footer={footer}>
+          {isLoading ? (
+            <div data-testid="visitors-loading-state">
+              <SkeletonRows rows={6} className="rounded-none border-transparent shadow-none" />
+            </div>
+          ) : visitors.length === 0 ? (
+            <div className="p-4" data-testid="visitors-empty-state">
+              <EmptyState
+                icon={<UserRound />}
+                title="No contacts found"
+                description="Adjust your search or wait for new contact activity."
+              />
+            </div>
+          ) : (
+            <table data-testid="visitors-list">
+              <thead>
+                <tr>
+                  <th>Contact</th>
+                  <th>External ID</th>
+                  <th>Presence</th>
+                  <th className="text-right">Last active</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visitors.map((visitor) => (
+                  <tr
+                    key={visitor._id}
+                    data-testid={`visitors-row-${visitor._id}`}
+                    className="group terminal-card-interactive"
+                  >
+                    <td className="max-w-[22rem]">
+                      <div className="flex items-center gap-2.5">
+                        <ContactMonogram
+                          name={visitor.name}
+                          email={visitor.email}
+                          online={visitor.isOnline}
+                        />
+                        <Link href={`/contacts/${visitor._id}`} className="min-w-0 flex-1">
+                          <span
+                            className="block truncate font-medium hover:underline"
+                            data-testid={`visitors-name-${visitor._id}`}
+                          >
+                            {formatVisitorIdentityLabel({
+                              visitorId: visitor._id,
+                              readableId: visitor.readableId,
+                              name: visitor.name,
+                              email: visitor.email,
+                            })}
+                          </span>
+                          <span
+                            className="block truncate text-xs text-muted-foreground"
+                            data-testid={`visitors-email-${visitor._id}`}
+                          >
+                            {formatVisitorEmailLabel({
+                              visitorId: visitor._id,
+                              readableId: visitor.readableId,
+                              email: visitor.email,
+                            })}
+                          </span>
+                        </Link>
+                        {visitor.email?.trim() ? (
+                          <CopyEmailButton email={visitor.email.trim()} />
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="font-mono text-xs text-muted-foreground">
+                      {visitor.externalUserId || "Unknown"}
+                    </td>
+                    <td>
+                      <Badge
+                        variant="status"
+                        dotColor={visitor.isOnline ? "open" : "neutral"}
+                        data-testid={`visitors-presence-${visitor._id}`}
+                      >
+                        {visitor.isOnline ? "Online" : "Offline"}
+                      </Badge>
+                    </td>
+                    <td className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                      {visitor.lastActiveAt ? (
+                        <RelativeTime timestamp={visitor.lastActiveAt} />
+                      ) : (
+                        "Unknown"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </DataTableShell>
+      )}
+    </div>
+  );
+}
+
+function ContactsContent(): React.JSX.Element | null {
+  const { user, activeWorkspace } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { directoryResult } = useVisitorsPageConvex(activeWorkspace?._id);
+  const { segments } = useSegmentsListConvex(activeWorkspace?._id);
+  const peopleCount = directoryResult?.status === "ok" ? directoryResult.totalCount : undefined;
+  const segmentCount = segments?.length;
+
+  if (!user || !activeWorkspace) {
+    return null;
+  }
+
+  const tab: ContactsTab = searchParams.get("tab") === "segments" ? "segments" : "people";
+
+  const handleTabChange = (next: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", next);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  return (
+    <AppPageShell className="h-full overflow-y-auto" data-testid="visitors-responsive-shell">
+      <PageHeader
+        ambient
+        icon={<UserRound />}
+        eyebrow="CONTACTS"
+        title={<span data-testid="visitors-page-heading">Contacts</span>}
+        description="Browse and inspect contacts in your active workspace, and group them into reusable segments."
+      />
+
+      <Tabs value={tab} onValueChange={handleTabChange} className="space-y-5">
+        <TabsList variant="underline">
+          <TabsTrigger value="people">
+            People
+            <CountPill count={peopleCount} />
+          </TabsTrigger>
+          <TabsTrigger value="segments">
+            Segments
+            <CountPill count={segmentCount} />
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="people">
+          <PeopleTab />
+        </TabsContent>
+        <TabsContent value="segments">
+          <SegmentsWorkspace />
+        </TabsContent>
+      </Tabs>
     </AppPageShell>
   );
 }
@@ -217,7 +443,9 @@ function VisitorsContent(): React.JSX.Element | null {
 export default function VisitorsPage(): React.JSX.Element {
   return (
     <AppLayout>
-      <VisitorsContent />
+      <Suspense fallback={null}>
+        <ContactsContent />
+      </Suspense>
     </AppLayout>
   );
 }

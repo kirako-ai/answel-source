@@ -54,7 +54,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "convex/aiAgentPlayground.test.ts"],
     exclude: [...BASE_EXCLUDE, ...convexIntegrationExcludes, ...testAdminSecretExcludes],
     setupFiles: ["tests/setupTestAdminFallback.ts"],
     testTimeout: 30000,

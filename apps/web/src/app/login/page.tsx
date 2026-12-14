@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Alert,
+  AlertDescription,
   Button,
   Card,
   CardContent,
@@ -11,13 +13,14 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Skeleton,
 } from "@answel/ui";
 import { AnswelLogo } from "@/components/AnswelLogo";
 import { useAuthOptional, type OAuthProvider } from "@/contexts/AuthContext";
 import { useBackend } from "@/contexts/BackendContext";
 import { BackendUnavailable } from "@/components/BackendUnavailable";
 import { OAuthSignInButtons } from "@/components/OAuthSignInButtons";
-import { Mail } from "lucide-react";
+import { AlertCircle, Mail } from "lucide-react";
 import {
   mapOAuthSignInError,
   mapOtpSendError,
@@ -28,6 +31,33 @@ import {
 } from "@/lib/authUi";
 
 type EmailCodeStep = "email" | "code";
+
+/** Terminal 2.0 entry canvas: dot grid, top beam and the centered answel mark. */
+function AuthShell({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-12">
+      <div
+        aria-hidden="true"
+        className="terminal-dot-grid pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]"
+      />
+      <div
+        aria-hidden="true"
+        className="terminal-ambient-beam pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem]"
+      />
+      <AnswelLogo className="mb-8 h-7 w-auto text-foreground" />
+      <div className="w-full max-w-md">{children}</div>
+    </div>
+  );
+}
+
+function AuthError({ message }: { message: string }): React.JSX.Element {
+  return (
+    <Alert variant="destructive">
+      <AlertCircle />
+      <AlertDescription className="text-foreground">{message}</AlertDescription>
+    </Alert>
+  );
+}
 
 function LoginForm() {
   const router = useRouter();
@@ -108,21 +138,20 @@ function LoginForm() {
 
   if (emailCodeStep === "code") {
     return (
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-            <Mail className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl">Enter verification code</CardTitle>
+      <Card className="w-full">
+        <CardHeader className="items-center text-center">
+          <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-2/80 text-muted-foreground shadow-[inset_0_1px_0_var(--card-highlight)]">
+            <Mail className="h-[18px] w-[18px]" />
+          </span>
+          <p className="label-mono text-muted-foreground/80">Check your inbox</p>
+          <CardTitle className="text-2xl tracking-[-0.025em]">Enter verification code</CardTitle>
           <CardDescription>
             We sent a 6-digit code to <strong>{email}</strong>
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleVerifyCode} className="space-y-4">
-            {errorMessage && (
-              <div className="p-3 text-sm text-red-600 bg-red-50 rounded-md">{errorMessage}</div>
-            )}
+            {errorMessage && <AuthError message={errorMessage} />}
 
             <div className="space-y-2">
               <Input
@@ -133,7 +162,9 @@ function LoginForm() {
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="000000"
-                className="text-center text-2xl tracking-widest"
+                aria-label="Verification code"
+                autoComplete="one-time-code"
+                className="h-12 text-center font-mono text-2xl tracking-[0.5em]"
                 autoFocus
                 required
               />
@@ -191,17 +222,14 @@ function LoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle className="flex justify-center pb-2">
-          <AnswelLogo className="h-7 w-auto text-foreground" />
-        </CardTitle>
+    <Card className="w-full">
+      <CardHeader className="items-center text-center">
+        <p className="label-mono text-muted-foreground/80">Sign in</p>
+        <CardTitle className="text-2xl tracking-[-0.025em]">Welcome back</CardTitle>
         <CardDescription>Sign in to your account</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {errorMessage && (
-          <div className="p-3 text-sm text-red-600 bg-red-50 rounded-md">{errorMessage}</div>
-        )}
+        {errorMessage && <AuthError message={errorMessage} />}
 
         <OAuthSignInButtons
           onSelect={(provider) => void handleProviderSignIn(provider)}
@@ -210,7 +238,7 @@ function LoginForm() {
 
         <form onSubmit={handleSendCode} className="space-y-4">
           <div className="space-y-2">
-            <label htmlFor="otp-email" className="text-sm font-medium">
+            <label htmlFor="otp-email" className="text-sm font-medium text-foreground">
               Email
             </label>
             <Input
@@ -234,7 +262,10 @@ function LoginForm() {
 
         <div className="text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-primary hover:underline">
+          <Link
+            href="/signup"
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+          >
             Sign up
           </Link>
         </div>
@@ -263,9 +294,18 @@ export default function LoginPage() {
   // Show loading while checking auth
   if (isLoading || (isAuthenticated && isHomeRouteLoading)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="text-muted-foreground">Loading...</div>
-      </div>
+      <AuthShell>
+        <div role="status" aria-label="Loading" className="terminal-card space-y-5 rounded-2xl p-6">
+          <div className="flex flex-col items-center gap-2">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-3 w-48" />
+          </div>
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </AuthShell>
     );
   }
 
@@ -276,17 +316,15 @@ export default function LoginPage() {
 
   if (!activeBackend) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md">
-          <BackendUnavailable />
-        </div>
-      </div>
+      <AuthShell>
+        <BackendUnavailable />
+      </AuthShell>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <AuthShell>
       <LoginForm />
-    </div>
+    </AuthShell>
   );
 }

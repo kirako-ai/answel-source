@@ -24,39 +24,41 @@ export function SurveySettingsTab({
   onDirty,
 }: SurveySettingsTabProps): React.JSX.Element {
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="bg-background rounded-lg border p-4">
-        <label className="block text-sm font-medium mb-4">Display Options</label>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+        <label className="mb-4 block text-sm font-medium text-foreground">Display Options</label>
         <div className="space-y-3">
           {format === "large" && (
-            <label className="flex items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
+                className="h-4 w-4 accent-primary"
                 checked={showProgressBar}
                 onChange={(event) => {
                   setShowProgressBar(event.target.checked);
                   onDirty();
                 }}
               />
-              <span className="text-sm">Show progress bar</span>
+              <span className="text-sm text-foreground">Show progress bar</span>
             </label>
           )}
-          <label className="flex items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-foreground">
             <input
               type="checkbox"
+              className="h-4 w-4 accent-primary"
               checked={showDismissButton}
               onChange={(event) => {
                 setShowDismissButton(event.target.checked);
                 onDirty();
               }}
             />
-            <span className="text-sm">Show dismiss button</span>
+            <span className="text-sm text-foreground">Show dismiss button</span>
           </label>
         </div>
       </div>
 
-      <div className="bg-background rounded-lg border p-4">
-        <label className="block text-sm font-medium mb-2">Description</label>
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+        <label className="mb-2 block text-sm font-medium text-foreground">Description</label>
         <Textarea
           value={description}
           onChange={(event) => {

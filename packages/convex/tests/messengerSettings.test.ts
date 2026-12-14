@@ -48,7 +48,7 @@ describe("messengerSettings", () => {
       workspaceId: testWorkspaceId,
     });
 
-    expect(settings.primaryColor).toBe("#792cd4");
+    expect(settings.primaryColor).toBe("#0a0a0a");
     expect(settings.themeMode).toBe("system");
     expect(settings.launcherPosition).toBe("right");
   });

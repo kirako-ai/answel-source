@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { appConfirm } from "@/lib/appConfirm";
 import { AppLayout } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
-import { Button, Input } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, Input, Textarea } from "@answel/ui";
 import { ArrowLeft, Save, Send, Eye, BarChart3, Pause, Play } from "lucide-react";
 import { getErrorMessage } from "@answel/web-shared";
 import Link from "next/link";
@@ -108,8 +108,8 @@ function EmailCampaignEditor() {
     return (
       <div className="p-8">
         <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
+          <div className="h-8 bg-surface-2 rounded w-1/4 mb-4"></div>
+          <div className="h-64 bg-surface-2 rounded"></div>
         </div>
       </div>
     );
@@ -117,35 +117,36 @@ function EmailCampaignEditor() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="border-b bg-background px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-border bg-background/85 px-6 py-4 backdrop-blur">
+        <div className="flex min-w-0 items-center gap-3">
           <Link href="/campaigns">
             <Button variant="ghost" size="sm">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
-          <div>
+          <div className="min-w-0">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={locked}
-              className="text-lg font-semibold border-none p-0 focus:ring-0"
+              className="h-auto border-none bg-transparent p-0 text-lg font-semibold shadow-none focus-visible:ring-0"
               placeholder="Campaign name"
             />
-            <div className="flex items-center gap-2 mt-1">
-              <span
-                className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${
+            <div className="mt-1 flex items-center gap-2">
+              <Badge
+                variant="status"
+                dotColor={
                   campaign.status === "sent"
-                    ? "bg-green-100 text-green-800"
+                    ? "open"
                     : campaign.status === "sending"
-                      ? "bg-primary/10 text-primary"
+                      ? "ai"
                       : campaign.status === "scheduled"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : "bg-gray-100 text-gray-800"
-                }`}
+                        ? "snoozed"
+                        : "neutral"
+                }
               >
                 {preparation ? "preparing" : campaign.status}
-              </span>
+              </Badge>
             </div>
           </div>
         </div>
@@ -184,12 +185,14 @@ function EmailCampaignEditor() {
           <div className="max-w-2xl mx-auto space-y-6">
             {preparation && <EmailCampaignPreparationNotice preparation={preparation} />}
             {(actionError || campaign.lastError) && (
-              <div className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-                {actionError ?? campaign.lastError}
-              </div>
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">
+                  {actionError ?? campaign.lastError}
+                </AlertDescription>
+              </Alert>
             )}
 
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-muted-foreground">
               {sender ? (
                 <>
                   From: {sender.fromName} &lt;{sender.fromEmail}&gt;
@@ -205,7 +208,7 @@ function EmailCampaignEditor() {
 
             <fieldset disabled={locked} className="space-y-6 min-w-0 border-0 p-0 m-0">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Subject Line</label>
+              <label className="label-mono mb-2 block text-muted-foreground">Subject Line</label>
               <Input
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
@@ -215,64 +218,64 @@ function EmailCampaignEditor() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Preview Text</label>
+              <label className="label-mono mb-2 block text-muted-foreground">Preview Text</label>
               <Input
                 value={previewText}
                 onChange={(e) => setPreviewText(e.target.value)}
                 placeholder="Text shown in email preview (optional)"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 This text appears after the subject line in email clients
               </p>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email Content</label>
-              <div className="border rounded-lg overflow-hidden">
-                <div className="bg-gray-50 border-b px-3 py-2 flex gap-2">
+              <label className="label-mono mb-2 block text-muted-foreground">Email Content</label>
+              <div className="overflow-hidden rounded-lg border border-border">
+                <div className="flex gap-2 border-b border-border bg-surface-2 px-3 py-2">
                   <button
-                    className="px-2 py-1 text-sm hover:bg-gray-200 rounded"
+                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
                     onClick={() => setContent(content + "<h1>Heading</h1>")}
                   >
                     H1
                   </button>
                   <button
-                    className="px-2 py-1 text-sm hover:bg-gray-200 rounded"
+                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
                     onClick={() => setContent(content + "<p>Paragraph</p>")}
                   >
                     P
                   </button>
                   <button
-                    className="px-2 py-1 text-sm hover:bg-gray-200 rounded font-bold"
+                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md font-bold"
                     onClick={() => setContent(content + "<strong>Bold</strong>")}
                   >
                     B
                   </button>
                   <button
-                    className="px-2 py-1 text-sm hover:bg-gray-200 rounded"
+                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
                     onClick={() => setContent(content + '<a href="">Link</a>')}
                   >
                     Link
                   </button>
                   <button
-                    className="px-2 py-1 text-sm hover:bg-gray-200 rounded"
+                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
                     onClick={() => setContent(content + "{{user.name}}")}
                   >
                     {"{{name}}"}
                   </button>
                 </div>
-                <textarea
+                <Textarea
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  className="w-full h-64 p-4 font-mono text-sm focus:outline-none resize-none"
+                  className="h-64 resize-none rounded-none border-0 bg-transparent p-4 font-mono text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
                   placeholder="<p>Hello {{user.name}},</p>&#10;&#10;<p>Your email content here...</p>"
                 />
               </div>
             </div>
 
-            <div className="bg-background border rounded-lg p-6">
+            <div className="terminal-card rounded-2xl border border-border p-6">
               <h3 className="font-medium mb-4">Audience Targeting</h3>
-              <p className="text-sm text-gray-500 mb-4">
+              <p className="text-sm text-muted-foreground mb-4">
                 Target specific users based on their properties, custom attributes, or behavior.
               </p>
               <AudienceRuleBuilder
@@ -285,7 +288,7 @@ function EmailCampaignEditor() {
             </fieldset>
 
             {campaign.status !== "draft" && stats && (
-              <div className="bg-background border rounded-lg p-6">
+              <div className="terminal-card rounded-2xl border border-border p-6">
                 <h3 className="font-medium mb-4 flex items-center gap-2">
                   <BarChart3 className="h-5 w-5" />
                   Campaign Analytics
@@ -299,13 +302,13 @@ function EmailCampaignEditor() {
                     { label: "Complaints", value: stats.complained },
                     { label: "Unsubscribed", value: stats.unsubscribed },
                   ].map((item) => (
-                    <div key={item.label} className="text-center p-4 bg-gray-50 rounded-lg">
+                    <div key={item.label} className="rounded-lg border border-border bg-surface-2 p-4 text-center">
                       <div className="text-2xl font-bold">{item.value}</div>
-                      <div className="text-sm text-gray-500">{item.label}</div>
+                      <div className="text-sm text-muted-foreground">{item.label}</div>
                     </div>
                   ))}
                 </div>
-                <p className="mt-4 text-xs text-gray-500">
+                <p className="mt-4 text-xs text-muted-foreground">
                   {stats.pending > 0 && `${stats.pending} waiting to be sent. `}
                   {stats.failed > 0 && `${stats.failed} rejected by the e-mail service. `}
                   {stats.skipped > 0 &&
@@ -318,11 +321,11 @@ function EmailCampaignEditor() {
         </div>
 
         {showPreview && (
-          <div className="w-1/2 border-l bg-gray-100 p-6 overflow-auto">
-            <div className="max-w-lg mx-auto bg-background rounded-lg shadow-lg overflow-hidden">
+          <div className="w-1/2 overflow-auto border-l border-border bg-surface-2 p-6">
+            <div className="mx-auto max-w-lg overflow-hidden rounded-2xl border border-border bg-background">
               <div className="bg-foreground text-background px-4 py-2 text-sm">
                 <div className="font-medium">{subject || "No subject"}</div>
-                <div className="text-gray-400 text-xs">{previewText || "Preview text..."}</div>
+                <div className="text-muted-foreground text-xs">{previewText || "Preview text..."}</div>
               </div>
               <div className="p-6">
                 <div
@@ -331,7 +334,7 @@ function EmailCampaignEditor() {
                     __html: sanitizeHtml(content || "<p>Email content preview</p>"),
                   }}
                 />
-                <p className="mt-8 text-xs text-gray-400">
+                <p className="mt-8 text-xs text-muted-foreground">
                   You received this e-mail from {activeWorkspace?.name}.{" "}
                   <span className="underline">Unsubscribe</span>
                 </p>

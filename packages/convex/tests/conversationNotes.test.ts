@@ -246,6 +246,8 @@ describe("visitor-side code never reads internal notes", () => {
     "publicApi/routes/conversations.ts",
     "publicApi/serializers.ts",
     "schema/inboxNoteTables.ts",
+    // Internal-only demo workspace seeder gated by ALLOW_TEST_DATA; never reachable by visitors
+    "testData/demoWorkspace.ts",
   ]);
 
   function sourceFiles(dir: string): string[] {

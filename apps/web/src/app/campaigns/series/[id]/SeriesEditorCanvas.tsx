@@ -26,14 +26,14 @@ export function SeriesEditorCanvas({
   onSelectBlock,
 }: SeriesEditorCanvasProps): React.JSX.Element {
   return (
-    <div className="flex-1 bg-gray-100 overflow-auto relative">
+    <div className="terminal-dot-grid relative flex-1 overflow-auto bg-background">
       <div className="min-h-full min-w-full p-8" style={{ minHeight: "600px", minWidth: "800px" }}>
         {blocks.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <div className="text-center">
-              <GitBranch className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-              <h3 className="text-lg font-medium mb-2">No blocks yet</h3>
-              <p className="text-gray-500 mb-4">Add blocks from the sidebar to build your series</p>
+              <GitBranch className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+              <h3 className="mb-2 text-lg font-medium text-foreground">No blocks yet</h3>
+              <p className="mb-4 text-muted-foreground">Add blocks from the sidebar to build your series</p>
             </div>
           </div>
         ) : (
@@ -59,13 +59,13 @@ export function SeriesEditorCanvas({
                       y1={y1}
                       x2={x2}
                       y2={y2}
-                      stroke={isSelected ? "rgb(var(--primary))" : "#94a3b8"}
+                      stroke={isSelected ? "rgb(var(--primary))" : "rgb(var(--border-strong))"}
                       strokeWidth={isSelected ? 3 : 2}
                     />
                     <text
                       x={(x1 + x2) / 2}
                       y={(y1 + y2) / 2 - 6}
-                      fill={isSelected ? "rgb(var(--primary))" : "#64748b"}
+                      fill={isSelected ? "rgb(var(--primary))" : "rgb(var(--muted-foreground))"}
                       fontSize="10"
                       textAnchor="middle"
                     >
@@ -80,10 +80,10 @@ export function SeriesEditorCanvas({
               <div
                 key={block._id}
                 onClick={() => onSelectBlock(block._id)}
-                className={`absolute p-4 rounded-lg border-2 cursor-pointer transition-shadow min-w-[180px] ${getSeriesBlockColor(
+                className={`absolute min-w-[180px] cursor-pointer rounded-xl border-2 bg-surface p-4 transition-shadow ${getSeriesBlockColor(
                   block.type
-                )} ${selectedBlockId === block._id ? "ring-2 ring-primary shadow-lg" : "hover:shadow-md"} ${
-                  readinessBlockers.some((issue) => issue.blockId === block._id) ? "border-red-400" : ""
+                )} ${selectedBlockId === block._id ? "ring-2 ring-ring" : "hover:border-border-strong"} ${
+                  readinessBlockers.some((issue) => issue.blockId === block._id) ? "border-status-error" : ""
                 }`}
                 style={{
                   left: block.position.x,
@@ -94,7 +94,7 @@ export function SeriesEditorCanvas({
                   {getSeriesBlockIcon(block.type)}
                   <span className="font-medium capitalize">{block.type}</span>
                 </div>
-                <div className="text-xs text-gray-600">
+                <div className="text-xs text-muted-foreground">
                   {block.type === "wait" && (
                     <span>
                       {block.config.waitDuration as React.ReactNode}{" "}
@@ -115,7 +115,7 @@ export function SeriesEditorCanvas({
                   )}
                 </div>
                 {readinessWarnings.some((issue) => issue.blockId === block._id) && (
-                  <div className="mt-2 text-[10px] text-amber-700">Warning</div>
+                  <div className="mt-2 text-[10px] text-status-snoozed">Warning</div>
                 )}
               </div>
             ))}

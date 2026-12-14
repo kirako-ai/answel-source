@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@answel/ui";
+import { Badge, EmptyState, SettingGroup } from "@answel/ui";
 import { Smartphone } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { formatVisitorIdentityLabel } from "@/lib/visitorIdentity";
@@ -15,67 +15,56 @@ export function MobileDevicesSection({
 
   if (!workspaceId) return null;
 
-  return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-4">
-        <Smartphone className="h-5 w-5" />
-        <h2 className="text-base font-medium">Connected Mobile Devices</h2>
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">
-        Mobile devices with the SDK installed that have registered for push notifications.
-      </p>
+  const statTiles = stats
+    ? [
+        { label: "Total Devices", value: stats.total },
+        { label: "iOS", value: stats.ios },
+        { label: "Android", value: stats.android },
+        { label: "Unique Visitors", value: stats.uniqueVisitors },
+      ]
+    : [];
 
-      {/* Stats */}
+  return (
+    <SettingGroup
+      icon={<Smartphone />}
+      title="Connected Mobile Devices"
+      description="Mobile devices with the SDK installed that have registered for push notifications."
+    >
       {stats && (
-        <div className="grid grid-cols-4 gap-4 mb-6">
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{stats.total}</p>
-            <p className="text-xs text-muted-foreground">Total Devices</p>
-          </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{stats.ios}</p>
-            <p className="text-xs text-muted-foreground">iOS</p>
-          </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{stats.android}</p>
-            <p className="text-xs text-muted-foreground">Android</p>
-          </div>
-          <div className="p-3 bg-muted/50 rounded-lg text-center">
-            <p className="text-2xl font-bold">{stats.uniqueVisitors}</p>
-            <p className="text-xs text-muted-foreground">Unique Visitors</p>
-          </div>
+        <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
+          {statTiles.map((tile) => (
+            <div key={tile.label} className="bg-card px-5 py-4">
+              <p className="font-mono text-2xl font-medium tabular-nums text-foreground">
+                {tile.value}
+              </p>
+              <p className="label-mono mt-1 text-muted-foreground">{tile.label}</p>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Device List */}
       {devices && devices.length > 0 ? (
-        <div className="space-y-2 max-h-64 overflow-y-auto">
+        <div className="max-h-72 divide-y divide-border overflow-y-auto">
           {devices.slice(0, 10).map((device: NonNullable<typeof devices>[number]) => (
             <div
               key={device._id}
-              className="flex items-center justify-between py-2 px-3 bg-muted/30 rounded"
+              className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-foreground/[0.02]"
             >
-              <div className="flex items-center gap-3">
-                <span
-                  className={`text-xs px-2 py-0.5 rounded ${
-                    device.platform === "ios"
-                      ? "bg-primary/10 text-primary"
-                      : "bg-green-100 text-green-700"
-                  }`}
-                >
+              <div className="flex min-w-0 items-center gap-3">
+                <Badge variant={device.platform === "ios" ? "ai" : "open"}>
                   {device.platform.toUpperCase()}
-                </span>
+                </Badge>
                 {device.provider && (
-                  <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground font-mono">
+                  <Badge variant="secondary" className="font-mono">
                     {device.provider === "apns" && device.apnsEnvironment
                       ? `APNs (${device.apnsEnvironment})`
                       : device.provider === "apns"
                         ? "APNs"
                         : device.provider.toUpperCase()}
-                  </span>
+                  </Badge>
                 )}
-                <div>
-                  <p className="text-sm font-medium">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">
                     {formatVisitorIdentityLabel({
                       visitorId: device.visitorId,
                       readableId: device.visitorReadableId,
@@ -88,22 +77,25 @@ export function MobileDevicesSection({
                   </p>
                 </div>
               </div>
-              <code className="text-xs text-muted-foreground truncate max-w-[120px]">
+              <code className="max-w-[120px] shrink-0 truncate font-mono text-xs text-muted-foreground">
                 {device.token.slice(0, 20)}...
               </code>
             </div>
           ))}
           {devices.length > 10 && (
-            <p className="text-xs text-muted-foreground text-center py-2">
+            <p className="px-5 py-2 text-center text-xs text-muted-foreground">
               And {devices.length - 10} more devices...
             </p>
           )}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground italic text-center py-4">
-          No mobile devices connected yet. Install the SDK in your app to see connected devices.
-        </p>
+        <EmptyState
+          icon={<Smartphone />}
+          title="No mobile devices connected yet."
+          description="Install the SDK in your app to see connected devices."
+          className="border-0"
+        />
       )}
-    </Card>
+    </SettingGroup>
   );
 }

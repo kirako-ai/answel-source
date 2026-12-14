@@ -7,16 +7,11 @@ import {
 
 async function openSettingsReady(page: import("@playwright/test").Page): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    await gotoWithAuthRecovery(page, "/settings");
+    await gotoWithAuthRecovery(page, "/settings?section=messenger");
 
-    const toggle = page.getByTestId("settings-section-toggle-messenger-customization");
-    const sectionReady = await toggle.isVisible({ timeout: 6000 }).catch(() => false);
+    const sectionContent = page.locator("#messenger-customization");
+    const sectionReady = await sectionContent.isVisible({ timeout: 8000 }).catch(() => false);
     if (sectionReady) {
-      const sectionContent = page.locator("#messenger-customization-content");
-      if (!(await sectionContent.isVisible().catch(() => false))) {
-        await toggle.click();
-      }
-      await expect(sectionContent).toBeVisible({ timeout: 15000 });
       return;
     }
 
@@ -26,7 +21,7 @@ async function openSettingsReady(page: import("@playwright/test").Page): Promise
     }
   }
 
-  await expect(page.locator("#messenger-customization-content")).toBeVisible({
+  await expect(page.locator("#messenger-customization")).toBeVisible({
     timeout: 15000,
   });
 }
@@ -35,7 +30,7 @@ test.describe("Web Admin - Messenger Settings", () => {
   test.describe.configure({ timeout: 120000 });
 
   // Auth is handled by global setup via storageState in playwright.config.ts
-  // Messenger Customization is an inline Card section on /settings
+  // Messenger Customization lives under /settings?section=messenger
   test.beforeAll(async () => {
     await refreshAuthState();
   });
@@ -59,7 +54,7 @@ test.describe("Web Admin - Messenger Settings", () => {
     await openSettingsReady(page);
 
     // Primary Color and Header Color input[type='color'] elements exist
-    const colorInputs = page.locator("#messenger-customization-content input[type='color']");
+    const colorInputs = page.locator("#messenger-customization input[type='color']");
     await expect(colorInputs.first()).toBeVisible({ timeout: 5000 });
   });
 
@@ -68,7 +63,7 @@ test.describe("Web Admin - Messenger Settings", () => {
 
     // Welcome Message textarea
     const welcomeTextarea = page
-      .locator("#messenger-customization-content textarea")
+      .locator("#messenger-customization textarea")
       .filter({ hasText: /./i })
       .first()
       .or(page.getByPlaceholder(/how can we help/i));
@@ -79,7 +74,7 @@ test.describe("Web Admin - Messenger Settings", () => {
     await openSettingsReady(page);
 
     const saveButton = page
-      .locator("#messenger-customization-content")
+      .locator("#messenger-customization")
       .getByRole("button", { name: /save messenger settings/i });
     await expect(saveButton).toBeVisible({ timeout: 15000 });
     await saveButton.click();

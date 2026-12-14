@@ -2,12 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { cn } from "@answel/ui";
 
 const DEFAULT_COMPACT_BREAKPOINT = 1024;
-
-function joinClasses(...values: Array<string | undefined | false>): string {
-  return values.filter(Boolean).join(" ");
-}
 
 export interface ResponsivePageShellProps {
   children: React.ReactNode;
@@ -22,7 +19,7 @@ export function ResponsivePageShell({
 }: ResponsivePageShellProps): React.JSX.Element {
   return (
     <div
-      className={joinClasses(
+      className={cn(
         "h-full min-h-0 flex flex-col gap-4 sm:gap-6 overflow-hidden px-4 py-4 sm:px-6 sm:py-6",
         className
       )}
@@ -46,7 +43,7 @@ export function ResponsivePrimaryRegion({
 }: ResponsiveRegionProps): React.JSX.Element {
   return (
     <section
-      className={joinClasses("min-h-0 min-w-0", className)}
+      className={cn("min-h-0 min-w-0", className)}
       data-region="primary"
       data-testid={dataTestId}
     >
@@ -62,7 +59,7 @@ export function ResponsiveSecondaryRegion({
 }: ResponsiveRegionProps): React.JSX.Element {
   return (
     <aside
-      className={joinClasses("min-h-0 min-w-0", className)}
+      className={cn("min-h-0 min-w-0", className)}
       data-region="secondary"
       data-testid={dataTestId}
     >
@@ -160,7 +157,7 @@ export function AdaptiveSecondaryPanel({
       <>
         <div className="fixed inset-0 z-40 bg-black/35" aria-hidden="true" onClick={closePanel} />
         <aside
-          className={joinClasses(
+          className={cn(
             "fixed inset-y-0 right-0 z-50 w-full border-l bg-background shadow-2xl",
             desktopContainerClassName ?? "max-w-md"
           )}
@@ -199,7 +196,7 @@ export function AdaptiveSecondaryPanel({
     <>
       <div className="fixed inset-0 z-40 bg-black/45" aria-hidden="true" onClick={closePanel} />
       <aside
-        className={joinClasses(
+        className={cn(
           "fixed inset-y-0 right-0 z-50 w-full max-w-md border-l bg-background shadow-2xl",
           compactContainerClassName
         )}

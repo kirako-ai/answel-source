@@ -1,6 +1,9 @@
 "use client";
 
+import { Badge, SettingGroup, SettingRow } from "@answel/ui";
+import { KeyRound } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
+import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { useSignedSessionsSettingsConvex } from "./hooks/useSettingsSectionsConvex";
 
 const SESSION_LIFETIME_OPTIONS = [
@@ -28,36 +31,36 @@ export function SignedSessionsSettings({
   };
 
   return (
-    <div className="p-4 border rounded-lg">
-      <div className="mb-3">
-        <h3 className="font-medium">Signed Widget Sessions</h3>
-        <p className="text-sm text-muted-foreground">
-          All widget visitors authenticate via the signed session boot flow.
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        <div>
-          <label className="text-sm font-medium">Session Lifetime</label>
-          <select
-            value={settings?.sessionLifetimeMs ?? 24 * 60 * 60 * 1000}
-            onChange={(event) => handleLifetimeChange(Number(event.target.value))}
-            className="w-full mt-1 px-3 py-2 border rounded-md text-sm bg-background"
-          >
-            {SESSION_LIFETIME_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-muted-foreground mt-1">
-            Sessions are automatically refreshed before expiry. Shorter lifetimes are more secure.
-          </p>
-        </div>
-        <div className="p-3 bg-green-50 border border-green-200 rounded text-sm text-green-800">
-          Signed sessions are always active. Widget visitors authenticate via the boot flow.
-        </div>
-      </div>
-    </div>
+    <SettingGroup
+      headingLevel={3}
+      icon={<KeyRound />}
+      title="Signed Widget Sessions"
+      description="All widget visitors authenticate via the signed session boot flow."
+      badge={
+        <Badge variant="open" dotColor="open">
+          Always on
+        </Badge>
+      }
+    >
+      <SettingRow
+        label="Session Lifetime"
+        htmlFor="signed-session-lifetime"
+        description="Sessions are automatically refreshed before expiry. Shorter lifetimes are more secure."
+      >
+        <NativeSelect
+          id="signed-session-lifetime"
+          value={settings?.sessionLifetimeMs ?? 24 * 60 * 60 * 1000}
+          onChange={(event) => handleLifetimeChange(Number(event.target.value))}
+          aria-describedby="signed-session-lifetime-description"
+          wrapperClassName="w-full sm:w-48"
+        >
+          {SESSION_LIFETIME_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </SettingRow>
+    </SettingGroup>
   );
 }

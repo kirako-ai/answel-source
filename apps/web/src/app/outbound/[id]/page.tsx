@@ -61,8 +61,8 @@ function MessageBuilderContent() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
           {/* Basic Info */}
-          <div className="bg-background border rounded-lg p-6">
-            <h2 className="text-lg font-semibold mb-4">Basic Info</h2>
+          <div className="terminal-card rounded-2xl border border-border p-6">
+            <h2 className="label-mono mb-4 text-muted-foreground">Basic Info</h2>
             <div>
               <OutboundFieldLabel>Name</OutboundFieldLabel>
               <Input
@@ -74,8 +74,8 @@ function MessageBuilderContent() {
           </div>
 
           {/* Content */}
-          <div className="bg-background border rounded-lg p-6">
-            <h2 className="text-lg font-semibold mb-4">Content</h2>
+          <div className="terminal-card rounded-2xl border border-border p-6">
+            <h2 className="label-mono mb-4 text-muted-foreground">Content</h2>
             <OutboundContentEditor
               messageType={message.type}
               content={content}
@@ -98,9 +98,9 @@ function MessageBuilderContent() {
           />
 
           {/* Audience Targeting */}
-          <div className="bg-background border rounded-lg p-6">
-            <h2 className="text-lg font-semibold mb-4">Audience Targeting</h2>
-            <p className="text-sm text-gray-500 mb-4">
+          <div className="terminal-card rounded-2xl border border-border p-6">
+            <h2 className="label-mono mb-4 text-muted-foreground">Audience Targeting</h2>
+            <p className="mb-4 text-sm text-muted-foreground">
               Target specific users based on their properties, custom attributes, or behavior.
             </p>
             <AudienceRuleBuilder

@@ -592,8 +592,8 @@ const seedMessengerSettings = internalMutation({
 
     if (existing) {
       await ctx.db.patch(existing._id, {
-        primaryColor: args.primaryColor || "#792cd4",
-        backgroundColor: "#792cd4",
+        primaryColor: args.primaryColor || "#0a0a0a",
+        backgroundColor: "#0a0a0a",
         welcomeMessage: args.welcomeMessage || "Hello! How can we help you today?",
         launcherPosition: args.launcherPosition || "right",
         // Back to the default messenger without Home: settings suites may leave
@@ -606,8 +606,8 @@ const seedMessengerSettings = internalMutation({
 
     const settingsId = await ctx.db.insert("messengerSettings", {
       workspaceId: args.workspaceId,
-      primaryColor: args.primaryColor || "#792cd4",
-      backgroundColor: "#792cd4",
+      primaryColor: args.primaryColor || "#0a0a0a",
+      backgroundColor: "#0a0a0a",
       themeMode: "light",
       launcherPosition: args.launcherPosition || "right",
       launcherSideSpacing: 20,

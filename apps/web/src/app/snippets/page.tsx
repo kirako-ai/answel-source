@@ -5,7 +5,21 @@ import { appConfirm } from "@/lib/appConfirm";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
-import { Button, Input } from "@answel/ui";
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Input,
+  PageHeader,
+  Textarea,
+  toast,
+} from "@answel/ui";
 import { Plus, Pencil, Trash2, MessageSquare, Search } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { useSnippetsPageConvex } from "./hooks/useSnippetsPageConvex";
@@ -73,7 +87,7 @@ function SnippetsContent() {
       }
       handleCloseModal();
     } catch (error) {
-      alert(getErrorMessage(error, "Failed to save snippet"));
+      toast.error(getErrorMessage(error, "Failed to save snippet"));
     }
   };
 
@@ -91,133 +105,156 @@ function SnippetsContent() {
   );
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold">Snippets</h1>
-          <p className="text-gray-500">Saved replies for quick responses</p>
-        </div>
-        <Button onClick={() => handleOpenModal()}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Snippet
-        </Button>
-      </div>
+    <div className="space-y-6 p-6 sm:p-8">
+      <PageHeader
+        eyebrow="INBOX"
+        title="Snippets"
+        description="Saved replies for quick responses"
+        actions={
+          <Button onClick={() => handleOpenModal()}>
+            <Plus className="h-4 w-4" />
+            New Snippet
+          </Button>
+        }
+      />
 
-      <div className="flex items-center gap-4 mb-6">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            placeholder="Search snippets..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
+      <div className="relative max-w-sm">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Search snippets..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10"
+        />
       </div>
 
       {filteredSnippets?.length === 0 ? (
-        <div className="text-center py-12 border rounded-lg bg-background">
-          <MessageSquare className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-          <h3 className="text-lg font-medium mb-2">No snippets yet</h3>
-          <p className="text-gray-500 mb-4">Create snippets to speed up your responses</p>
-          <Button onClick={() => handleOpenModal()}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Snippet
-          </Button>
-        </div>
+        <EmptyState
+          icon={<MessageSquare />}
+          title="No snippets yet"
+          description="Create snippets to speed up your responses"
+          action={
+            <Button onClick={() => handleOpenModal()}>
+              <Plus className="h-4 w-4" />
+              Create Snippet
+            </Button>
+          }
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {filteredSnippets?.map((snippet) => (
-            <div
-              key={snippet._id}
-              className="bg-background border rounded-lg p-4 hover:shadow-md transition-shadow"
-            >
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <h3 className="font-medium">{snippet.name}</h3>
+            <div key={snippet._id} className="terminal-card rounded-2xl border border-border p-4">
+              <div className="mb-2 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-medium text-foreground">{snippet.name}</h3>
                   {snippet.shortcut && (
-                    <span className="inline-flex px-2 py-0.5 text-xs font-mono bg-gray-100 rounded mt-1">
+                    <Badge variant="secondary" className="mt-1 font-mono">
                       /{snippet.shortcut}
-                    </span>
+                    </Badge>
                   )}
                 </div>
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => handleOpenModal(snippet)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenModal(snippet)}
+                    aria-label={`Edit ${snippet.name}`}
+                  >
                     <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => handleDelete(snippet._id)}
-                    className="text-red-600 hover:text-red-700"
+                    className="text-destructive hover:text-destructive"
+                    aria-label={`Delete ${snippet.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
-              <p className="text-sm text-gray-600 line-clamp-3">{snippet.content}</p>
+              <p className="line-clamp-3 text-sm text-muted-foreground">{snippet.content}</p>
             </div>
           ))}
         </div>
       )}
 
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-background rounded-lg p-6 w-full max-w-lg">
-            <h2 className="text-xl font-bold mb-4">{editingId ? "Edit Snippet" : "New Snippet"}</h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if (!open) handleCloseModal();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingId ? "Edit Snippet" : "New Snippet"}</DialogTitle>
+            <DialogDescription>Saved replies you can insert from the composer.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-foreground" htmlFor="snippet-name">
+                Name
+              </label>
+              <Input
+                id="snippet-name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="e.g., Greeting"
+                required
+              />
+            </div>
+            <div>
+              <label
+                className="mb-1 block text-sm font-medium text-foreground"
+                htmlFor="snippet-shortcut"
+              >
+                Shortcut (optional)
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">/</span>
                 <Input
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g., Greeting"
-                  required
+                  id="snippet-shortcut"
+                  value={formData.shortcut}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      shortcut: e.target.value.replace(/[^a-z0-9-]/gi, "").toLowerCase(),
+                    })
+                  }
+                  placeholder="greeting"
+                  className="font-mono"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Shortcut (optional)
-                </label>
-                <div className="flex items-center gap-2">
-                  <span className="text-gray-500">/</span>
-                  <Input
-                    value={formData.shortcut}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        shortcut: e.target.value.replace(/[^a-z0-9-]/gi, "").toLowerCase(),
-                      })
-                    }
-                    placeholder="greeting"
-                    className="font-mono"
-                  />
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  Type /{formData.shortcut || "shortcut"} in the composer to insert this snippet
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Content</label>
-                <textarea
-                  value={formData.content}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  placeholder="Hi there! How can I help you today?"
-                  className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                  rows={5}
-                  required
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="outline" onClick={handleCloseModal}>
-                  Cancel
-                </Button>
-                <Button type="submit">{editingId ? "Save Changes" : "Create Snippet"}</Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+              <p className="mt-1 text-xs text-muted-foreground">
+                Type /{formData.shortcut || "shortcut"} in the composer to insert this snippet
+              </p>
+            </div>
+            <div>
+              <label
+                className="mb-1 block text-sm font-medium text-foreground"
+                htmlFor="snippet-content"
+              >
+                Content
+              </label>
+              <Textarea
+                id="snippet-content"
+                value={formData.content}
+                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                placeholder="Hi there! How can I help you today?"
+                className="border-border bg-surface text-foreground"
+                rows={5}
+                required
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={handleCloseModal}>
+                Cancel
+              </Button>
+              <Button type="submit">{editingId ? "Save Changes" : "Create Snippet"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

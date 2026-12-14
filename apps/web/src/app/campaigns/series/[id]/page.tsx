@@ -7,7 +7,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
 import { useAuth } from "@/contexts/AuthContext";
 import type { AudienceRule } from "@/components/AudienceRuleBuilder";
-import { Button, Input } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, Input } from "@answel/ui";
 import { AlertTriangle, ArrowLeft, Pause, Play, Save } from "lucide-react";
 import Link from "next/link";
 import type { Id } from "@answel/convex/dataModel";
@@ -314,8 +314,8 @@ function SeriesEditor() {
     return (
       <div className="p-8">
         <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
+          <div className="h-8 bg-surface-2 rounded w-1/4 mb-4"></div>
+          <div className="h-64 bg-surface-2 rounded"></div>
         </div>
       </div>
     );
@@ -327,38 +327,39 @@ function SeriesEditor() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="border-b bg-background px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-border bg-background/85 px-6 py-4 backdrop-blur">
+        <div className="flex min-w-0 items-center gap-3">
           <Link href="/campaigns">
             <Button variant="ghost" size="sm">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
-          <div>
+          <div className="min-w-0">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="text-lg font-semibold border-none p-0 focus:ring-0"
+              className="h-auto border-none bg-transparent p-0 text-lg font-semibold shadow-none focus-visible:ring-0"
               placeholder="Series name"
             />
-            <div className="flex items-center gap-2 mt-1">
-              <span
-                className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <Badge
+                variant="status"
+                dotColor={
                   seriesData.status === "active"
-                    ? "bg-green-100 text-green-800"
+                    ? "open"
                     : seriesData.status === "paused"
-                      ? "bg-yellow-100 text-yellow-800"
-                      : "bg-gray-100 text-gray-800"
-                }`}
+                      ? "snoozed"
+                      : "neutral"
+                }
               >
                 {seriesData.status}
-              </span>
-              <span className="text-sm text-gray-500">{blocks.length} blocks</span>
+              </Badge>
+              <span className="label-mono text-muted-foreground">{blocks.length} blocks</span>
               {!isReadyForActivation && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                <Badge variant="destructive">
                   <AlertTriangle className="h-3 w-3" />
                   {readinessBlockers.length} blocker{readinessBlockers.length === 1 ? "" : "s"}
-                </span>
+                </Badge>
               )}
             </div>
           </div>
@@ -400,11 +401,15 @@ function SeriesEditor() {
       </div>
 
       {(saveError || settingsError || activationError || connectionError) && (
-        <div className="border-b bg-red-50 px-6 py-3 text-sm text-red-700 space-y-1" role="alert">
-          {saveError && <p>{saveError}</p>}
-          {settingsError && <p>{settingsError}</p>}
-          {activationError && <p>{activationError}</p>}
-          {connectionError && <p>{connectionError}</p>}
+        <div className="border-b border-border px-6 py-3">
+          <Alert variant="destructive" className="space-y-1">
+            <AlertDescription className="space-y-1 text-foreground">
+              {saveError && <p>{saveError}</p>}
+              {settingsError && <p>{settingsError}</p>}
+              {activationError && <p>{activationError}</p>}
+              {connectionError && <p>{connectionError}</p>}
+            </AlertDescription>
+          </Alert>
         </div>
       )}
 

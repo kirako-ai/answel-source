@@ -19,7 +19,7 @@ function billing(overrides: Partial<BillingStatus>): BillingStatus {
     dataDeletionAt: null,
     euroBillingCountries: [],
     seats: { members: 2, pendingInvitations: 0, included: 3, paid: 0 },
-    founder: { current: false, atCheckout: false, remaining: null, total: 100 },
+    founder: { current: false, atCheckout: false, endsAt: null },
     ...overrides,
   };
 }

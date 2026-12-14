@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Eye, Pause, Play, Save } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@answel/ui";
+import { Badge, Button } from "@answel/ui";
 import type { OutboundMessageStatus, OutboundMessageType } from "@answel/types";
 import {
   OutboundMessageTypeIcon,
@@ -27,8 +27,8 @@ export function OutboundEditorHeader({
   onSave,
 }: OutboundEditorHeaderProps) {
   return (
-    <div className="flex items-center justify-between mb-8">
-      <div className="flex items-center gap-4">
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         <Link href="/outbound">
           <Button variant="ghost" size="sm">
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -37,15 +37,15 @@ export function OutboundEditorHeader({
         </Link>
         <div className="flex items-center gap-2">
           <OutboundMessageTypeIcon type={messageType} className="h-5 w-5" />
-          <h1 className="text-2xl font-bold capitalize">{messageType} Message</h1>
+          <h1 className="text-2xl font-semibold capitalize tracking-[-0.01em] text-foreground">
+            {messageType} Message
+          </h1>
         </div>
-        <span
-          className={`px-2 py-1 text-xs font-medium rounded-full ${getOutboundMessageStatusBadgeClass(status)}`}
-        >
+        <Badge variant="outline" className={getOutboundMessageStatusBadgeClass(status)}>
           {status}
-        </span>
+        </Badge>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={onTogglePreview}>
           <Eye className="h-4 w-4 mr-2" />
           {showPreview ? "Hide Preview" : "Preview"}

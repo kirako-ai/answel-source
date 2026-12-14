@@ -336,7 +336,7 @@ export type BillingStatus = {
   dataDeletionAt: number | null;
   euroBillingCountries: string[];
   seats: { members: number; pendingInvitations: number; included: number; paid: number };
-  founder: { current: boolean; atCheckout: boolean; remaining: number | null; total: number };
+  founder: { current: boolean; atCheckout: boolean; endsAt: number | null };
 };
 
 const BILLING_STATUS_QUERY_REF = webQueryRef<WorkspaceArgs, BillingStatus>(

@@ -10,63 +10,61 @@ const columns = [
       { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },
       { href: "/compare", label: "Compare" },
-      { href: "/security", label: "Security" },
-      { href: links.status, label: "Status" },
+      { href: "/docs/mcp", label: "MCP Server" },
+      { href: "/docs/api", label: "REST API" },
+      { href: "/docs/sdks/ios", label: "Mobile SDKs" },
     ],
   },
   {
     title: "Developers",
     items: [
-      { href: "/docs", label: "Docs" },
-      { href: "/docs/api", label: "API reference" },
-      { href: "/docs/mcp", label: "MCP server" },
+      { href: "/docs", label: "Documentation" },
+      { href: "/docs/quickstart", label: "Quickstart" },
+      { href: "/docs/webhooks", label: "Webhooks" },
       { href: links.github, label: "Source code" },
+      { href: links.status, label: "Live status" },
     ],
   },
   {
-    title: "Legal",
+    title: "Trust & Legal",
     items: [
-      { href: "/terms", label: "Terms" },
+      { href: "/security", label: "Security" },
       { href: "/privacy", label: "Privacy" },
-      { href: "/dpa", label: "Data processing" },
+      { href: "/terms", label: "Terms" },
+      { href: "/dpa", label: "DPA" },
       { href: "/subprocessors", label: "Sub-processors" },
       { href: "/legal", label: "Legal notice" },
     ],
-  },
-  {
-    title: "Contact",
-    items: [{ href: links.support, label: links.supportEmail }],
   },
 ];
 
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <div className="site-container grid grid-cols-2 gap-8 py-14 text-sm md:grid-cols-[1.4fr_repeat(4,1fr)]">
-        <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
+      <div className="site-container flex flex-col gap-12 py-14 text-sm md:flex-row md:items-start md:justify-between md:gap-16">
+        <div className="flex max-w-xs flex-col gap-3">
           <Logo className="h-5 self-start" />
-          <p className="text-a-muted">Made by Kirako, Paris.</p>
+          <p className="text-a-muted">Kirako SASU, Paris.</p>
           <div className="mt-2 self-start">
             <ThemeToggle />
           </div>
         </div>
-        {columns.map((column) => (
-          <div key={column.title} className="flex flex-col gap-1">
-            <h2 className="answel-label mb-2">{column.title}</h2>
-            <ul className="flex flex-col">
-              {column.items.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="site-link inline-flex min-h-8 items-center break-all"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <div className="grid flex-1 grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 md:max-w-[760px]">
+          {columns.map((column) => (
+            <div key={column.title} className="flex flex-col gap-1">
+              <h2 className="answel-label mb-2">{column.title}</h2>
+              <ul className="flex flex-col">
+                {column.items.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="site-link inline-flex min-h-8 items-center">
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </div>
       <div className="border-t border-a-line">
         <p className="site-container py-6 text-xs text-a-muted">

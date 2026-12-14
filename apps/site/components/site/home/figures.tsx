@@ -63,10 +63,10 @@ export function FigHandoff() {
 /* Outbound: an email series, trigger to goal, a dot travelling along the line. */
 export function SeriesDiagram() {
   const nodes = [
-    { x: 0, label: "Trigger", value: "user.signed_up" },
+    { x: 0, label: "Trigger", value: "Signed up" },
     { x: 1, label: "Wait", value: "2 days" },
-    { x: 2, label: "Email", value: "Onboarding check-in" },
-    { x: 3, label: "Goal", value: "activated" },
+    { x: 2, label: "Email", value: "Welcome note" },
+    { x: 3, label: "Goal", value: "Activated" },
   ];
   return (
     <div className="relative">

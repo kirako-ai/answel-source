@@ -12,15 +12,10 @@ export function getAssigneeName(person: PersonLike): string {
   return person.name?.trim() || person.email?.trim() || "Former member";
 }
 
+import { getPersonInitials } from "@/lib/personIdentity";
 /** "Alice Martin" gives "AM", "bob@example.com" gives "B". */
 export function getAssigneeInitials(person: PersonLike): string {
-  const name = person.name?.trim();
-  if (name) {
-    const words = name.split(/\s+/).filter(Boolean);
-    const initials = words.length > 1 ? `${words[0][0]}${words[words.length - 1][0]}` : words[0][0];
-    return initials.toUpperCase();
-  }
-  return (person.email?.trim()[0] ?? "?").toUpperCase();
+  return getPersonInitials(person);
 }
 
 /** A read-only member (viewer) cannot reply, so is not offered as an assignee (#180). */

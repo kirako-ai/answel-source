@@ -7,16 +7,11 @@ import {
 
 async function openSettingsReady(page: import("@playwright/test").Page): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    await gotoWithAuthRecovery(page, "/settings");
+    await gotoWithAuthRecovery(page, "/ai-agent?tab=automation");
 
-    const toggle = page.getByTestId("settings-section-toggle-automation");
-    const ready = await toggle.isVisible({ timeout: 6000 }).catch(() => false);
+    const saveButton = page.getByRole("button", { name: /save automation settings/i });
+    const ready = await saveButton.isVisible({ timeout: 8000 }).catch(() => false);
     if (ready) {
-      const sectionContent = page.locator("#automation-content");
-      if (!(await sectionContent.isVisible().catch(() => false))) {
-        await toggle.click();
-      }
-      await expect(sectionContent).toBeVisible({ timeout: 15000 });
       return;
     }
 
@@ -26,14 +21,16 @@ async function openSettingsReady(page: import("@playwright/test").Page): Promise
     }
   }
 
-  await expect(page.locator("#automation-content")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("button", { name: /save automation settings/i })).toBeVisible({
+    timeout: 15000,
+  });
 }
 
 test.describe("Web Admin - Automation Settings", () => {
   test.describe.configure({ timeout: 120000 });
 
   // Auth is handled by global setup via storageState in playwright.config.ts
-  // Automation is an inline Card section on /settings ("Automation & Self-Serve")
+  // Automation lives on /ai-agent?tab=automation
   test.beforeAll(async () => {
     await refreshAuthState();
   });
@@ -45,11 +42,10 @@ test.describe("Web Admin - Automation Settings", () => {
     expect(authed).toBe(true);
   });
 
-  test("should display Automation section on settings page", async ({ page }) => {
+  test("should display Automation section on AI Agent hub", async ({ page }) => {
     await openSettingsReady(page);
 
-    // The Automation section is a Card with h2 heading
-    await expect(page.locator("#automation")).toBeVisible({
+    await expect(page.getByText("Suggest Articles")).toBeVisible({
       timeout: 15000,
     });
   });
@@ -57,7 +53,7 @@ test.describe("Web Admin - Automation Settings", () => {
   test("should display Suggest Articles toggle", async ({ page }) => {
     await openSettingsReady(page);
 
-    await expect(page.locator("#automation-content").getByText("Suggest Articles")).toBeVisible({
+    await expect(page.getByText("Suggest Articles")).toBeVisible({
       timeout: 15000,
     });
   });
@@ -65,7 +61,7 @@ test.describe("Web Admin - Automation Settings", () => {
   test("should display Show Reply Time toggle", async ({ page }) => {
     await openSettingsReady(page);
 
-    await expect(page.locator("#automation-content").getByText("Show Reply Time")).toBeVisible({
+    await expect(page.getByText("Show Reply Time")).toBeVisible({
       timeout: 15000,
     });
   });
@@ -73,7 +69,7 @@ test.describe("Web Admin - Automation Settings", () => {
   test("should display Collect Email toggle", async ({ page }) => {
     await openSettingsReady(page);
 
-    await expect(page.locator("#automation-content").getByText("Collect Email")).toBeVisible({
+    await expect(page.getByText("Collect Email")).toBeVisible({
       timeout: 15000,
     });
   });
@@ -81,9 +77,7 @@ test.describe("Web Admin - Automation Settings", () => {
   test("should save automation settings", async ({ page }) => {
     await openSettingsReady(page);
 
-    const saveButton = page
-      .locator("#automation-content")
-      .getByRole("button", { name: /save automation settings/i });
+    const saveButton = page.getByRole("button", { name: /save automation settings/i });
     await expect(saveButton).toBeVisible({ timeout: 15000 });
     await saveButton.click();
 

@@ -9,7 +9,7 @@ describe("messengerSettingsForm", () => {
       logo: null,
     });
 
-    expect(state.primaryColor).toBe("#792cd4");
+    expect(state.primaryColor).toBe("#0a0a0a");
     expect(state.teamIntroduction).toBe("");
     expect(state.privacyPolicyUrl).toBe("");
     expect(state.logoPreview).toBeNull();

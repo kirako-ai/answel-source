@@ -1,44 +1,24 @@
-// Founder pricing (#63): 19 per month or 190 per year for life, instead of 29 and 290, for the
-// first 100 paying workspaces. A slot is held while the customer is on the Checkout page, and
-// taken for good when Stripe reports the subscription (paid, or running out the trial).
+// Founder pricing (#63, updated 2026-12-14): 19 per month or 190 per year for as long as the
+// subscription stays active, instead of 29 and 290, for any workspace that subscribes on or before
+// December 31, 2026 (23:59 UTC). A Checkout session opened before the deadline holds the offer
+// until the session expires.
 
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { internalMutation, query, type DatabaseReader, type MutationCtx } from "../_generated/server";
+import { internalMutation, query, type MutationCtx } from "../_generated/server";
 import { READ_ONLY_RETENTION_MS, startWorkspaceTrial } from "./access";
-import { FOUNDER_SLOTS, isFounderOfferConfigured } from "./config";
+import {
+  FOUNDER_OFFER_ENDS_AT,
+  isFounderOfferConfigured,
+  isWithinFounderOfferWindow,
+} from "./config";
 
-// Lifetime of a Checkout session that holds a founder slot (Stripe accepts 30 minutes to 24 hours)
+// Lifetime of a Checkout session started near the deadline (Stripe accepts 30 minutes to 24 hours)
 export const FOUNDER_CHECKOUT_TTL_MS = 60 * 60 * 1000;
-// The slot is held a little longer than the Checkout session, so a payment made in its last
-// seconds still finds it
+// Hold the reservation slightly longer than Checkout so a payment in its last seconds still honors it
 const FOUNDER_RESERVATION_MS = FOUNDER_CHECKOUT_TTL_MS + 5 * 60 * 1000;
 
-async function founderSlotsInUse(
-  ctx: { db: DatabaseReader },
-  now: number
-): Promise<{ claimed: number; reserved: number }> {
-  const counter = await ctx.db
-    .query("billingCounters")
-    .withIndex("by_key", (q) => q.eq("key", "founder_slots"))
-    .unique();
-  const reservations = await ctx.db
-    .query("workspaceSubscriptions")
-    .withIndex("by_founder_reserved_until", (q) => q.gt("founderReservedUntil", now))
-    .take(FOUNDER_SLOTS + 1);
-  return { claimed: counter?.value ?? 0, reserved: reservations.length };
-}
-
-/** Founder slots left, counting the ones held by open Checkout sessions. */
-export async function founderSlotsRemaining(
-  ctx: { db: DatabaseReader },
-  now: number
-): Promise<number> {
-  const { claimed, reserved } = await founderSlotsInUse(ctx, now);
-  return Math.max(0, FOUNDER_SLOTS - claimed - reserved);
-}
-
-/** Take a founder slot for good. Called once per workspace, when Stripe reports its subscription. */
+/** Track total founder subscriptions claimed (telemetry only; no slot cap since 2026-12-14). */
 export async function claimFounderSlot(ctx: MutationCtx, now: number): Promise<void> {
   const counter = await ctx.db
     .query("billingCounters")
@@ -75,7 +55,6 @@ export function keepsFounderPrice(
 /** Whether the next Checkout of a workspace would get the founder price. Read-only. */
 export function founderPriceAtCheckout(
   row: Doc<"workspaceSubscriptions"> | null,
-  remaining: number,
   now: number
 ): boolean {
   if (!isFounderOfferConfigured()) {
@@ -87,12 +66,12 @@ export function founderPriceAtCheckout(
   if (row?.founderReservedUntil !== undefined && row.founderReservedUntil > now) {
     return true;
   }
-  return remaining > 0;
+  return isWithinFounderOfferWindow(now);
 }
 
 /**
  * Choose the base price of a new Checkout session: the founder price when the workspace keeps
- * it, or when a slot is free (the slot is then held until the session expires).
+ * it, or while the founder offer window is open (through Dec 31, 2026 UTC).
  */
 export const chooseCheckoutPrice = internalMutation({
   args: { workspaceId: v.id("workspaces") },
@@ -107,31 +86,36 @@ export const chooseCheckoutPrice = internalMutation({
       return { founder: false };
     }
     if (row.founderPricing) {
-      // The slot was taken by an earlier subscription: never take a second one
       return { founder: keepsFounderPrice(row, now) };
     }
-    const holdsSlot = row.founderReservedUntil !== undefined && row.founderReservedUntil > now;
-    if (!holdsSlot && (await founderSlotsRemaining(ctx, now)) === 0) {
+    const holdsReservation =
+      row.founderReservedUntil !== undefined && row.founderReservedUntil > now;
+    if (!holdsReservation && !isWithinFounderOfferWindow(now)) {
       return { founder: false };
     }
-    await ctx.db.patch(row._id, { founderReservedUntil: now + FOUNDER_RESERVATION_MS, updatedAt: now });
+    await ctx.db.patch(row._id, {
+      founderReservedUntil: now + FOUNDER_RESERVATION_MS,
+      updatedAt: now,
+    });
     return { founder: true };
   },
 });
 
-export type FounderOffer = { available: boolean; total: number; remaining: number };
+export type FounderOffer = { available: boolean; endsAt: number };
 
 /**
- * Founder slots left, public so the answel.com site can show the counter. Readable without
- * signing in, through the Convex HTTP API (`POST /api/query`, path `billing/founder:getFounderOffer`).
+ * Founder offer status, public so answel.com can confirm availability through the Convex HTTP API
+ * (`POST /api/query`, path `billing/founder:getFounderOffer`).
  */
 export const getFounderOffer = query({
   args: {},
-  handler: async (ctx): Promise<FounderOffer> => {
+  handler: async (): Promise<FounderOffer> => {
     if (!isFounderOfferConfigured()) {
-      return { available: false, total: FOUNDER_SLOTS, remaining: 0 };
+      return { available: false, endsAt: FOUNDER_OFFER_ENDS_AT };
     }
-    const remaining = await founderSlotsRemaining(ctx, Date.now());
-    return { available: remaining > 0, total: FOUNDER_SLOTS, remaining };
+    return {
+      available: isWithinFounderOfferWindow(Date.now()),
+      endsAt: FOUNDER_OFFER_ENDS_AT,
+    };
   },
 });

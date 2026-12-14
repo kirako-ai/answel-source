@@ -11,8 +11,8 @@ test.describe("Web Admin - Reports & Analytics", () => {
     await gotoWithAuthRecovery(page, "/reports");
     await expect(page).toHaveURL(/\/reports/, { timeout: 12000 });
 
-    // Reports page has h1 "Reports"
-    await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible({
+    // Reports/Analytics page has h1 "Analytics" (with sr-only "Reports" alias)
+    await expect(page.getByRole("heading", { name: /reports|analytics/i, level: 1 })).toBeVisible({
       timeout: 15000,
     });
   });

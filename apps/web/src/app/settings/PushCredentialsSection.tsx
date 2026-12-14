@@ -1,15 +1,13 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
-import { Button, Card, Input } from "@answel/ui";
+import { Alert, AlertDescription, Badge, Button, Input, SettingGroup, Textarea } from "@answel/ui";
 import { BellRing, ShieldCheck } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
+import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { appConfirm } from "@/lib/appConfirm";
-import {
-  usePushCredentialsConvex,
-  type ApnsEnvironment,
-} from "./hooks/usePushCredentialsConvex";
+import { usePushCredentialsConvex, type ApnsEnvironment } from "./hooks/usePushCredentialsConvex";
 
 function formatDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString(undefined, {
@@ -28,14 +26,8 @@ export function PushCredentialsSection({
 }: {
   workspaceId: Id<"workspaces">;
 }): React.JSX.Element {
-  const {
-    status,
-    saveFcm,
-    saveApns,
-    updateApnsDefaultEnvironment,
-    removeFcm,
-    removeApns,
-  } = usePushCredentialsConvex(workspaceId);
+  const { status, saveFcm, saveApns, updateApnsDefaultEnvironment, removeFcm, removeApns } =
+    usePushCredentialsConvex(workspaceId);
 
   const [showFcmForm, setShowFcmForm] = useState(false);
   const [fcmJson, setFcmJson] = useState("");
@@ -124,8 +116,7 @@ export function PushCredentialsSection({
   const handleRemoveApns = async () => {
     const confirmed = await appConfirm({
       title: "Remove APNs credentials?",
-      message:
-        "Push notifications to native iOS devices stop until a new APNs key is saved.",
+      message: "Push notifications to native iOS devices stop until a new APNs key is saved.",
       confirmText: "Remove",
       destructive: true,
     });
@@ -146,16 +137,16 @@ export function PushCredentialsSection({
 
   if (status === null) {
     return (
-      <Card className="p-6">
-        <div className="flex items-center gap-2 mb-2">
-          <BellRing className="h-5 w-5" />
-          <h2 className="text-base font-medium">Mobile Push Credentials</h2>
+      <SettingGroup icon={<BellRing />} title="Mobile Push Credentials">
+        <div className="px-5 py-4">
+          <Alert variant="warning" role="status">
+            <AlertDescription className="text-foreground" data-testid="push-credentials-denied">
+              Permission denied: managing mobile push credentials needs the integrations settings
+              permission.
+            </AlertDescription>
+          </Alert>
         </div>
-        <p className="text-sm text-muted-foreground" data-testid="push-credentials-denied">
-          Permission denied: managing mobile push credentials needs the integrations settings
-          permission.
-        </p>
-      </Card>
+      </SettingGroup>
     );
   }
 
@@ -166,61 +157,55 @@ export function PushCredentialsSection({
   const apnsFormVisible = !apnsConfigured || showApnsForm;
 
   return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-2">
-        <BellRing className="h-5 w-5" />
-        <h2 className="text-base font-medium">Mobile Push Credentials</h2>
-      </div>
-      <p className="text-sm text-muted-foreground mb-6">
-        Configure your own Firebase and Apple credentials to deliver push notifications directly to
-        apps using the native Android and iOS SDKs. Credentials are encrypted on the server and
-        never displayed again after saving.
-      </p>
-
-      {encryptionUnavailable && (
-        <p
-          className="mb-4 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900"
-          role="alert"
-          data-testid="push-encryption-unconfigured"
-        >
-          Server-side push credential encryption is not configured on this deployment.
-        </p>
-      )}
-
-      {error && (
-        <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          {error}
-        </p>
-      )}
-
-      {feedback && (
-        <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800" role="status">
-          {feedback}
-        </p>
+    <SettingGroup
+      icon={<BellRing />}
+      title="Mobile Push Credentials"
+      description="Configure your own Firebase and Apple credentials to deliver push notifications directly to apps using the native Android and iOS SDKs. Credentials are encrypted on the server and never displayed again after saving."
+    >
+      {(encryptionUnavailable || error || feedback) && (
+        <div className="space-y-2 px-5 py-4">
+          {encryptionUnavailable && (
+            <Alert role="alert" variant="warning" data-testid="push-encryption-unconfigured">
+              <AlertDescription className="text-foreground">
+                Server-side push credential encryption is not configured on this deployment.
+              </AlertDescription>
+            </Alert>
+          )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription className="text-foreground">{error}</AlertDescription>
+            </Alert>
+          )}
+          {feedback && (
+            <Alert variant="success" role="status">
+              <AlertDescription className="text-foreground">{feedback}</AlertDescription>
+            </Alert>
+          )}
+        </div>
       )}
 
       {status === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">Loading...</p>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4 px-5 py-4">
           {/* Android / FCM HTTP v1 */}
-          <div className="rounded-lg border p-4 space-y-4" data-testid="fcm-credentials-card">
+          <div
+            className="space-y-4 rounded-xl border border-border bg-surface-2/30 p-4"
+            data-testid="fcm-credentials-card"
+          >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-medium text-sm">Android — Firebase Cloud Messaging (FCM)</h3>
+                  <h3 className="text-sm font-medium text-foreground">
+                    Android: Firebase Cloud Messaging (FCM)
+                  </h3>
                   {fcmConfigured ? (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800"
-                      data-testid="fcm-configured-badge"
-                    >
-                      <ShieldCheck className="h-3 w-3" />
+                    <Badge variant="open" data-testid="fcm-configured-badge">
+                      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                       Configured
-                    </span>
+                    </Badge>
                   ) : (
-                    <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                      Not configured
-                    </span>
+                    <Badge variant="status">Not configured</Badge>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -256,9 +241,12 @@ export function PushCredentialsSection({
             </div>
 
             {fcmFormVisible && (
-              <div className="space-y-3 border-t pt-4">
+              <div className="space-y-3 border-t border-border pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="fcm-service-account-json" className="text-xs font-medium">
+                  <label
+                    htmlFor="fcm-service-account-json"
+                    className="text-xs font-medium text-foreground"
+                  >
                     Firebase service account JSON
                   </label>
                   <label className="cursor-pointer text-xs text-primary hover:underline">
@@ -272,7 +260,7 @@ export function PushCredentialsSection({
                     />
                   </label>
                 </div>
-                <textarea
+                <Textarea
                   id="fcm-service-account-json"
                   aria-label="Firebase service account JSON"
                   value={fcmJson}
@@ -281,7 +269,7 @@ export function PushCredentialsSection({
                   rows={5}
                   spellCheck={false}
                   disabled={busy !== null || encryptionUnavailable}
-                  className="w-full rounded-md border bg-background px-3 py-2 font-mono text-xs"
+                  className="font-mono text-xs"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">
@@ -301,23 +289,23 @@ export function PushCredentialsSection({
           </div>
 
           {/* iOS / APNs HTTP/2 */}
-          <div className="rounded-lg border p-4 space-y-4" data-testid="apns-credentials-card">
+          <div
+            className="space-y-4 rounded-xl border border-border bg-surface-2/30 p-4"
+            data-testid="apns-credentials-card"
+          >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-medium text-sm">iOS — Apple Push Notification service (APNs)</h3>
+                  <h3 className="text-sm font-medium text-foreground">
+                    iOS: Apple Push Notification service (APNs)
+                  </h3>
                   {apnsConfigured ? (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800"
-                      data-testid="apns-configured-badge"
-                    >
-                      <ShieldCheck className="h-3 w-3" />
+                    <Badge variant="open" data-testid="apns-configured-badge">
+                      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                       Configured
-                    </span>
+                    </Badge>
                   ) : (
-                    <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                      Not configured
-                    </span>
+                    <Badge variant="status">Not configured</Badge>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -355,16 +343,19 @@ export function PushCredentialsSection({
               )}
             </div>
 
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between border-t pt-4">
+            <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <label htmlFor="apns-default-environment" className="text-xs font-medium block">
+                <label
+                  htmlFor="apns-default-environment"
+                  className="block text-xs font-medium text-foreground"
+                >
                   Default APNs environment (fallback)
                 </label>
                 <p className="text-xs text-muted-foreground">
                   Used only for iOS tokens registered without an explicit environment.
                 </p>
               </div>
-              <select
+              <NativeSelect
                 id="apns-default-environment"
                 aria-label="Default APNs environment"
                 value={status.apns.defaultEnvironment}
@@ -372,18 +363,21 @@ export function PushCredentialsSection({
                 onChange={(event) =>
                   void handleEnvironmentChange(event.target.value as ApnsEnvironment)
                 }
-                className="block rounded-md border bg-background px-3 py-1.5 text-sm"
+                wrapperClassName="w-full sm:w-72"
               >
                 <option value="production">Production (App Store &amp; TestFlight)</option>
                 <option value="sandbox">Sandbox (Xcode debug builds)</option>
-              </select>
+              </NativeSelect>
             </div>
 
             {apnsFormVisible && (
-              <div className="space-y-3 border-t pt-4">
+              <div className="space-y-3 border-t border-border pt-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="apns-key-id" className="mb-1 block text-xs font-medium">
+                    <label
+                      htmlFor="apns-key-id"
+                      className="mb-1 block text-xs font-medium text-foreground"
+                    >
                       Key ID
                     </label>
                     <Input
@@ -397,7 +391,10 @@ export function PushCredentialsSection({
                     />
                   </div>
                   <div>
-                    <label htmlFor="apns-team-id" className="mb-1 block text-xs font-medium">
+                    <label
+                      htmlFor="apns-team-id"
+                      className="mb-1 block text-xs font-medium text-foreground"
+                    >
                       Team ID
                     </label>
                     <Input
@@ -411,7 +408,10 @@ export function PushCredentialsSection({
                     />
                   </div>
                   <div>
-                    <label htmlFor="apns-bundle-id" className="mb-1 block text-xs font-medium">
+                    <label
+                      htmlFor="apns-bundle-id"
+                      className="mb-1 block text-xs font-medium text-foreground"
+                    >
                       Bundle ID
                     </label>
                     <Input
@@ -428,7 +428,10 @@ export function PushCredentialsSection({
 
                 <div>
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                    <label htmlFor="apns-private-key" className="text-xs font-medium">
+                    <label
+                      htmlFor="apns-private-key"
+                      className="text-xs font-medium text-foreground"
+                    >
                       APNs Auth Key (.p8)
                     </label>
                     <label className="cursor-pointer text-xs text-primary hover:underline">
@@ -442,7 +445,7 @@ export function PushCredentialsSection({
                       />
                     </label>
                   </div>
-                  <textarea
+                  <Textarea
                     id="apns-private-key"
                     aria-label="APNs private key (.p8)"
                     value={apnsPrivateKey}
@@ -451,7 +454,7 @@ export function PushCredentialsSection({
                     rows={4}
                     spellCheck={false}
                     disabled={busy !== null || encryptionUnavailable}
-                    className="w-full rounded-md border bg-background px-3 py-2 font-mono text-xs"
+                    className="font-mono text-xs"
                   />
                 </div>
 
@@ -480,6 +483,6 @@ export function PushCredentialsSection({
           </div>
         </div>
       )}
-    </Card>
+    </SettingGroup>
   );
 }

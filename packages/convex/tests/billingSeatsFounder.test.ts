@@ -5,7 +5,7 @@ import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { READ_ONLY_RETENTION_MS, startWorkspaceTrial } from "../convex/billing/access";
-import { FOUNDER_SLOTS, extraSeats } from "../convex/billing/config";
+import { FOUNDER_OFFER_ENDS_AT, extraSeats } from "../convex/billing/config";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 
@@ -427,73 +427,93 @@ describe("seats beyond the 3 included", () => {
 });
 
 describe("founder price", () => {
-  it("is offered to the first 100 paying workspaces, then the 101st pays the normal price", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is offered to any paying workspace through Dec 31, 2026 UTC, then ends on Jan 1, 2027", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    vi.setSystemTime(Date.UTC(2026, 11, 14, 18, 0, 0));
+
     const offer = await t.query(api.billing.founder.getFounderOffer, {});
-    expect(offer).toEqual({ available: true, total: FOUNDER_SLOTS, remaining: FOUNDER_SLOTS });
+    expect(offer).toEqual({ available: true, endsAt: FOUNDER_OFFER_ENDS_AT });
 
-    await setFounderSlotsTaken(FOUNDER_SLOTS - 1);
-    const last = await seedWorkspace();
-    let body = await checkout(last);
+    // Even well past 100 founder workspaces, the offer stays open before Dec 31, 2026
+    await setFounderSlotsTaken(250);
+    const beforeDeadline = await seedWorkspace();
+    let body = await checkout(beforeDeadline);
     expect(body.get("line_items[0][price]")).toBe("price_founder_monthly");
-    // The session expires with the slot it holds
     expect(Number(body.get("expires_at"))).toBeGreaterThan(Date.now() / 1000 + 30 * 60);
-    // The slot is held during the checkout
-    expect(await t.query(api.billing.founder.getFounderOffer, {})).toEqual({
-      available: false,
-      total: FOUNDER_SLOTS,
-      remaining: 0,
-    });
 
-    // The 100th pays: the slot is taken for good
     await postSubscriptionEvent(
       "customer.subscription.created",
       subscriptionObject({
         status: "active",
-        workspaceId: last.workspaceId,
+        workspaceId: beforeDeadline.workspaceId,
         items: [{ id: "si_base", price: "price_founder_monthly", quantity: 1 }],
       })
     );
-    expect(await founderSlotsTaken()).toBe(FOUNDER_SLOTS);
-    const row = await getSubscription(last.workspaceId);
+    expect(await founderSlotsTaken()).toBe(251);
+    const row = await getSubscription(beforeDeadline.workspaceId);
     expect(row?.founderPricing).toBe(true);
     expect(row?.founderReservedUntil).toBeUndefined();
-    const lastStatus = await asMember(last).query(api.billing.subscriptions.getBillingStatus, {
-      workspaceId: last.workspaceId,
-    });
-    expect(lastStatus.founder).toMatchObject({ current: true, remaining: 0 });
+    const activeStatus = await asMember(beforeDeadline).query(
+      api.billing.subscriptions.getBillingStatus,
+      { workspaceId: beforeDeadline.workspaceId }
+    );
+    expect(activeStatus.founder).toMatchObject({ current: true, endsAt: FOUNDER_OFFER_ENDS_AT });
 
-    // An update of the same subscription does not take a second slot
+    // An update of the same subscription does not double-count
     await postSubscriptionEvent(
       "customer.subscription.updated",
       subscriptionObject({
         status: "active",
-        workspaceId: last.workspaceId,
+        workspaceId: beforeDeadline.workspaceId,
         items: [{ id: "si_base", price: "price_founder_monthly", quantity: 1 }],
       })
     );
-    expect(await founderSlotsTaken()).toBe(FOUNDER_SLOTS);
+    expect(await founderSlotsTaken()).toBe(251);
 
-    // The 101st pays 29
+    // Once 2027-01-01T00:00:00Z arrives, new workspaces pay the regular price (29)
+    vi.setSystemTime(FOUNDER_OFFER_ENDS_AT);
+    expect(await t.query(api.billing.founder.getFounderOffer, {})).toEqual({
+      available: false,
+      endsAt: FOUNDER_OFFER_ENDS_AT,
+    });
     const late = await seedWorkspace();
     const lateStatus = await asMember(late).query(api.billing.subscriptions.getBillingStatus, {
       workspaceId: late.workspaceId,
     });
-    expect(lateStatus.founder).toMatchObject({ atCheckout: false, remaining: 0 });
+    expect(lateStatus.founder).toMatchObject({ atCheckout: false, endsAt: FOUNDER_OFFER_ENDS_AT });
     body = await checkout(late);
     expect(body.get("line_items[0][price]")).toBe("price_monthly");
     expect(body.get("expires_at")).toBeNull();
   });
 
-  it("frees a held slot when the checkout is abandoned", async () => {
-    await setFounderSlotsTaken(FOUNDER_SLOTS - 1);
+  it("honors a checkout reservation opened just before midnight on Dec 31, 2026 until it expires", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    vi.setSystemTime(FOUNDER_OFFER_ENDS_AT - 10 * 60 * 1000);
     const seed = await seedWorkspace();
     await checkout(seed);
-    expect((await t.query(api.billing.founder.getFounderOffer, {})).remaining).toBe(0);
+
+    // Cross midnight into 2027: the open reservation still qualifies
+    vi.setSystemTime(FOUNDER_OFFER_ENDS_AT + 5 * 60 * 1000);
+    const statusHeld = await asMember(seed).query(api.billing.subscriptions.getBillingStatus, {
+      workspaceId: seed.workspaceId,
+    });
+    expect(statusHeld.founder.atCheckout).toBe(true);
+
+    // Once the reservation expires after the deadline, the offer is gone
     await patchSubscription(seed.workspaceId, { founderReservedUntil: Date.now() - 1000 });
-    expect((await t.query(api.billing.founder.getFounderOffer, {})).remaining).toBe(1);
+    const statusExpired = await asMember(seed).query(api.billing.subscriptions.getBillingStatus, {
+      workspaceId: seed.workspaceId,
+    });
+    expect(statusExpired.founder.atCheckout).toBe(false);
   });
 
-  it("is given back at the new Checkout after an unpaid subscription settled within 90 days", async () => {
+  it("is given back at the new Checkout after an unpaid subscription settled within 90 days, even after Dec 31, 2026", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    vi.setSystemTime(Date.UTC(2026, 11, 20, 12, 0, 0));
     const seed = await seedWorkspace();
     await checkout(seed);
     await postSubscriptionEvent(
@@ -504,7 +524,8 @@ describe("founder price", () => {
         items: [{ id: "si_base", price: "price_founder_monthly", quantity: 1 }],
       })
     );
-    // Stripe ends the subscription after the last failed retry
+    // Move past the Dec 31, 2026 deadline; Stripe ends the subscription after failed retries
+    vi.setSystemTime(Date.UTC(2027, 0, 15, 12, 0, 0));
     await postSubscriptionEvent(
       "customer.subscription.deleted",
       subscriptionObject({
@@ -518,8 +539,6 @@ describe("founder price", () => {
       status: "canceled",
       canceledForNonPayment: true,
     });
-    // Even with every slot taken, the workspace keeps its own
-    await setFounderSlotsTaken(FOUNDER_SLOTS);
     let body = await checkout(seed);
     expect(body.get("line_items[0][price]")).toBe("price_founder_monthly");
 
@@ -532,6 +551,8 @@ describe("founder price", () => {
   });
 
   it("is lost after a cancellation asked by the customer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    vi.setSystemTime(Date.UTC(2026, 11, 20, 12, 0, 0));
     const seed = await seedWorkspace();
     await checkout(seed);
     await postSubscriptionEvent(
@@ -553,7 +574,6 @@ describe("founder price", () => {
     );
     const body = await checkout(seed);
     expect(body.get("line_items[0][price]")).toBe("price_monthly");
-    // The slot stays taken
     expect(await founderSlotsTaken()).toBe(1);
   });
 
@@ -562,8 +582,7 @@ describe("founder price", () => {
     delete process.env.STRIPE_PRICE_ID_FOUNDER_YEARLY;
     expect(await t.query(api.billing.founder.getFounderOffer, {})).toEqual({
       available: false,
-      total: FOUNDER_SLOTS,
-      remaining: 0,
+      endsAt: FOUNDER_OFFER_ENDS_AT,
     });
     const seed = await seedWorkspace();
     const body = await checkout(seed);

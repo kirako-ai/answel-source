@@ -9,12 +9,12 @@ interface OutboundFrequencyPanelProps {
 
 export function OutboundFrequencyPanel({ value, onChange }: OutboundFrequencyPanelProps) {
   return (
-    <div className="bg-background border rounded-lg p-6">
-      <h2 className="text-lg font-semibold mb-4">Frequency</h2>
+    <div className="terminal-card rounded-2xl border border-border bg-surface p-6">
+      <h2 className="mb-4 text-lg font-medium text-foreground">Frequency</h2>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as MessageFrequency)}
-        className="w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+        className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         <option value="once">Once per user</option>
         <option value="once_per_session">Once per session</option>

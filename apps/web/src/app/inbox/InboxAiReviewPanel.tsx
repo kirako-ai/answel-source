@@ -1,9 +1,10 @@
 "use client";
 
 import { resolveArticleSourceId } from "@answel/web-shared";
-import { Button, Card } from "@answel/ui";
+import { Alert, Badge, Button, Card } from "@answel/ui";
 import { ArrowUpRight, Bot } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
+import { formatAiModelLabel } from "@/app/ai-agent/format";
 import { type InboxAiResponse, type InboxConversation } from "./inboxRenderTypes";
 
 interface InboxAiReviewPanelProps {
@@ -41,17 +42,14 @@ export function InboxAiReviewPanel({
           </p>
         ) : !orderedAiResponses || orderedAiResponses.length === 0 ? (
           selectedConversation?.aiWorkflow?.state === "handoff" ? (
-            <div
-              className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3"
-              data-testid="inbox-ai-review-handoff-only"
-            >
-              <p className="text-sm font-medium text-amber-800">
+            <Alert variant="warning" data-testid="inbox-ai-review-handoff-only" className="space-y-2">
+              <p className="text-sm font-medium">
                 Conversation was handed off before an AI response record was stored.
               </p>
-              <p className="text-xs text-amber-800">
+              <p className="text-xs text-muted-foreground">
                 Handoff reason: {getHandoffReasonLabel(selectedConversation.aiWorkflow.handoffReason)}
               </p>
-            </div>
+            </Alert>
           ) : (
             <p className="text-sm text-muted-foreground" data-testid="inbox-ai-review-empty">
               No AI responses in this conversation yet.
@@ -84,14 +82,10 @@ export function InboxAiReviewPanel({
                 data-testid={`inbox-ai-review-entry-${response._id}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
-                      response.handedOff ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
-                    }`}
-                  >
+                  <Badge variant={response.handedOff ? "snoozed" : "ai"}>
                     <Bot className="h-3 w-3" />
                     {response.handedOff ? "AI handoff" : "AI handled"}
-                  </span>
+                  </Badge>
                   <span className="text-xs text-muted-foreground">
                     {new Date(response.createdAt).toLocaleTimeString()}
                   </span>
@@ -116,8 +110,8 @@ export function InboxAiReviewPanel({
                 )}
 
                 {response.handedOff && generatedContext && (
-                  <div className="space-y-1 rounded bg-blue-50 px-2 py-2 text-blue-900">
-                    <p className="text-xs font-medium text-blue-800">
+                  <div className="space-y-1 rounded border border-status-ai/40 bg-status-ai/5 px-2 py-2">
+                    <p className="text-xs font-medium text-status-ai">
                       Generated candidate response (not sent)
                     </p>
                     <p className="text-sm whitespace-pre-wrap">{generatedContext.response}</p>
@@ -125,7 +119,7 @@ export function InboxAiReviewPanel({
                 )}
 
                 {response.handedOff && !generatedContext && (
-                  <p className="rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
+                  <p className="rounded bg-surface-2 px-2 py-1 text-xs text-muted-foreground">
                     {isGenerationFailureHandoff
                       ? "No generated candidate response was produced for this handoff."
                       : "Generated candidate response unavailable for this legacy handoff record."}
@@ -133,19 +127,16 @@ export function InboxAiReviewPanel({
                 )}
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded bg-muted px-2 py-0.5">
+                  <Badge variant="status" dotColor="ai">
                     {confidenceLabel} {Math.round(confidenceValue * 100)}%
-                  </span>
-                  <span className="rounded bg-muted px-2 py-0.5" data-testid={`inbox-ai-review-model-${response._id}`}>
-                    Model {response.model}
-                  </span>
-                  <span className="rounded bg-muted px-2 py-0.5" data-testid={`inbox-ai-review-provider-${response._id}`}>
-                    Provider {response.provider}
-                  </span>
+                  </Badge>
+                  <Badge variant="secondary" data-testid={`inbox-ai-review-model-${response._id}`}>
+                    {formatAiModelLabel(response.model)}
+                  </Badge>
                   {response.feedback && (
-                    <span className="rounded bg-muted px-2 py-0.5">
+                    <Badge variant="secondary">
                       Feedback {response.feedback === "helpful" ? "helpful" : "not helpful"}
-                    </span>
+                    </Badge>
                   )}
                 </div>
 
@@ -163,7 +154,7 @@ export function InboxAiReviewPanel({
                             {articleSourceId ? (
                               <button
                                 type="button"
-                                className="text-blue-700 underline"
+                                className="text-status-ai underline underline-offset-2"
                                 data-testid={`inbox-ai-review-source-link-${response._id}-${index}`}
                                 onClick={() => onOpenArticle(articleSourceId)}
                               >
@@ -184,7 +175,7 @@ export function InboxAiReviewPanel({
                 )}
 
                 {response.handedOff && (
-                  <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">
+                  <p className="rounded border border-status-snoozed/40 bg-status-snoozed/5 px-2 py-1 text-xs text-status-snoozed">
                     Handoff reason:{" "}
                     {getHandoffReasonLabel(
                       response.handoffReason ?? selectedConversation?.aiWorkflow?.handoffReason

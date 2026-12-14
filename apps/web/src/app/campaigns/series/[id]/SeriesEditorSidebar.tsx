@@ -64,14 +64,14 @@ export function SeriesEditorSidebar({
   onFocusIssue,
 }: SeriesEditorSidebarProps): React.JSX.Element {
   return (
-    <div className="w-80 border-r bg-gray-50 p-4 overflow-auto space-y-6">
-      <h3 className="font-medium mb-4">Add Block</h3>
+    <div className="w-80 space-y-6 overflow-auto border-r border-border bg-surface p-4">
+      <h3 className="mb-4 font-medium text-foreground">Add Block</h3>
       <div className="grid grid-cols-2 gap-2">
         {SERIES_BLOCK_TYPES.map((type) => (
           <button
             key={type}
             onClick={() => onAddBlock(type)}
-            className={`p-3 rounded-lg border text-left hover:shadow-sm transition-shadow ${getSeriesBlockColor(type)}`}
+            className={`rounded-lg border p-3 text-left transition-shadow hover:border-border-strong ${getSeriesBlockColor(type)}`}
           >
             <div className="flex items-center gap-2 mb-1">{getSeriesBlockIcon(type)}</div>
             <div className="text-xs font-medium capitalize">{type}</div>
@@ -79,17 +79,17 @@ export function SeriesEditorSidebar({
         ))}
       </div>
 
-      <div className="bg-background rounded-lg border p-4 space-y-3">
-        <h4 className="font-medium flex items-center gap-2">
+      <div className="terminal-card space-y-3 rounded-2xl border border-border bg-surface p-4">
+        <h4 className="flex items-center gap-2 font-medium text-foreground">
           <Link2 className="h-4 w-4" />
           Connections
         </h4>
         <div className="space-y-2">
-          <label className="block text-xs uppercase text-gray-500">From</label>
+          <label className="block text-xs uppercase text-muted-foreground">From</label>
           <select
             value={connectionFromId}
             onChange={(event) => onConnectionFromIdChange(event.target.value)}
-            className="w-full rounded-md border px-3 py-2 text-sm"
+            className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             {blocks.map((block) => (
               <option key={`from-${block._id}`} value={block._id}>
@@ -99,11 +99,11 @@ export function SeriesEditorSidebar({
           </select>
         </div>
         <div className="space-y-2">
-          <label className="block text-xs uppercase text-gray-500">To</label>
+          <label className="block text-xs uppercase text-muted-foreground">To</label>
           <select
             value={connectionToId}
             onChange={(event) => onConnectionToIdChange(event.target.value)}
-            className="w-full rounded-md border px-3 py-2 text-sm"
+            className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             {blocks.map((block) => (
               <option key={`to-${block._id}`} value={block._id}>
@@ -113,11 +113,11 @@ export function SeriesEditorSidebar({
           </select>
         </div>
         <div className="space-y-2">
-          <label className="block text-xs uppercase text-gray-500">Condition</label>
+          <label className="block text-xs uppercase text-muted-foreground">Condition</label>
           <select
             value={connectionCondition}
             onChange={(event) => onConnectionConditionChange(event.target.value as ConnectionCondition)}
-            className="w-full rounded-md border px-3 py-2 text-sm"
+            className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="default">default</option>
             <option value="yes">yes</option>
@@ -130,7 +130,7 @@ export function SeriesEditorSidebar({
         </Button>
 
         <div className="space-y-2">
-          {connections.length === 0 && <p className="text-xs text-gray-500">No connections yet.</p>}
+          {connections.length === 0 && <p className="text-xs text-muted-foreground">No connections yet.</p>}
           {connections.map((connection) => {
             const from = blockMap.get(connection.fromBlockId);
             const to = blockMap.get(connection.toBlockId);
@@ -149,11 +149,11 @@ export function SeriesEditorSidebar({
                 className={`w-full cursor-pointer text-left rounded-md border px-2 py-2 text-xs transition-colors ${
                   selectedConnectionId === connection._id
                     ? "border-primary bg-primary/10"
-                    : "hover:bg-gray-50"
+                    : "border-border hover:bg-surface-2"
                 }`}
               >
                 <div className="font-medium">{(from?.type ?? "?") + " -> " + (to?.type ?? "?")}</div>
-                <div className="flex items-center justify-between mt-1 text-gray-500">
+                <div className="mt-1 flex items-center justify-between text-muted-foreground">
                   <span>branch: {connection.condition ?? "default"}</span>
                   <button
                     type="button"
@@ -161,7 +161,7 @@ export function SeriesEditorSidebar({
                       event.stopPropagation();
                       onDeleteConnection(connection._id);
                     }}
-                    className="rounded p-1 hover:bg-red-100 text-red-600"
+                    className="rounded p-1 text-status-error hover:bg-status-error/10"
                     aria-label="Delete connection"
                   >
                     <X className="h-3 w-3" />
@@ -173,35 +173,35 @@ export function SeriesEditorSidebar({
         </div>
       </div>
 
-      <div className="bg-background rounded-lg border p-4 space-y-3">
-        <h4 className="font-medium">Readiness</h4>
+      <div className="terminal-card space-y-3 rounded-2xl border border-border bg-surface p-4">
+        <h4 className="font-medium text-foreground">Readiness</h4>
         {readinessResult ? (
           <>
             <div className="flex items-center gap-2 text-sm">
               {readinessResult.isReady ? (
                 <>
-                  <CheckCircle2 className="h-4 w-4 text-green-700" />
-                  <span className="text-green-700">Ready for activation</span>
+                  <CheckCircle2 className="h-4 w-4 text-status-open" />
+                  <span className="text-status-open">Ready for activation</span>
                 </>
               ) : (
                 <>
-                  <AlertTriangle className="h-4 w-4 text-red-600" />
-                  <span className="text-red-700">Blocked ({readinessBlockers.length})</span>
+                  <AlertTriangle className="h-4 w-4 text-status-error" />
+                  <span className="text-status-error">Blocked ({readinessBlockers.length})</span>
                 </>
               )}
             </div>
 
             {readinessBlockers.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs uppercase text-red-700">Blockers</p>
+                <p className="text-xs uppercase text-status-error">Blockers</p>
                 {readinessBlockers.map((issue, index) => (
                   <button
                     key={`blocker-${issue.code}-${index}`}
-                    className="w-full rounded-md border border-red-200 bg-red-50 px-2 py-2 text-left text-xs"
+                    className="w-full rounded-lg border border-status-error/40 bg-status-error/5 px-2 py-2 text-left text-xs"
                     onClick={() => onFocusIssue(issue)}
                   >
-                    <p className="font-medium text-red-700">{issue.message}</p>
-                    <p className="text-red-600">{issue.remediation}</p>
+                    <p className="font-medium text-foreground">{issue.message}</p>
+                    <p className="text-muted-foreground">{issue.remediation}</p>
                   </button>
                 ))}
               </div>
@@ -209,59 +209,59 @@ export function SeriesEditorSidebar({
 
             {readinessWarnings.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs uppercase text-amber-700">Warnings</p>
+                <p className="text-xs uppercase text-status-snoozed">Warnings</p>
                 {readinessWarnings.map((issue, index) => (
                   <button
                     key={`warning-${issue.code}-${index}`}
-                    className="w-full rounded-md border border-amber-200 bg-amber-50 px-2 py-2 text-left text-xs"
+                    className="w-full rounded-lg border border-status-snoozed/40 bg-status-snoozed/5 px-2 py-2 text-left text-xs"
                     onClick={() => onFocusIssue(issue)}
                   >
-                    <p className="font-medium text-amber-700">{issue.message}</p>
-                    <p className="text-amber-700">{issue.remediation}</p>
+                    <p className="font-medium text-foreground">{issue.message}</p>
+                    <p className="text-muted-foreground">{issue.remediation}</p>
                   </button>
                 ))}
               </div>
             )}
           </>
         ) : (
-          <p className="text-xs text-gray-500">Computing readiness…</p>
+          <p className="text-xs text-muted-foreground">Computing readiness…</p>
         )}
       </div>
 
       {stats && (
-        <div className="mt-6 bg-background rounded-lg p-4 border">
-          <h4 className="font-medium mb-3 flex items-center gap-2">
+        <div className="terminal-card mt-6 rounded-2xl border border-border bg-surface p-4">
+          <h4 className="mb-3 flex items-center gap-2 font-medium text-foreground">
             <BarChart3 className="h-4 w-4" />
             Analytics
           </h4>
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-500">Entered</span>
-              <span className="font-medium">{stats.total}</span>
+              <span className="text-muted-foreground">Entered</span>
+              <span className="font-medium text-foreground">{stats.total}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Active</span>
-              <span className="font-medium">{stats.active}</span>
+              <span className="text-muted-foreground">Active</span>
+              <span className="font-medium text-foreground">{stats.active}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Waiting</span>
-              <span className="font-medium">{stats.waiting}</span>
+              <span className="text-muted-foreground">Waiting</span>
+              <span className="font-medium text-foreground">{stats.waiting}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Completed</span>
-              <span className="font-medium">{stats.completed}</span>
+              <span className="text-muted-foreground">Completed</span>
+              <span className="font-medium text-foreground">{stats.completed}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Exited</span>
-              <span className="font-medium">{stats.exited}</span>
+              <span className="text-muted-foreground">Exited</span>
+              <span className="font-medium text-foreground">{stats.exited}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Goal Reached</span>
-              <span className="font-medium">{stats.goalReached}</span>
+              <span className="text-muted-foreground">Goal Reached</span>
+              <span className="font-medium text-foreground">{stats.goalReached}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Failed</span>
-              <span className="font-medium">{stats.failed}</span>
+              <span className="text-muted-foreground">Failed</span>
+              <span className="font-medium text-foreground">{stats.failed}</span>
             </div>
           </div>
         </div>

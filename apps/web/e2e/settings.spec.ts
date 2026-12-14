@@ -24,15 +24,15 @@ function getInviteEmailInput(page: import("@playwright/test").Page) {
 async function openTeamMembersSection(page: import("@playwright/test").Page): Promise<void> {
   const sectionContent = page.locator("#team-members-content");
   if (!(await sectionContent.isVisible().catch(() => false))) {
-    await page.getByTestId("settings-section-toggle-team-members").click();
+    await page.getByTestId("settings-nav-link-team-members").click();
   }
   await expect(sectionContent).toBeVisible({ timeout: 15000 });
 }
 
 async function openSignupSection(page: import("@playwright/test").Page): Promise<void> {
-  const sectionContent = page.locator("#signup-auth-content");
+  const sectionContent = page.locator("#signup-auth");
   if (!(await sectionContent.isVisible().catch(() => false))) {
-    await page.getByTestId("settings-section-toggle-signup-auth").click();
+    await page.getByTestId("settings-nav-link-security").click();
   }
   await expect(sectionContent).toBeVisible({ timeout: 15000 });
 }
@@ -40,7 +40,7 @@ async function openSignupSection(page: import("@playwright/test").Page): Promise
 async function openSecuritySection(page: import("@playwright/test").Page): Promise<void> {
   const sectionContent = page.locator("#security-content");
   if (!(await sectionContent.isVisible().catch(() => false))) {
-    await page.getByTestId("settings-section-toggle-security").click();
+    await page.getByTestId("settings-nav-link-security").click();
   }
   await expect(sectionContent).toBeVisible({ timeout: 15000 });
 }

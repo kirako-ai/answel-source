@@ -32,36 +32,38 @@ export function appConfirm(input: AppConfirmInput): Promise<boolean> {
 
   return new Promise<boolean>((resolve) => {
     const overlay = document.createElement("div");
-    overlay.className = "fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4";
+    overlay.className =
+      "fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm";
 
     const dialog = document.createElement("div");
-    dialog.className = "w-full max-w-md rounded-lg bg-white p-6 shadow-xl";
+    dialog.className =
+      "terminal-card w-full max-w-md rounded-2xl border border-border bg-popover p-6 text-popover-foreground shadow-[var(--elevated-shadow)]";
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-label", options.title);
 
     const title = document.createElement("h2");
-    title.className = "mb-2 text-xl font-semibold";
+    title.className = "mb-2 text-base font-semibold tracking-[-0.015em] text-foreground";
     title.textContent = options.title;
 
     const message = document.createElement("p");
-    message.className = "text-sm text-gray-600";
+    message.className = "text-sm leading-relaxed text-muted-foreground";
     message.textContent = options.message;
 
     const actions = document.createElement("div");
-    actions.className = "mt-6 flex justify-end gap-3";
+    actions.className = "mt-6 flex justify-end gap-2";
 
     const cancelButton = document.createElement("button");
     cancelButton.type = "button";
     cancelButton.className =
-      "inline-flex items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50";
+      "inline-flex h-9 items-center justify-center rounded-full border border-border bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
     cancelButton.textContent = options.cancelText;
 
     const confirmButton = document.createElement("button");
     confirmButton.type = "button";
     confirmButton.className = options.destructive
-      ? "inline-flex items-center justify-center rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-      : "inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90";
+      ? "inline-flex h-9 items-center justify-center rounded-full bg-destructive px-4 text-sm font-medium text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      : "inline-flex h-9 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
     confirmButton.textContent = options.confirmText;
 
     actions.append(cancelButton, confirmButton);

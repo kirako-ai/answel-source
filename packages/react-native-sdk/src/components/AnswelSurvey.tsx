@@ -12,7 +12,7 @@ export function AnswelSurvey({
   onDismiss,
   onComplete,
   style,
-  primaryColor = "#792cd4",
+  primaryColor = "#0a0a0a",
 }: AnswelSurveyProps) {
   const controller = useSurveyController({
     survey,

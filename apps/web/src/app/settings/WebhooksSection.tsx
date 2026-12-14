@@ -1,10 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Input } from "@answel/ui";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  SettingGroup,
+  toast,
+  type BadgeDotColor,
+} from "@answel/ui";
 import { Check, Copy, Webhook } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
+import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { appConfirm } from "@/lib/appConfirm";
 import {
   useWebhookDeliveries,
@@ -24,12 +36,17 @@ const STATUS_LABELS: Record<DeliveryStatus, string> = {
   canceled: "Canceled",
 };
 
-const STATUS_CLASSES: Record<DeliveryStatus, string> = {
-  pending: "text-yellow-800",
-  succeeded: "text-green-700",
-  failed: "text-red-700",
-  canceled: "text-muted-foreground",
+const STATUS_DOTS: Record<DeliveryStatus, BadgeDotColor> = {
+  pending: "snoozed",
+  succeeded: "open",
+  failed: "error",
+  canceled: "neutral",
 };
+
+function endpointDot(endpoint: WebhookEndpoint): BadgeDotColor {
+  if (endpoint.status !== "enabled") return "neutral";
+  return endpoint.failingSince ? "snoozed" : "open";
+}
 
 // A pending delivery overdue by this much is stuck and may be sent again (webhooks/catalog.ts)
 const STUCK_AFTER_MS = 10 * 60_000;
@@ -125,6 +142,7 @@ export function WebhooksSection({
       setDescription("");
       setAllEvents(true);
       setSelected([]);
+      toast.success("Webhook created");
     });
 
   const endpointId = (endpoint: WebhookEndpoint) => endpoint.id as Id<"webhookEndpoints">;
@@ -171,6 +189,7 @@ export function WebhooksSection({
       await run(`delete:${endpoint.id}`, async () => {
         await removeEndpoint({ workspaceId, endpointId: endpointId(endpoint) });
         if (logFor === endpoint.id) setLogFor(null);
+        toast.success("Webhook deleted");
       });
     }
   };
@@ -181,6 +200,7 @@ export function WebhooksSection({
         workspaceId,
         deliveryId: delivery.id as Id<"webhookDeliveries">,
       });
+      toast.success("Delivery resent");
     });
 
   const toggleEvent = (type: string) =>
@@ -188,100 +208,125 @@ export function WebhooksSection({
       current.includes(type) ? current.filter((value) => value !== type) : [...current, type]
     );
 
-  const header = (
-    <div className="flex items-center gap-2 mb-2">
-      <Webhook className="h-5 w-5" />
-      <h2 className="text-base font-medium">Webhooks</h2>
-    </div>
-  );
-
   if (settings === null) {
     return (
-      <Card className="p-6">
-        {header}
-        <p className="text-sm text-muted-foreground" data-testid="webhooks-denied">
-          Permission denied: managing webhooks needs the integrations settings permission.
-        </p>
-      </Card>
+      <SettingGroup icon={<Webhook />} title="Webhooks">
+        <div className="px-5 py-4">
+          <Alert variant="warning" role="status">
+            <AlertDescription className="text-foreground" data-testid="webhooks-denied">
+              Permission denied: managing webhooks needs the integrations settings permission.
+            </AlertDescription>
+          </Alert>
+        </div>
+      </SettingGroup>
     );
   }
 
   const endpoints = settings?.endpoints;
   const eventTypes = settings?.eventTypes ?? [];
-  const canCreate =
-    busy === null && url.trim().length > 0 && (allEvents || selected.length > 0);
+  const canCreate = busy === null && url.trim().length > 0 && (allEvents || selected.length > 0);
 
   return (
-    <Card className="p-6">
-      {header}
-      <p className="text-sm text-muted-foreground mb-6">
-        answel sends each event to your server as an HTTPS POST, with the same objects as the API.
-        Every request is signed as{" "}
-        <a
-          href="https://www.standardwebhooks.com"
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          Standard Webhooks
-        </a>{" "}
-        describes: verify the <code className="font-mono text-xs">webhook-signature</code> header
-        with the endpoint&apos;s secret. Failed deliveries are retried for about 45 hours.
-      </p>
-
-      {error && (
-        <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm" role="status">
-          {notice}
-        </p>
+    <SettingGroup
+      icon={<Webhook />}
+      title="Webhooks"
+      description={
+        <>
+          answel sends each event to your server as an HTTPS POST, with the same objects as the API.
+          Every request is signed as{" "}
+          <a
+            href="https://www.standardwebhooks.com"
+            target="_blank"
+            rel="noreferrer"
+            className="text-foreground underline underline-offset-4 hover:text-primary"
+          >
+            Standard Webhooks
+          </a>{" "}
+          describes: verify the{" "}
+          <code className="font-mono text-xs text-foreground">webhook-signature</code> header with
+          the endpoint&apos;s secret. Failed deliveries are retried for about 45 hours.
+        </>
+      }
+    >
+      {(error || notice) && (
+        <div className="space-y-2 px-5 py-4">
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription className="text-foreground">{error}</AlertDescription>
+            </Alert>
+          )}
+          {notice && (
+            <Alert role="status">
+              <AlertDescription className="text-foreground">{notice}</AlertDescription>
+            </Alert>
+          )}
+        </div>
       )}
 
       {secret && (
-        <div className="mb-6 rounded-lg border border-yellow-300 bg-yellow-50 p-4" role="status">
-          <p className="text-sm font-medium text-yellow-900">
-            Copy the signing secret of {secret.url} now. It will not be shown again.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <code
-              className="flex-1 break-all rounded bg-background px-3 py-2 font-mono text-sm"
-              data-testid="new-webhook-secret"
-            >
-              {secret.secret}
-            </code>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(secret.secret).then(() => setCopied(true));
-              }}
-            >
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              <span className="ml-1">{copied ? "Copied" : "Copy"}</span>
+        <div className="px-5 py-4">
+          <Alert variant="warning" role="status">
+            <AlertTitle className="break-all">
+              Copy the signing secret of {secret.url} now. It will not be shown again.
+            </AlertTitle>
+            <div className="mt-3 flex items-center gap-2">
+              <code
+                className="flex-1 break-all rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-foreground"
+                data-testid="new-webhook-secret"
+              >
+                {secret.secret}
+              </code>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void navigator.clipboard.writeText(secret.secret).then(() => setCopied(true));
+                }}
+              >
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                <span>{copied ? "Copied" : "Copy"}</span>
+              </Button>
+            </div>
+            <Button className="mt-3" size="sm" variant="outline" onClick={() => setSecret(null)}>
+              Done
             </Button>
-          </div>
-          <Button className="mt-3" size="sm" variant="outline" onClick={() => setSecret(null)}>
-            Done
-          </Button>
+          </Alert>
         </div>
       )}
 
       {endpoints === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">Loading...</p>
       ) : endpoints.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No webhook endpoints yet.</p>
+        <EmptyState
+          icon={<Webhook />}
+          title="No webhook endpoints yet."
+          description="Add an endpoint below to receive events on your server."
+          className="border-0"
+        />
       ) : (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y divide-border">
           {endpoints.map((endpoint) => (
-            <li key={endpoint.id} className="p-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <li
+              key={endpoint.id}
+              className="px-5 py-4 transition-colors hover:bg-foreground/[0.02]"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <p className="break-all font-mono text-sm">{endpoint.url}</p>
+                  <div className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={
+                        endpointDot(endpoint) === "open"
+                          ? "glow-dot-open"
+                          : endpointDot(endpoint) === "snoozed"
+                            ? "glow-dot-snoozed"
+                            : "h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/70"
+                      }
+                    />
+                    <p className="break-all font-mono text-sm text-foreground">{endpoint.url}</p>
+                  </div>
                   {endpoint.description && (
-                    <p className="text-sm text-muted-foreground">{endpoint.description}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{endpoint.description}</p>
                   )}
                   <p className="mt-1 text-xs text-muted-foreground">
                     {describeEvents(endpoint.events)} · {endpointStatus(endpoint)}
@@ -346,8 +391,8 @@ export function WebhooksSection({
         </ul>
       )}
 
-      <div className="mt-6 space-y-3 border-t pt-6">
-        <h3 className="font-medium">New endpoint</h3>
+      <div className="space-y-3 px-5 py-4">
+        <h3 className="text-sm font-medium text-foreground">New endpoint</h3>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             value={url}
@@ -367,19 +412,21 @@ export function WebhooksSection({
           />
         </div>
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Events</legend>
-          <label className="flex items-center gap-2 text-sm">
+          <legend className="label-mono mb-1 text-muted-foreground">Events</legend>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
             <input
               type="radio"
+              className="h-4 w-4 accent-primary"
               name="webhook-events"
               checked={allEvents}
               onChange={() => setAllEvents(true)}
             />
             All events, including future ones
           </label>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
             <input
               type="radio"
+              className="h-4 w-4 accent-primary"
               name="webhook-events"
               checked={!allEvents}
               onChange={() => setAllEvents(false)}
@@ -387,17 +434,21 @@ export function WebhooksSection({
             Selected events
           </label>
           {!allEvents && (
-            <div className="grid gap-1 pl-6 sm:grid-cols-2">
+            <div className="grid gap-1 rounded-lg border border-border bg-surface-2/40 p-3 sm:grid-cols-2">
               {eventTypes.map((event) => (
-                <label key={event.type} className="flex items-start gap-2 text-sm" title={event.description}>
+                <label
+                  key={event.type}
+                  className="flex cursor-pointer items-start gap-2 rounded-md p-1.5 text-sm transition-colors hover:bg-foreground/[0.03]"
+                  title={event.description}
+                >
                   <input
                     type="checkbox"
-                    className="mt-1"
+                    className="mt-0.5 h-4 w-4 accent-primary"
                     checked={selected.includes(event.type)}
                     onChange={() => toggleEvent(event.type)}
                   />
                   <span>
-                    <span className="font-mono text-xs">{event.type}</span>
+                    <span className="font-mono text-xs text-foreground">{event.type}</span>
                     <span className="block text-xs text-muted-foreground">{event.description}</span>
                   </span>
                 </label>
@@ -412,7 +463,7 @@ export function WebhooksSection({
           {busy === "create" ? "Adding..." : "Add endpoint"}
         </Button>
       </div>
-    </Card>
+    </SettingGroup>
   );
 }
 
@@ -432,7 +483,11 @@ function DeliveryLog({
   const [status, setStatus] = useState<DeliveryStatus | "">("");
   const [eventType, setEventType] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const { results, status: pageStatus, loadMore } = useWebhookDeliveries({
+  const {
+    results,
+    status: pageStatus,
+    loadMore,
+  } = useWebhookDeliveries({
     workspaceId,
     endpointId,
     ...(status ? { status } : {}),
@@ -440,13 +495,13 @@ function DeliveryLog({
   });
 
   return (
-    <div className="mt-3 rounded-md bg-muted/40 p-3">
+    <div className="mt-3 rounded-xl border border-border bg-surface-2/40 p-3">
       <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-        <select
+        <NativeSelect
           aria-label="Delivery status"
           value={status}
           onChange={(event) => setStatus(event.target.value as DeliveryStatus | "")}
-          className="block px-3 py-2 border rounded-md text-sm bg-background"
+          wrapperClassName="sm:w-44"
         >
           <option value="">All statuses</option>
           {(Object.keys(STATUS_LABELS) as DeliveryStatus[]).map((value) => (
@@ -454,12 +509,12 @@ function DeliveryLog({
               {STATUS_LABELS[value]}
             </option>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           aria-label="Event type"
           value={eventType}
           onChange={(event) => setEventType(event.target.value)}
-          className="block px-3 py-2 border rounded-md text-sm bg-background"
+          wrapperClassName="sm:w-56"
         >
           <option value="">All events</option>
           {[...eventTypes, "webhook.test"].map((type) => (
@@ -467,20 +522,21 @@ function DeliveryLog({
               {type}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       {pageStatus === "LoadingFirstPage" ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : results.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">
-          No deliveries in the last 30 days.
-        </p>
+        <p className="text-sm text-muted-foreground italic">No deliveries in the last 30 days.</p>
       ) : (
         <ul className="space-y-1">
           {results.map((delivery) => {
             const last = delivery.attempts[delivery.attempts.length - 1];
             return (
-              <li key={delivery.id} className="rounded border bg-background p-2 text-sm">
+              <li
+                key={delivery.id}
+                className="rounded-lg border border-border bg-surface p-2 text-sm"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -488,14 +544,14 @@ function DeliveryLog({
                     onClick={() => setOpenId(openId === delivery.id ? null : delivery.id)}
                     aria-expanded={openId === delivery.id}
                   >
-                    <span className="font-mono text-xs">{delivery.eventType}</span>
-                    <span className={STATUS_CLASSES[delivery.status]}>
+                    <span className="font-mono text-xs text-foreground">{delivery.eventType}</span>
+                    <Badge variant="status" dotColor={STATUS_DOTS[delivery.status]}>
                       {STATUS_LABELS[delivery.status]}
-                    </span>
+                    </Badge>
                     <span className="text-xs text-muted-foreground">
                       {last?.statusCode ? `HTTP ${last.statusCode} · ` : ""}
-                      {delivery.attempts.length} attempt{delivery.attempts.length === 1 ? "" : "s"} ·{" "}
-                      {formatDateTime(delivery.createdAt)}
+                      {delivery.attempts.length} attempt{delivery.attempts.length === 1 ? "" : "s"}{" "}
+                      · {formatDateTime(delivery.createdAt)}
                     </span>
                   </button>
                   {canResend(delivery, Date.now()) && (
@@ -538,7 +594,7 @@ function DeliveryDetail({
     deliveryId: delivery.id as Id<"webhookDeliveries">,
   });
   return (
-    <div className="mt-2 space-y-2 border-t pt-2">
+    <div className="mt-2 space-y-2 border-t border-border pt-2">
       {delivery.attempts.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {delivery.canceledReason ? `Canceled: ${delivery.canceledReason}` : "Not attempted yet."}
@@ -547,11 +603,12 @@ function DeliveryDetail({
         <ol className="space-y-1 text-xs">
           {delivery.attempts.map((attempt, index) => (
             <li key={attempt.attemptedAt + index}>
-              <span className="font-medium">#{index + 1}</span> {formatDateTime(attempt.attemptedAt)}{" "}
-              · {attempt.statusCode ? `HTTP ${attempt.statusCode}` : "no response"} ·{" "}
+              <span className="font-medium">#{index + 1}</span>{" "}
+              {formatDateTime(attempt.attemptedAt)} ·{" "}
+              {attempt.statusCode ? `HTTP ${attempt.statusCode}` : "no response"} ·{" "}
               {attempt.durationMs} ms{attempt.error ? ` · ${attempt.error}` : ""}
               {attempt.responseBody && (
-                <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2 font-mono">
+                <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-surface-2/60 p-2 font-mono text-foreground">
                   {attempt.responseBody}
                 </pre>
               )}
@@ -568,7 +625,7 @@ function DeliveryDetail({
       {detail === undefined ? (
         <p className="text-xs text-muted-foreground">Loading...</p>
       ) : detail?.body ? (
-        <pre className="max-h-64 overflow-auto rounded bg-muted p-2 font-mono text-xs">
+        <pre className="max-h-64 overflow-auto rounded-md border border-border bg-surface-2/60 p-2 font-mono text-xs text-foreground">
           {detail.body}
         </pre>
       ) : (

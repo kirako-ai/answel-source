@@ -5,9 +5,9 @@ import { HeaderMenu } from "./header-menu";
 
 const nav = [
   { href: "/features", label: "Product" },
-  { href: "/docs", label: "Docs" },
   { href: "/pricing", label: "Pricing" },
   { href: "/compare", label: "Compare" },
+  { href: "/docs", label: "Docs" },
   { href: links.github, label: "Source" },
 ];
 

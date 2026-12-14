@@ -41,6 +41,7 @@ const config: Config = {
         input: token("input"),
         ring: token("ring"),
         background: token("background"),
+        canvas: token("canvas"),
         foreground: token("foreground"),
         surface: {
           DEFAULT: token("surface"),

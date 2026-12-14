@@ -62,6 +62,7 @@ export const get = query({
       _creationTime: workspace._creationTime,
       name: workspace.name,
       createdAt: workspace.createdAt,
+      logoUrl: workspace.logoUrl,
     };
   },
 });
@@ -135,6 +136,166 @@ export const create = authMutation({
     });
 
     return workspaceId;
+  },
+});
+
+const MAX_WORKSPACE_NAME_LENGTH = 100;
+
+export const rename = authMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const membership = await getWorkspaceMembership(ctx, ctx.user._id, args.workspaceId);
+    if (!membership || (membership.role !== "owner" && membership.role !== "admin")) {
+      throw createError(
+        "PERMISSION_DENIED",
+        "Only workspace owners and admins can rename a workspace"
+      );
+    }
+
+    const trimmed = args.name.trim();
+    if (!trimmed) {
+      throw createError("INVALID_INPUT", "Workspace name cannot be empty");
+    }
+    if (trimmed.length > MAX_WORKSPACE_NAME_LENGTH) {
+      throw createError(
+        "INVALID_INPUT",
+        `Workspace name must be ${MAX_WORKSPACE_NAME_LENGTH} characters or less`
+      );
+    }
+
+    const workspace = await ctx.db.get(args.workspaceId);
+    if (!workspace) {
+      throw createError("NOT_FOUND", "Workspace not found");
+    }
+
+    const previousName = workspace.name;
+    if (previousName !== trimmed) {
+      await ctx.db.patch(args.workspaceId, { name: trimmed });
+      await logAudit(ctx, {
+        workspaceId: args.workspaceId,
+        actorId: ctx.user._id,
+        actorType: "user",
+        action: "workspace.settings.changed",
+        resourceType: "workspace",
+        resourceId: String(args.workspaceId),
+        metadata: { previousName, name: trimmed },
+      });
+    }
+
+    return { _id: args.workspaceId, name: trimmed };
+  },
+});
+
+const WORKSPACE_LOGO_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/svg+xml",
+]);
+const MAX_WORKSPACE_LOGO_BYTES = 2 * 1024 * 1024;
+
+async function requireWorkspaceAdmin(
+  ctx: Parameters<typeof getWorkspaceMembership>[0],
+  userId: Parameters<typeof getWorkspaceMembership>[1],
+  workspaceId: Parameters<typeof getWorkspaceMembership>[2]
+) {
+  const membership = await getWorkspaceMembership(ctx, userId, workspaceId);
+  if (!membership || (membership.role !== "owner" && membership.role !== "admin")) {
+    throw createError(
+      "PERMISSION_DENIED",
+      "Only workspace owners and admins can change the workspace logo"
+    );
+  }
+}
+
+export const generateLogoUploadUrl = authMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    await requireWorkspaceAdmin(ctx, ctx.user._id, args.workspaceId);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const updateLogo = authMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    logoStorageId: v.optional(v.id("_storage")),
+    removeLogo: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    await requireWorkspaceAdmin(ctx, ctx.user._id, args.workspaceId);
+
+    const workspace = await ctx.db.get(args.workspaceId);
+    if (!workspace) {
+      throw createError("NOT_FOUND", "Workspace not found");
+    }
+    const previousStorageId = workspace.logoStorageId;
+
+    if (args.removeLogo) {
+      await ctx.db.patch(args.workspaceId, { logoUrl: undefined, logoStorageId: undefined });
+      if (previousStorageId) {
+        await ctx.storage.delete(previousStorageId);
+      }
+      await logAudit(ctx, {
+        workspaceId: args.workspaceId,
+        actorId: ctx.user._id,
+        actorType: "user",
+        action: "workspace.settings.changed",
+        resourceType: "workspace",
+        resourceId: String(args.workspaceId),
+        metadata: { logo: "removed" },
+      });
+      return { _id: args.workspaceId, logoUrl: null };
+    }
+
+    if (!args.logoStorageId) {
+      throw createError("INVALID_INPUT", "A logo file or removeLogo is required");
+    }
+
+    const metadata = await ctx.storage.getMetadata(args.logoStorageId);
+    if (!metadata) {
+      throw createError("NOT_FOUND", "Uploaded file not found");
+    }
+    const mimeType = metadata.contentType ?? "";
+    if (!WORKSPACE_LOGO_MIME_TYPES.has(mimeType)) {
+      await ctx.storage.delete(args.logoStorageId);
+      throw createError(
+        "INVALID_INPUT",
+        "Unsupported image type. Allowed: PNG, JPEG, WEBP, GIF, AVIF, SVG."
+      );
+    }
+    if (metadata.size > MAX_WORKSPACE_LOGO_BYTES) {
+      await ctx.storage.delete(args.logoStorageId);
+      throw createError("INVALID_INPUT", "Logo exceeds 2MB maximum size.");
+    }
+
+    const logoUrl = await ctx.storage.getUrl(args.logoStorageId);
+    if (!logoUrl) {
+      throw createError("NOT_FOUND", "Uploaded file not found");
+    }
+
+    await ctx.db.patch(args.workspaceId, { logoUrl, logoStorageId: args.logoStorageId });
+    if (previousStorageId && previousStorageId !== args.logoStorageId) {
+      await ctx.storage.delete(previousStorageId);
+    }
+    await logAudit(ctx, {
+      workspaceId: args.workspaceId,
+      actorId: ctx.user._id,
+      actorType: "user",
+      action: "workspace.settings.changed",
+      resourceType: "workspace",
+      resourceId: String(args.workspaceId),
+      metadata: { logo: "updated" },
+    });
+
+    return { _id: args.workspaceId, logoUrl };
   },
 });
 

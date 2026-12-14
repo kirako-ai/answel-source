@@ -2,11 +2,22 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Card } from "@answel/ui";
-import { CreditCard } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  SettingGroup,
+  SettingRow,
+  cn,
+  type BadgeDotColor,
+} from "@answel/ui";
+import { AlertTriangle, CheckCircle2, CreditCard, Sparkles } from "lucide-react";
+import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import {
+  useAIAgentSectionConvex,
   useBillingSettingsSectionConvex,
   type BillingInterval,
   type BillingStatus,
@@ -42,7 +53,7 @@ function describeStatus(billing: BillingStatus, now: number): string {
     }
     case "past_due":
       if (billing.access === "full" && billing.readOnlySince !== null) {
-        return `The last payment failed and Stripe will retry it. Update the payment method before ${formatDate(billing.readOnlySince)}, or the workspace becomes read-only and the chat widget is hidden.`;
+        return `The last payment failed and will be retried automatically. Update the payment method before ${formatDate(billing.readOnlySince)}, or the workspace becomes read-only and the chat widget is hidden.`;
       }
       return "The last payment failed. The workspace is read-only and the chat widget is hidden until the payment method is updated.";
     case "trial_expired":
@@ -63,9 +74,153 @@ function describeSeats(billing: BillingStatus): string {
   return `${memberText}: ${included} included seats and ${paid} paid seat${paid === 1 ? "" : "s"}.`;
 }
 
-const OTHER_COUNTRY = "OTHER";
+const STATUS_BADGES: Record<string, { label: string; dot: BadgeDotColor }> = {
+  trialing: { label: "Trial", dot: "ai" },
+  active: { label: "Active", dot: "open" },
+  past_due: { label: "Past due", dot: "error" },
+  trial_expired: { label: "Trial ended", dot: "error" },
+  canceled: { label: "Canceled", dot: "neutral" },
+};
 
-export function countryOptions(euroCountries: readonly string[]): Array<{ value: string; label: string }> {
+const OTHER_COUNTRY = "OTHER";
+const FOUNDER_WINDOW_LABEL = "Dec 31, 2026";
+
+function UsageGauge({
+  label,
+  value,
+  hint,
+  percent,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  percent: number;
+  tone: "cyan" | "amber";
+}): React.JSX.Element {
+  const width = Math.max(0, Math.min(100, percent));
+  return (
+    <div className="rounded-xl border border-border bg-surface-2/40 p-3">
+      <p className="label-mono text-muted-foreground">{label}</p>
+      <p className="mt-2 text-sm font-medium text-foreground">{value}</p>
+      {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}
+      <div
+        className="mt-3 h-1 overflow-hidden rounded-full bg-border/80"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(width)}
+      >
+        <div
+          className={cn(
+            "h-full rounded-full",
+            tone === "amber"
+              ? "bg-status-snoozed shadow-[var(--glow-snoozed)]"
+              : "bg-primary shadow-[var(--glow-tab)]"
+          )}
+          style={{ width: `${width}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function planCardHint(billing: BillingStatus): string {
+  switch (billing.status) {
+    case "trialing":
+      return "Free trial in progress.";
+    case "active":
+      return billing.billingInterval === "year" ? "Yearly plan." : "Monthly plan.";
+    case "past_due":
+      return "The last payment failed.";
+    case "trial_expired":
+      return "The free trial has ended.";
+    case "canceled":
+      return "The subscription has ended.";
+    default:
+      return "No subscription.";
+  }
+}
+
+function founderRateCopy(billing: BillingStatus): string | null {
+  if (billing.founder.current) {
+    return "Founder rate kept while this subscription stays active.";
+  }
+  if (billing.founder.atCheckout) {
+    return `Founder rate open until ${FOUNDER_WINDOW_LABEL}. Kept while the subscription stays active.`;
+  }
+  return null;
+}
+
+function UsageOverview({
+  billing,
+  aiUsage,
+}: {
+  billing: BillingStatus;
+  aiUsage: { responses: number; included: number; quotaReached: boolean } | undefined;
+}): React.JSX.Element {
+  const { members, included, paid } = billing.seats;
+  const seatPercent = included <= 0 ? 0 : Math.min(100, (members / included) * 100);
+  const repliesIncluded = aiUsage?.included ?? 500;
+  const repliesUsed = aiUsage?.responses;
+  const aiPercent =
+    repliesUsed === undefined || repliesIncluded <= 0
+      ? 0
+      : Math.min(100, (repliesUsed / repliesIncluded) * 100);
+  const aiOver =
+    aiUsage?.quotaReached === true || (repliesUsed !== undefined && repliesUsed > repliesIncluded);
+  const founderCopy = founderRateCopy(billing);
+  const statusBadge = STATUS_BADGES[billing.status];
+
+  return (
+    <div
+      className="grid grid-cols-1 gap-3 px-5 pt-4 sm:grid-cols-3"
+      data-testid="billing-usage-overview"
+    >
+      <UsageGauge
+        label="Seats"
+        value={`${members} / ${included} included`}
+        hint={paid > 0 ? `${paid} paid seat${paid === 1 ? "" : "s"}` : undefined}
+        percent={seatPercent}
+        tone={paid > 0 ? "amber" : "cyan"}
+      />
+      <UsageGauge
+        label="AI replies"
+        value={
+          repliesUsed === undefined
+            ? "500 / month included"
+            : `${repliesUsed} / ${repliesIncluded} this month`
+        }
+        percent={aiPercent}
+        tone={aiOver ? "amber" : "cyan"}
+      />
+      <div className="rounded-xl border border-border bg-surface-2/40 p-3">
+        <p className="label-mono text-muted-foreground">Plan</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {statusBadge ? (
+            <Badge variant="status" dotColor={statusBadge.dot}>
+              {statusBadge.label}
+            </Badge>
+          ) : null}
+          {founderCopy ? (
+            <Badge variant="ai">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              Founder rate
+            </Badge>
+          ) : null}
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {founderCopy ?? planCardHint(billing)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function countryOptions(
+  euroCountries: readonly string[]
+): Array<{ value: string; label: string }> {
   const names =
     typeof Intl.DisplayNames === "function"
       ? new Intl.DisplayNames(["en"], { type: "region" })
@@ -83,6 +238,7 @@ export function BillingSettingsSection({
 }): React.JSX.Element | null {
   const { billingStatus, createCheckoutSession, createPortalSession } =
     useBillingSettingsSectionConvex(workspaceId);
+  const { aiUsage } = useAIAgentSectionConvex(workspaceId);
   const searchParams = useSearchParams();
   const checkoutResult = searchParams.get("checkout");
   const [pendingAction, setPendingAction] = useState<BillingInterval | "portal" | null>(null);
@@ -115,110 +271,154 @@ export function BillingSettingsSection({
   const billing = billingStatus;
   const hasLiveSubscription = billing?.status === "active" || billing?.status === "past_due";
   const canSubscribe = Boolean(billing?.canManage && billing.configured && !hasLiveSubscription);
-  const canOpenPortal = Boolean(billing?.canManage && billing.configured && billing.hasBillingAccount);
+  const canOpenPortal = Boolean(
+    billing?.canManage && billing.configured && billing.hasBillingAccount
+  );
+
+  const statusBadge = billing?.enforced ? STATUS_BADGES[billing.status] : undefined;
 
   return (
-    <Card className="p-6" data-testid="billing-settings">
-      <div className="flex items-center gap-2 mb-4">
-        <CreditCard className="h-5 w-5" />
-        <h2 className="text-base font-medium">Billing</h2>
-      </div>
-
+    <SettingGroup
+      icon={<CreditCard />}
+      title="Billing"
+      description="Your answel plan, seats and invoices."
+      badge={
+        statusBadge ? (
+          <Badge variant="status" dotColor={statusBadge.dot}>
+            {statusBadge.label}
+          </Badge>
+        ) : null
+      }
+      data-testid="billing-settings"
+    >
       {checkoutResult === "success" && (
-        <p className="mb-4 rounded bg-green-100 px-3 py-2 text-sm text-green-700">
-          Thank you. Your payment is being confirmed: this page updates as soon as Stripe notifies
-          us.
-        </p>
+        <div className="px-5 py-4">
+          <Alert variant="success" role="status">
+            <CheckCircle2 />
+            <AlertDescription className="text-foreground">
+              Thank you. Your payment is being confirmed: this page updates as soon as confirmation
+              is received.
+            </AlertDescription>
+          </Alert>
+        </div>
       )}
 
       {billing === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading billing status...</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">Loading billing status...</p>
       ) : !billing.enforced ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="px-5 py-4 text-sm text-muted-foreground">
           Billing is not enabled on this deployment. The workspace has full access.
         </p>
       ) : (
-        <div className="space-y-4">
-          <p
-            className={
-              billing.access === "read_only"
-                ? "rounded bg-amber-100 px-3 py-2 text-sm text-amber-800"
-                : "text-sm"
+        <>
+          <UsageOverview billing={billing} aiUsage={aiUsage} />
+          <div className="space-y-3 px-5 py-4">
+            {billing.access === "read_only" ? (
+              <Alert variant="warning">
+                <AlertTriangle />
+                <AlertDescription className="text-foreground">
+                  {describeStatus(billing, Date.now())}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <p className="text-sm text-foreground">{describeStatus(billing, Date.now())}</p>
+            )}
+
+            {billing.access === "read_only" && billing.dataDeletionAt !== null && (
+              <p className="text-sm text-muted-foreground">
+                Without a subscription, the workspace data will be deleted on{" "}
+                {formatDate(billing.dataDeletionAt)}.
+              </p>
+            )}
+          </div>
+
+          <SettingRow
+            label="Plan"
+            description={
+              <>
+                One plan, {billing.seats.included} seats and 500 AI replies included: 29 per month
+                or 290 per year, excluding taxes. Each extra seat is 9 per month or 90 per year. In
+                euros for a billing country in the European Economic Area, Switzerland or the United
+                Kingdom, in US dollars elsewhere.
+              </>
             }
-          >
-            {describeStatus(billing, Date.now())}
-          </p>
+          />
 
-          {billing.access === "read_only" && billing.dataDeletionAt !== null && (
-            <p className="text-sm text-muted-foreground">
-              Without a subscription, the workspace data will be deleted on{" "}
-              {formatDate(billing.dataDeletionAt)}.
-            </p>
-          )}
-
-          <p className="text-sm text-muted-foreground">
-            One plan, {billing.seats.included} seats and 500 AI replies included: 29 per month or
-            290 per year, excluding taxes. Each extra seat is 9 per month or 90 per year. In euros
-            for a billing country in the European Economic Area, Switzerland or the United
-            Kingdom, in US dollars elsewhere.
-          </p>
-
-          <p className="text-sm" data-testid="billing-seats">
-            {describeSeats(billing)}
-          </p>
+          <SettingRow
+            label="Seats"
+            description={<span data-testid="billing-seats">{describeSeats(billing)}</span>}
+          />
 
           {billing.founder.current ? (
-            <p className="text-sm" data-testid="billing-founder">
-              Founder price: 19 per month or 190 per year for life, as long as the subscription
-              is not canceled.
-            </p>
+            <SettingRow
+              label="Founder price"
+              badge={
+                <Badge variant="ai">
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  Founder
+                </Badge>
+              }
+              description={
+                <span data-testid="billing-founder">
+                  Founder price: 19 per month or 190 per year for as long as the subscription stays
+                  active.
+                </span>
+              }
+            />
           ) : (
             canSubscribe &&
             billing.founder.atCheckout && (
-              <p
-                className="rounded bg-green-100 px-3 py-2 text-sm text-green-800"
-                data-testid="billing-founder"
-              >
-                Founder price: 19 per month or 190 per year for life instead of 29 and 290, for
-                the first {billing.founder.total} paying workspaces
-                {billing.founder.remaining !== null
-                  ? ` (${billing.founder.remaining} left)`
-                  : ""}
-                . Extra seats and AI beyond the quota stay at the normal price. Canceling the
-                subscription loses it.
-              </p>
+              <div className="px-5 py-4">
+                <Alert variant="ai" data-testid="billing-founder">
+                  <Sparkles />
+                  <AlertDescription className="text-foreground">
+                    Founder price: 19 per month or 190 per year instead of 29 and 290, available
+                    until December 31, 2026. Yours for as long as you stay subscribed. Extra seats
+                    and AI beyond the quota stay at the normal price. Canceling the subscription
+                    loses it.
+                  </AlertDescription>
+                </Alert>
+              </div>
             )
           )}
 
-          {!billing.canManage && (
-            <p className="text-sm text-muted-foreground">
-              Ask a workspace admin to manage the subscription.
-            </p>
-          )}
+          {(!billing.canManage ||
+            (canSubscribe && billing.status === "trialing" && billing.access === "full") ||
+            (billing.canManage && !billing.configured)) && (
+            <div className="space-y-2 px-5 py-4">
+              {!billing.canManage && (
+                <p className="text-sm text-muted-foreground">
+                  Ask a workspace admin to manage the subscription.
+                </p>
+              )}
 
-          {canSubscribe && billing.status === "trialing" && billing.access === "full" && (
-            <p className="text-sm text-muted-foreground">
-              Subscribing now keeps the rest of your trial when more than two days are left: the
-              first payment happens when the trial ends.
-            </p>
-          )}
+              {canSubscribe && billing.status === "trialing" && billing.access === "full" && (
+                <p className="text-sm text-muted-foreground">
+                  Subscribing now keeps the rest of your trial when more than two days are left: the
+                  first payment happens when the trial ends.
+                </p>
+              )}
 
-          {billing.canManage && !billing.configured && (
-            <p className="text-sm text-muted-foreground">
-              Online payment is not available yet on this deployment.
-            </p>
+              {billing.canManage && !billing.configured && (
+                <p className="text-sm text-muted-foreground">
+                  Online payment is not available yet on this deployment.
+                </p>
+              )}
+            </div>
           )}
 
           {canSubscribe && (
-            <div className="space-y-1">
-              <label htmlFor="billing-country" className="text-sm text-muted-foreground">
-                Billing country
-              </label>
-              <select
+            <SettingRow
+              label="Billing country"
+              htmlFor="billing-country"
+              description="Sets the currency and the taxes of your invoices."
+            >
+              <NativeSelect
                 id="billing-country"
                 value={billingCountry}
                 onChange={(event) => setBillingCountry(event.target.value)}
-                className="block px-3 py-2 border rounded-md text-sm bg-background"
+                aria-describedby="billing-country-description"
+                wrapperClassName="w-full sm:w-64"
               >
                 <option value="">Select your billing country</option>
                 {countryOptions(billing.euroBillingCountries).map((option) => (
@@ -226,40 +426,52 @@ export function BillingSettingsSection({
                     {option.label}
                   </option>
                 ))}
-              </select>
-            </div>
+              </NativeSelect>
+            </SettingRow>
           )}
 
-          {(canSubscribe || canOpenPortal) && (
-            <div className="flex flex-wrap gap-2">
-              {canSubscribe && (
-                <>
-                  <Button
-                    onClick={() => subscribe("month")}
-                    disabled={pendingAction !== null || !billingCountry}
-                  >
-                    {pendingAction === "month" ? "Opening..." : "Subscribe monthly"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => subscribe("year")}
-                    disabled={pendingAction !== null || !billingCountry}
-                  >
-                    {pendingAction === "year" ? "Opening..." : "Subscribe yearly"}
-                  </Button>
-                </>
+          {(canSubscribe || canOpenPortal || error) && (
+            <div className="space-y-3 px-5 py-4">
+              {(canSubscribe || canOpenPortal) && (
+                <div className="flex flex-wrap gap-2">
+                  {canSubscribe && (
+                    <>
+                      <Button
+                        onClick={() => subscribe("month")}
+                        disabled={pendingAction !== null || !billingCountry}
+                      >
+                        {pendingAction === "month" ? "Opening..." : "Subscribe monthly"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => subscribe("year")}
+                        disabled={pendingAction !== null || !billingCountry}
+                      >
+                        {pendingAction === "year" ? "Opening..." : "Subscribe yearly"}
+                      </Button>
+                    </>
+                  )}
+                  {canOpenPortal && (
+                    <Button
+                      variant="outline"
+                      onClick={openPortal}
+                      disabled={pendingAction !== null}
+                    >
+                      {pendingAction === "portal" ? "Opening..." : "Manage billing and invoices"}
+                    </Button>
+                  )}
+                </div>
               )}
-              {canOpenPortal && (
-                <Button variant="outline" onClick={openPortal} disabled={pendingAction !== null}>
-                  {pendingAction === "portal" ? "Opening..." : "Manage billing and invoices"}
-                </Button>
+
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription className="text-foreground">{error}</AlertDescription>
+                </Alert>
               )}
             </div>
           )}
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-        </div>
+        </>
       )}
-    </Card>
+    </SettingGroup>
   );
 }

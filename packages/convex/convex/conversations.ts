@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query, MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, MutationCtx } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
 import { getAuthenticatedUserFromSession } from "./auth";
 import { getShallowRunAfter, notifyNewConversationRef } from "./notifications/functionRefs";
@@ -193,6 +193,8 @@ export const updateStatus = mutation({
   args: {
     id: v.id("conversations"),
     status: v.union(v.literal("open"), v.literal("closed"), v.literal("snoozed")),
+    // Snooze only: when the conversation reopens on its own. Ignored unless in the future.
+    snoozedUntil: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const user = await getAuthenticatedUserFromSession(ctx);
@@ -208,6 +210,40 @@ export const updateStatus = mutation({
     await requirePermission(ctx, user._id, conversation.workspaceId, "conversations.close");
 
     await applyConversationStatus(ctx, conversation, args.status);
+
+    const snoozedUntil =
+      args.status === "snoozed" &&
+      args.snoozedUntil !== undefined &&
+      Number.isFinite(args.snoozedUntil) &&
+      args.snoozedUntil > Date.now()
+        ? args.snoozedUntil
+        : undefined;
+    if (snoozedUntil !== undefined || conversation.snoozedUntil !== undefined) {
+      await ctx.db.patch(args.id, { snoozedUntil });
+    }
+  },
+});
+
+const REOPEN_SNOOZED_BATCH = 100;
+
+/** Reopens snoozed conversations whose wake-up time has passed. Run by a cron every 5 minutes. */
+export const reopenDueSnoozed = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const due = await ctx.db
+      .query("conversations")
+      .withIndex("by_status_snoozed_until", (q) =>
+        q.eq("status", "snoozed").gt("snoozedUntil", undefined).lte("snoozedUntil", now)
+      )
+      .take(REOPEN_SNOOZED_BATCH);
+
+    for (const conversation of due) {
+      await applyConversationStatus(ctx, conversation, "open");
+      await ctx.db.patch(conversation._id, { snoozedUntil: undefined });
+    }
+
+    return { reopened: due.length };
   },
 });
 

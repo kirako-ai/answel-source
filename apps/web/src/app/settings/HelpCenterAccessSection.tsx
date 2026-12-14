@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, Input } from "@answel/ui";
+import { Button, Input, SettingGroup, cn } from "@answel/ui";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { ExternalLink, Globe } from "lucide-react";
@@ -17,6 +17,9 @@ const HELP_CENTER_LANGUAGE_OPTIONS: Array<{ value: HelpCenterLanguage; label: st
   { value: "es", label: "Spanish" },
   { value: "de", label: "German" },
 ];
+
+const selectClassName =
+  "h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground sm:w-auto sm:min-w-[11rem]";
 
 interface HelpCenterAccessSectionProps {
   workspaceId: Id<"workspaces">;
@@ -63,12 +66,12 @@ function HelpCenterAddressField({
   };
 
   return (
-    <div className="space-y-2">
-      <label htmlFor="help-center-slug" className="text-sm font-medium">
+    <div className="space-y-2 px-5 py-4">
+      <label htmlFor="help-center-slug" className="text-sm font-medium text-foreground">
         Public address
       </label>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <span className="text-sm text-muted-foreground whitespace-nowrap">{addressPrefix}/</span>
+        <span className="whitespace-nowrap text-sm text-muted-foreground">{addressPrefix}/</span>
         <Input
           id="help-center-slug"
           value={slug}
@@ -144,8 +147,8 @@ function HelpCenterDefaultLanguageField({
   };
 
   return (
-    <div className="space-y-2">
-      <label htmlFor="help-center-default-language" className="text-sm font-medium">
+    <div className="space-y-2 px-5 py-4">
+      <label htmlFor="help-center-default-language" className="text-sm font-medium text-foreground">
         Default language
       </label>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -153,7 +156,7 @@ function HelpCenterDefaultLanguageField({
           id="help-center-default-language"
           value={language}
           onChange={(event) => setLanguage(event.target.value as HelpCenterLanguage)}
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+          className={selectClassName}
           data-testid="help-center-default-language-select"
         >
           {HELP_CENTER_LANGUAGE_OPTIONS.map((option) => (
@@ -193,49 +196,43 @@ export function HelpCenterAccessSection({
   onSave,
 }: HelpCenterAccessSectionProps): React.JSX.Element {
   return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2 mb-4">
-        <Globe className="h-5 w-5" />
-        <h2 className="text-base font-medium">Help Center Access</h2>
-      </div>
-
-      <div className="mb-6">
-        <HelpCenterAddressField workspaceId={workspaceId} helpCenterSlug={helpCenterSlug} />
-      </div>
-
-      <div className="mb-6">
-        <HelpCenterDefaultLanguageField
-          workspaceId={workspaceId}
-          defaultLanguage={helpCenterDefaultLanguage}
-        />
+    <SettingGroup
+      title="Help Center Access"
+      description="Control whether unauthenticated visitors can browse your public Help Center."
+      icon={<Globe />}
+    >
+      <HelpCenterAddressField workspaceId={workspaceId} helpCenterSlug={helpCenterSlug} />
+      <HelpCenterDefaultLanguageField
+        workspaceId={workspaceId}
+        defaultLanguage={helpCenterDefaultLanguage}
+      />
+      <div className="px-5 py-4">
         <HelpCenterCustomDomainField workspaceId={workspaceId} />
       </div>
 
-      <p className="text-sm text-muted-foreground mb-4">
-        Control whether unauthenticated visitors can browse your public Help Center.
-      </p>
-
-      <div className="space-y-4">
+      <div className="space-y-4 px-5 py-4">
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setPolicy("public")}
-            className={`flex-1 px-4 py-2 rounded-md border text-sm font-medium transition-colors ${
+            className={cn(
+              "h-9 flex-1 rounded-lg border text-sm font-medium transition-colors",
               policy === "public"
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-background hover:bg-muted border-input"
-            }`}
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-surface text-foreground hover:bg-surface-2"
+            )}
           >
             Public
           </button>
           <button
             type="button"
             onClick={() => setPolicy("restricted")}
-            className={`flex-1 px-4 py-2 rounded-md border text-sm font-medium transition-colors ${
+            className={cn(
+              "h-9 flex-1 rounded-lg border text-sm font-medium transition-colors",
               policy === "restricted"
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-background hover:bg-muted border-input"
-            }`}
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-surface text-foreground hover:bg-surface-2"
+            )}
           >
             Restricted
           </button>
@@ -251,6 +248,6 @@ export function HelpCenterAccessSection({
           {isSaving ? "Saving..." : "Save Access Policy"}
         </Button>
       </div>
-    </Card>
+    </SettingGroup>
   );
 }

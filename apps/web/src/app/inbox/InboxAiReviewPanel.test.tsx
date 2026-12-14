@@ -13,7 +13,7 @@ function responseId(value: string): Id<"aiResponses"> {
 }
 
 describe("InboxAiReviewPanel", () => {
-  it("renders persisted model and provider metadata for AI responses", () => {
+  it("renders a clean Claude label without exposing raw model slugs or external providers", () => {
     const response: InboxAiResponse = {
       _id: responseId("response_1"),
       createdAt: Date.now(),
@@ -40,7 +40,7 @@ describe("InboxAiReviewPanel", () => {
       />
     );
 
-    expect(screen.getByText("Model anthropic/claude-haiku-5-5")).toBeInTheDocument();
-    expect(screen.getByText("Provider openai")).toBeInTheDocument();
+    expect(screen.getByTestId("inbox-ai-review-model-response_1")).toHaveTextContent("Claude");
+    expect(screen.queryByText(/anthropic|haiku|openai/i)).not.toBeInTheDocument();
   });
 });

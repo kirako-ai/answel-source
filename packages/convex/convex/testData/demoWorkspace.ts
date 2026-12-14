@@ -1,8 +1,10 @@
-import { internalMutation } from "../_generated/server";
+import { internalMutation, type MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
 import { Id } from "../_generated/dataModel";
 import { formatReadableVisitorId } from "../visitorReadableId";
 import { createError } from "../utils/errors";
+import { currentWindow, usageAnchor } from "../billing/aiUsage";
+import { dayKey } from "../articleStats";
 
 const E2E_TEST_PREFIX = "e2e_test_";
 
@@ -12,13 +14,508 @@ function requireTestDataEnabled() {
   }
 }
 
+// ── Organic activity for reports and screenshots ─────────────────────
+// Deterministic (seeded) so two runs give the same charts.
+function createRandom(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+const DEMO_TOPICS: Array<{
+  question: string;
+  answer: string;
+  articleIdx: number;
+}> = [
+  {
+    question: "How do I install the widget on my Next.js site?",
+    answer:
+      "Add the answel snippet to your root layout, or install @answel/react and render <Answel /> once. The Installing the Widget guide has both versions.",
+    articleIdx: 1,
+  },
+  {
+    question: "Can I invite my cofounder as an admin?",
+    answer:
+      "Yes. Go to Settings > Team, enter their email and pick the Admin role. They get an invitation link right away.",
+    articleIdx: 2,
+  },
+  {
+    question: "How do I assign a conversation to a teammate?",
+    answer:
+      "Open the conversation and use the assignee menu at the top of the thread, or press A to pick a teammate.",
+    articleIdx: 3,
+  },
+  {
+    question: "Can I show a banner only to users on the free plan?",
+    answer:
+      "Yes. Create an outbound banner and add an audience rule on the plan attribute equal to free.",
+    articleIdx: 4,
+  },
+  {
+    question: "Do help center articles support code blocks?",
+    answer:
+      "They do. Articles are written in Markdown, so fenced code blocks, tables and images all work.",
+    articleIdx: 5,
+  },
+  {
+    question: "How do I group articles by topic?",
+    answer:
+      "Create collections in the help center and move each article into one. You can reorder them by drag and drop.",
+    articleIdx: 6,
+  },
+  {
+    question: "Where do I find the quick start?",
+    answer:
+      "The Quick Start Guide walks you through install, messenger setup and your first conversation in about five minutes.",
+    articleIdx: 0,
+  },
+];
+
+// Questions the help center does not answer yet: low confidence, handed off, repeated.
+const DEMO_GAP_QUESTIONS = [
+  "Do you support SAML single sign-on?",
+  "Can I export all conversations to my data warehouse?",
+  "Is there a HIPAA compliant plan?",
+];
+
+const DEMO_AGENT_REPLIES = [
+  "Thanks for the details. I checked your workspace and it's fixed on our side, can you try again?",
+  "Good question. I've passed it to the team and will get back to you today.",
+  "That's on our roadmap. I've added your vote and will let you know when it ships.",
+  "Happy to help. I've updated the setting for you, it should apply within a minute.",
+];
+
+const DEMO_CSAT_COMMENTS = [
+  "Super fast answer, thanks!",
+  "Exactly what I needed.",
+  "The AI got it right on the first try.",
+  "Helpful, but I had to ask twice.",
+  "Great support as always.",
+  "Took a while to get a human.",
+];
+
+const DEMO_SEARCHES = [
+  { query: "install widget", zero: false },
+  { query: "invite teammate", zero: false },
+  { query: "webhooks", zero: false },
+  { query: "export csv", zero: false },
+  { query: "saml sso", zero: true },
+  { query: "hipaa", zero: true },
+  { query: "dark mode", zero: true },
+];
+
+async function seedDemoActivity(
+  ctx: MutationCtx,
+  params: {
+    workspaceId: Id<"workspaces">;
+    now: number;
+    visitors: Id<"visitors">[];
+    articles: Array<{ id: Id<"articles">; title: string }>;
+  }
+) {
+  const { workspaceId, now, visitors, articles } = params;
+  const DAY = 86400000;
+  const MINUTE = 60000;
+  const random = createRandom(20261214);
+  const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)];
+
+  // Workspace owner and admins handle the conversations and are mentioned in notes.
+  const members = await ctx.db
+    .query("workspaceMembers")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+    .take(50);
+  const agents = members
+    .filter((m) => m.role === "owner" || m.role === "admin")
+    .sort((a, b) => (a.role === b.role ? 0 : a.role === "owner" ? -1 : 1))
+    .map((m) => m.userId);
+  const owner = agents[0];
+
+  const articleSource = (idx: number) => {
+    const article = articles[idx % Math.max(articles.length, 1)];
+    return article
+      ? [
+          {
+            type: "article",
+            id: String(article.id),
+            title: article.title,
+            articleId: String(article.id),
+          },
+        ]
+      : [];
+  };
+
+  let conversations = 0;
+  let messages = 0;
+  let aiResponses = 0;
+  let csatResponses = 0;
+  const aiResponseTimes: number[] = [];
+  const recentConversations: Id<"conversations">[] = [];
+
+  for (let daysAgo = 27; daysAgo >= 0; daysAgo--) {
+    const perDay = 2 + Math.floor(random() * 4);
+    for (let n = 0; n < perDay; n++) {
+      const createdAt = now - daysAgo * DAY - Math.floor(random() * 10 * 60) * MINUTE;
+      const visitorId = pick(visitors);
+      const isGap = random() < 0.15;
+      const roll = random();
+      const workflow: "ai_handled" | "handoff" | "none" = isGap
+        ? "handoff"
+        : roll < 0.6
+          ? "ai_handled"
+          : roll < 0.75
+            ? "handoff"
+            : "none";
+      const topic = pick(DEMO_TOPICS);
+      const question = isGap ? pick(DEMO_GAP_QUESTIONS) : topic.question;
+      const channel: "chat" | "email" = random() < 0.85 ? "chat" : "email";
+      const agentId = workflow === "ai_handled" || agents.length === 0 ? undefined : pick(agents);
+      const isOpen = daysAgo <= 1 && random() < 0.6;
+      const firstResponseAt =
+        createdAt + (workflow === "none" ? 3 + Math.floor(random() * 25) : 0.2) * MINUTE;
+      const lastAt = createdAt + (workflow === "none" ? 30 : 12) * MINUTE;
+      const resolvedAt = isOpen ? undefined : lastAt + Math.floor(random() * 120) * MINUTE;
+
+      const conversationId = await ctx.db.insert("conversations", {
+        workspaceId,
+        visitorId,
+        assignedAgentId: agentId,
+        status: isOpen ? "open" : "closed",
+        channel,
+        createdAt,
+        updatedAt: resolvedAt ?? lastAt,
+        lastMessageAt: lastAt,
+        unreadByAgent: isOpen ? 1 : 0,
+        firstResponseAt,
+        resolvedAt,
+        aiWorkflowState: workflow,
+        aiHandoffReason:
+          workflow === "handoff"
+            ? isGap
+              ? "Low confidence"
+              : "Visitor asked for a human"
+            : undefined,
+        aiLastConfidence: workflow === "none" ? undefined : isGap ? 0.32 : 0.88,
+        aiLastResponseAt: workflow === "none" ? undefined : firstResponseAt,
+      });
+      conversations++;
+      if (daysAgo <= 3) recentConversations.push(conversationId);
+
+      await ctx.db.insert("messages", {
+        conversationId,
+        workspaceId,
+        senderId: String(visitorId),
+        senderType: "visitor",
+        content: question,
+        channel,
+        createdAt,
+      });
+      messages++;
+
+      if (workflow !== "none") {
+        const confidence = isGap
+          ? 0.25 + random() * 0.2
+          : workflow === "handoff"
+            ? 0.45 + random() * 0.15
+            : 0.8 + random() * 0.18;
+        const response = isGap
+          ? "I'm not sure about that one. Let me bring in someone from the team."
+          : topic.answer;
+        const botMessageId = await ctx.db.insert("messages", {
+          conversationId,
+          workspaceId,
+          senderId: "system",
+          senderType: "bot",
+          content: response,
+          channel,
+          createdAt: firstResponseAt,
+        });
+        messages++;
+        const feedbackRoll = random();
+        const generationTimeMs = 900 + Math.floor(random() * 2200);
+        await ctx.db.insert("aiResponses", {
+          conversationId,
+          messageId: botMessageId,
+          query: question,
+          response,
+          sources: isGap ? [] : articleSource(topic.articleIdx),
+          confidence,
+          feedback:
+            workflow === "ai_handled"
+              ? feedbackRoll < 0.55
+                ? "helpful"
+                : feedbackRoll < 0.65
+                  ? "not_helpful"
+                  : undefined
+              : feedbackRoll < 0.3
+                ? "not_helpful"
+                : undefined,
+          handedOff: workflow === "handoff",
+          handoffReason:
+            workflow === "handoff"
+              ? isGap
+                ? "low_confidence"
+                : "visitor_requested_human"
+              : undefined,
+          generationTimeMs,
+          tokensUsed: 600 + Math.floor(random() * 900),
+          model: "anthropic/claude-haiku-5-5",
+          provider: "anthropic",
+          createdAt: firstResponseAt,
+        });
+        aiResponses++;
+        aiResponseTimes.push(firstResponseAt);
+      }
+
+      if (workflow !== "ai_handled" && agentId) {
+        await ctx.db.insert("messages", {
+          conversationId,
+          workspaceId,
+          senderId: String(agentId),
+          senderType: "agent",
+          content: pick(DEMO_AGENT_REPLIES),
+          channel,
+          createdAt: workflow === "none" ? firstResponseAt : lastAt - 5 * MINUTE,
+        });
+        messages++;
+      }
+
+      if (!isOpen && random() < 0.45) {
+        const r = random();
+        const rating = r < 0.68 ? 5 : r < 0.88 ? 4 : r < 0.95 ? 3 : r < 0.98 ? 2 : 1;
+        const csatId = await ctx.db.insert("csatResponses", {
+          workspaceId,
+          conversationId,
+          visitorId,
+          agentId,
+          rating,
+          feedback:
+            random() < 0.5
+              ? DEMO_CSAT_COMMENTS[
+                  rating >= 4 ? Math.floor(random() * 4) : 3 + Math.floor(random() * 3)
+                ]
+              : undefined,
+          createdAt: (resolvedAt ?? lastAt) + 2 * MINUTE,
+        });
+        await ctx.db.patch(conversationId, {
+          csatCompletedAt: (resolvedAt ?? lastAt) + 2 * MINUTE,
+          csatResponseId: csatId,
+        });
+        csatResponses++;
+      }
+    }
+  }
+
+  // ── Internal notes mentioning the owner (Inbox > Mentions) ─────────
+  let notes = 0;
+  if (owner) {
+    const author = agents[1] ?? owner;
+    const ownerUser = await ctx.db.get(owner);
+    const ownerHandle = `@${ownerUser?.name?.split(" ")[0] ?? "Owner"}`;
+    const noteTexts = [
+      "Can you take this one? They're on the Enterprise trial and asking about SSO.",
+      "Same question as last week, we should write an article on this.",
+      "Customer is blocked on the webhook setup, worth a quick call?",
+    ];
+    for (let i = 0; i < Math.min(noteTexts.length, recentConversations.length); i++) {
+      await ctx.db.insert("conversationNotes", {
+        workspaceId,
+        conversationId: recentConversations[recentConversations.length - 1 - i],
+        authorId: author,
+        content: `${ownerHandle} ${noteTexts[i]}`,
+        mentionedUserIds: [owner],
+        createdAt: now - (i + 1) * 45 * MINUTE,
+      });
+      notes++;
+    }
+  }
+
+  // ── Help center statistics ─────────────────────────────────────────
+  let articleStatRows = 0;
+  for (let ai = 0; ai < articles.length; ai++) {
+    const popularity = Math.max(1, 8 - ai);
+    let totalViews = 0;
+    let totalHelpful = 0;
+    let totalNotHelpful = 0;
+    for (let daysAgo = 27; daysAgo >= 0; daysAgo--) {
+      const views = Math.floor(random() * popularity * 3);
+      if (views === 0) continue;
+      const helpful = Math.floor(views * (0.15 + random() * 0.15));
+      const notHelpful = random() < 0.25 ? 1 : 0;
+      await ctx.db.insert("articleDailyStats", {
+        workspaceId,
+        articleId: articles[ai].id,
+        day: dayKey(now - daysAgo * DAY),
+        views,
+        helpful,
+        notHelpful,
+      });
+      articleStatRows++;
+      totalViews += views;
+      totalHelpful += helpful;
+      totalNotHelpful += notHelpful;
+    }
+    await ctx.db.insert("articleStatsTotals", {
+      workspaceId,
+      articleId: articles[ai].id,
+      views: totalViews,
+      helpful: totalHelpful,
+      notHelpful: totalNotHelpful,
+    });
+  }
+
+  let searchRows = 0;
+  for (let daysAgo = 27; daysAgo >= 0; daysAgo--) {
+    for (const search of DEMO_SEARCHES) {
+      if (random() < 0.4) continue;
+      const searches = 1 + Math.floor(random() * (search.zero ? 3 : 6));
+      const day = dayKey(now - daysAgo * DAY);
+      const existing = await ctx.db
+        .query("helpCenterSearchDaily")
+        .withIndex("by_workspace_and_day_and_query", (q) =>
+          q.eq("workspaceId", workspaceId).eq("day", day).eq("query", search.query)
+        )
+        .first();
+      if (existing) {
+        await ctx.db.patch(existing._id, {
+          searches,
+          zeroResultSearches: search.zero ? searches : 0,
+        });
+      } else {
+        await ctx.db.insert("helpCenterSearchDaily", {
+          workspaceId,
+          day,
+          query: search.query,
+          searches,
+          zeroResultSearches: search.zero ? searches : 0,
+        });
+      }
+      searchRows++;
+    }
+  }
+
+  // ── Audit log ──────────────────────────────────────────────────────
+  const auditEvents: Array<{
+    action: string;
+    resourceType: string;
+    daysAgo: number;
+    metadata?: Record<string, string>;
+  }> = [
+    { action: "workspace.created", resourceType: "workspace", daysAgo: 30 },
+    {
+      action: "member.invited",
+      resourceType: "workspaceInvitation",
+      daysAgo: 29,
+      metadata: { role: "admin" },
+    },
+    { action: "member.joined", resourceType: "workspaceMember", daysAgo: 28 },
+    {
+      action: "workspace.settings.changed",
+      resourceType: "workspace",
+      daysAgo: 27,
+      metadata: { setting: "messenger" },
+    },
+    {
+      action: "ai.settings.changed",
+      resourceType: "aiAgentSettings",
+      daysAgo: 26,
+      metadata: { enabled: "true" },
+    },
+    { action: "article.published", resourceType: "article", daysAgo: 25 },
+    { action: "article.published", resourceType: "article", daysAgo: 24 },
+    {
+      action: "apiKey.created",
+      resourceType: "apiKey",
+      daysAgo: 21,
+      metadata: { name: "Production" },
+    },
+    { action: "webhook.created", resourceType: "webhook", daysAgo: 18 },
+    {
+      action: "member.role_changed",
+      resourceType: "workspaceMember",
+      daysAgo: 14,
+      metadata: { role: "agent" },
+    },
+    {
+      action: "workspace.settings.changed",
+      resourceType: "workspace",
+      daysAgo: 10,
+      metadata: { setting: "allowedOrigins" },
+    },
+    { action: "article.updated", resourceType: "article", daysAgo: 7 },
+    { action: "campaign.sent", resourceType: "emailCampaign", daysAgo: 3 },
+    {
+      action: "data.exported",
+      resourceType: "conversation",
+      daysAgo: 2,
+      metadata: { format: "csv" },
+    },
+    { action: "apiKey.revoked", resourceType: "apiKey", daysAgo: 1, metadata: { name: "Staging" } },
+  ];
+  for (const event of auditEvents) {
+    await ctx.db.insert("auditLogs", {
+      workspaceId,
+      actorId: owner,
+      actorType: owner ? "user" : "system",
+      action: event.action,
+      resourceType: event.resourceType,
+      metadata: event.metadata,
+      timestamp: now - event.daysAgo * DAY + 9 * 60 * MINUTE,
+    });
+  }
+
+  // ── AI usage of the current period, aligned with the seeded replies ──
+  const subscription = await ctx.db
+    .query("workspaceSubscriptions")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+    .first();
+  const lastPeriod = await ctx.db
+    .query("aiUsagePeriods")
+    .withIndex("by_workspace_and_period_start", (q) => q.eq("workspaceId", workspaceId))
+    .order("desc")
+    .first();
+  const window = currentWindow(lastPeriod, usageAnchor(subscription), now);
+  const responsesInPeriod = aiResponseTimes.filter(
+    (t) => t >= window.periodStart && t < window.periodEnd
+  ).length;
+  if (lastPeriod && lastPeriod.periodStart === window.periodStart) {
+    await ctx.db.patch(lastPeriod._id, {
+      responses: lastPeriod.responses + responsesInPeriod,
+      updatedAt: now,
+    });
+  } else {
+    await ctx.db.insert("aiUsagePeriods", {
+      workspaceId,
+      ...window,
+      responses: responsesInPeriod,
+      updatedAt: now,
+    });
+  }
+
+  return {
+    organicConversations: conversations,
+    organicMessages: messages,
+    aiResponses,
+    csatResponses,
+    mentionNotes: notes,
+    articleDailyStats: articleStatRows,
+    helpCenterSearches: searchRows,
+    auditLogs: auditEvents.length,
+  };
+}
+
 const seedDemoData = internalMutation({
   args: {
     workspaceId: v.id("workspaces"),
+    // Screenshots and demos want clean names (default). Pass false to keep the "e2e_test_"
+    // prefix that the e2e cleanup relies on.
+    cleanNames: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     requireTestDataEnabled();
     const { workspaceId } = args;
+    const P = args.cleanNames === false ? E2E_TEST_PREFIX : "";
     const now = Date.now();
     const DAY = 86400000;
 
@@ -107,7 +604,7 @@ const seedDemoData = internalMutation({
     for (let i = 0; i < visitorProfiles.length; i++) {
       const p = visitorProfiles[i];
       const vid = await ctx.db.insert("visitors", {
-        sessionId: `${E2E_TEST_PREFIX}demo_session_${i}`,
+        sessionId: `${P}demo_session_${i}`,
         workspaceId,
         email: p.email,
         name: p.name,
@@ -272,7 +769,7 @@ const seedDemoData = internalMutation({
       await ctx.db.insert("tickets", {
         workspaceId,
         visitorId: visitors[t.visitorIdx],
-        subject: `${E2E_TEST_PREFIX}${t.subject}`,
+        subject: `${P}${t.subject}`,
         description: `Customer reported: ${t.subject}`,
         status: t.status,
         priority: t.priority,
@@ -283,6 +780,7 @@ const seedDemoData = internalMutation({
     }
 
     // ── Articles + Collections ───────────────────────────────────────
+    const seededArticles: Array<{ id: Id<"articles">; title: string }> = [];
     const collections = [
       {
         name: "Getting Started",
@@ -341,10 +839,10 @@ const seedDemoData = internalMutation({
 
     for (let ci = 0; ci < collections.length; ci++) {
       const c = collections[ci];
-      const slug = `${E2E_TEST_PREFIX}${c.name.toLowerCase().replace(/\s+/g, "-")}`;
+      const slug = `${P}${c.name.toLowerCase().replace(/\s+/g, "-")}`;
       const collectionId = await ctx.db.insert("collections", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${c.name}`,
+        name: `${P}${c.name}`,
         slug,
         description: c.desc,
         order: ci,
@@ -354,11 +852,11 @@ const seedDemoData = internalMutation({
 
       for (let ai = 0; ai < c.articles.length; ai++) {
         const a = c.articles[ai];
-        await ctx.db.insert("articles", {
+        const articleId = await ctx.db.insert("articles", {
           workspaceId,
           collectionId,
-          title: `${E2E_TEST_PREFIX}${a.title}`,
-          slug: `${E2E_TEST_PREFIX}${a.title.toLowerCase().replace(/\s+/g, "-")}-${ci}-${ai}`,
+          title: `${P}${a.title}`,
+          slug: `${P}${a.title.toLowerCase().replace(/\s+/g, "-")}-${ci}-${ai}`,
           content: a.content,
           status: "published",
           order: ai,
@@ -366,6 +864,7 @@ const seedDemoData = internalMutation({
           updatedAt: now,
           publishedAt: now - 30 * DAY + ai * DAY,
         });
+        seededArticles.push({ id: articleId, title: a.title });
       }
     }
 
@@ -404,7 +903,7 @@ const seedDemoData = internalMutation({
     for (const s of snippetData) {
       await ctx.db.insert("snippets", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${s.name}`,
+        name: `${P}${s.name}`,
         shortcut: s.shortcut,
         content: s.content,
         createdAt: now - 14 * DAY,
@@ -457,7 +956,7 @@ const seedDemoData = internalMutation({
 
       await ctx.db.insert("outboundMessages", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${o.name}`,
+        name: `${P}${o.name}`,
         type: o.type,
         content: content as any,
         status: o.status,
@@ -561,7 +1060,7 @@ const seedDemoData = internalMutation({
       const t = tourData[i];
       const tourId = await ctx.db.insert("tours", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${t.name}`,
+        name: `${P}${t.name}`,
         description: `Demo tour: ${t.name}`,
         status: t.status,
         targetingRules: t.targetPageUrl ? { pageUrl: t.targetPageUrl } : undefined,
@@ -617,7 +1116,7 @@ const seedDemoData = internalMutation({
     for (const s of surveyData) {
       await ctx.db.insert("surveys", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${s.name}`,
+        name: `${P}${s.name}`,
         description: `Demo survey: ${s.name}`,
         format: s.format,
         status: s.status,
@@ -669,7 +1168,7 @@ const seedDemoData = internalMutation({
     // ── Checklists ───────────────────────────────────────────────────
     await ctx.db.insert("checklists", {
       workspaceId,
-      name: `${E2E_TEST_PREFIX}Onboarding Checklist`,
+      name: `${P}Onboarding Checklist`,
       description: "Get started with answel in 5 easy steps",
       tasks: [
         {
@@ -710,7 +1209,7 @@ const seedDemoData = internalMutation({
 
     await ctx.db.insert("checklists", {
       workspaceId,
-      name: `${E2E_TEST_PREFIX}Advanced Setup`,
+      name: `${P}Advanced Setup`,
       description: "Unlock the full power of answel",
       tasks: [
         {
@@ -762,7 +1261,7 @@ const seedDemoData = internalMutation({
     for (const t of tooltipData) {
       await ctx.db.insert("tooltips", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${t.name}`,
+        name: `${P}${t.name}`,
         elementSelector: t.selector,
         content: t.content,
         triggerType: t.trigger,
@@ -826,7 +1325,7 @@ const seedDemoData = internalMutation({
     for (const s of segmentData) {
       await ctx.db.insert("segments", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${s.name}`,
+        name: `${P}${s.name}`,
         description: s.desc,
         audienceRules: s.rules,
         createdAt: now - 14 * DAY,
@@ -878,7 +1377,7 @@ const seedDemoData = internalMutation({
     for (const c of campaignData) {
       await ctx.db.insert("emailCampaigns", {
         workspaceId,
-        name: `${E2E_TEST_PREFIX}${c.name}`,
+        name: `${P}${c.name}`,
         subject: c.subject,
         content: c.content,
         status: c.status,
@@ -897,8 +1396,8 @@ const seedDemoData = internalMutation({
 
     if (existingSettings) {
       await ctx.db.patch(existingSettings._id, {
-        primaryColor: "#792cd4",
-        backgroundColor: "#792cd4",
+        primaryColor: "#0a0a0a",
+        backgroundColor: "#0a0a0a",
         welcomeMessage: "Hi there! How can we help you today?",
         launcherPosition: "right",
         updatedAt: now,
@@ -906,8 +1405,8 @@ const seedDemoData = internalMutation({
     } else {
       await ctx.db.insert("messengerSettings", {
         workspaceId,
-        primaryColor: "#792cd4",
-        backgroundColor: "#792cd4",
+        primaryColor: "#0a0a0a",
+        backgroundColor: "#0a0a0a",
         themeMode: "light",
         launcherPosition: "right",
         launcherSideSpacing: 20,
@@ -944,6 +1443,13 @@ const seedDemoData = internalMutation({
       });
     }
 
+    const activity = await seedDemoActivity(ctx, {
+      workspaceId,
+      now,
+      visitors,
+      articles: seededArticles,
+    });
+
     return {
       visitors: visitors.length,
       conversations: conversationIds.length,
@@ -958,6 +1464,7 @@ const seedDemoData = internalMutation({
       tooltips: tooltipData.length,
       segments: segmentData.length,
       emailCampaigns: campaignData.length,
+      ...activity,
     };
   },
 });
@@ -966,6 +1473,116 @@ const seedDemoData = internalMutation({
  * Gets the count of tours for a workspace. Used for testing.
  */
 
+function stripPrefix(value: string): string {
+  return value.startsWith(E2E_TEST_PREFIX) ? value.slice(E2E_TEST_PREFIX.length) : value;
+}
+
+const polishDemoWorkspace = internalMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    aiRepliesCount: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    requireTestDataEnabled();
+    const { workspaceId } = args;
+    let renamed = 0;
+
+    const collections = await ctx.db
+      .query("collections")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    for (const row of collections) {
+      if (row.name.startsWith(E2E_TEST_PREFIX) || row.slug.startsWith(E2E_TEST_PREFIX)) {
+        await ctx.db.patch(row._id, {
+          name: stripPrefix(row.name),
+          slug: stripPrefix(row.slug),
+        });
+        renamed++;
+      }
+    }
+
+    const articles = await ctx.db
+      .query("articles")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    for (const row of articles) {
+      if (row.title.startsWith(E2E_TEST_PREFIX) || row.slug.startsWith(E2E_TEST_PREFIX)) {
+        await ctx.db.patch(row._id, {
+          title: stripPrefix(row.title),
+          slug: stripPrefix(row.slug),
+        });
+        renamed++;
+      }
+    }
+
+    const namedTables = [
+      "snippets",
+      "outboundMessages",
+      "tours",
+      "surveys",
+      "checklists",
+      "tooltips",
+      "segments",
+      "emailCampaigns",
+    ] as const;
+
+    for (const table of namedTables) {
+      const rows = await ctx.db
+        .query(table)
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect();
+      for (const row of rows) {
+        if ("name" in row && typeof row.name === "string" && row.name.startsWith(E2E_TEST_PREFIX)) {
+          await ctx.db.patch(row._id, { name: stripPrefix(row.name) });
+          renamed++;
+        }
+      }
+    }
+
+    const messenger = await ctx.db
+      .query("messengerSettings")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .first();
+    if (
+      messenger &&
+      (messenger.primaryColor === "#792cd4" || messenger.backgroundColor === "#792cd4")
+    ) {
+      await ctx.db.patch(messenger._id, {
+        primaryColor: "#0a0a0a",
+        backgroundColor: "#0a0a0a",
+        updatedAt: Date.now(),
+      });
+    }
+
+    if (args.aiRepliesCount !== undefined) {
+      const now = Date.now();
+      const subscription = await ctx.db
+        .query("workspaceSubscriptions")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .first();
+      const last = await ctx.db
+        .query("aiUsagePeriods")
+        .withIndex("by_workspace_and_period_start", (q) => q.eq("workspaceId", workspaceId))
+        .order("desc")
+        .first();
+      const window = currentWindow(last, usageAnchor(subscription), now);
+      if (last && last.periodStart === window.periodStart) {
+        await ctx.db.patch(last._id, { responses: args.aiRepliesCount, updatedAt: now });
+      } else {
+        await ctx.db.insert("aiUsagePeriods", {
+          workspaceId,
+          ...window,
+          responses: args.aiRepliesCount,
+          updatedAt: now,
+        });
+      }
+    }
+
+    return { renamed };
+  },
+});
+
 export const demoWorkspaceMutations: Record<string, ReturnType<typeof internalMutation>> = {
   seedDemoData,
+  polishDemoWorkspace,
 } as const;

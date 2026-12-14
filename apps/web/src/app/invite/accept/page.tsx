@@ -4,8 +4,20 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Id } from "@answel/convex/dataModel";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@answel/ui";
-import { Mail, ArrowRight } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Skeleton,
+} from "@answel/ui";
+import { AlertCircle, ArrowRight, CheckCircle2, Mail } from "lucide-react";
+import { AnswelLogo } from "@/components/AnswelLogo";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { useWebMutation, useWebQuery, webMutationRef, webQueryRef } from "@/lib/convex/hooks";
 
@@ -26,6 +38,43 @@ const ACCEPT_INVITATION_REF = webMutationRef<
 >("workspaceMembers:acceptInvitation");
 
 const NEXT_PARAM = `next=${encodeURIComponent("/invite/accept")}`;
+
+/** Terminal 2.0 entry canvas: dot grid, top beam and the centered answel mark. */
+function AuthShell({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-12">
+      <div
+        aria-hidden="true"
+        className="terminal-dot-grid pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]"
+      />
+      <div
+        aria-hidden="true"
+        className="terminal-ambient-beam pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem]"
+      />
+      <AnswelLogo className="mb-8 h-7 w-auto text-foreground" />
+      <div className="w-full max-w-md">{children}</div>
+    </div>
+  );
+}
+
+function InvitationsSkeleton(): React.JSX.Element {
+  return (
+    <div role="status" aria-label="Loading invitations" className="space-y-3">
+      {[0, 1].map((index) => (
+        <div
+          key={index}
+          className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
+        >
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-2.5 w-48" />
+          </div>
+          <Skeleton className="h-9 w-20 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function PendingInvitations({ email }: { email: string }): React.JSX.Element {
   const router = useRouter();
@@ -66,9 +115,12 @@ function PendingInvitations({ email }: { email: string }): React.JSX.Element {
   if (joined) {
     return (
       <div className="space-y-4 text-center">
-        <p className="text-sm">
-          You joined <strong>{joined.workspaceName ?? "the workspace"}</strong>.
-        </p>
+        <Alert variant="success" className="text-left">
+          <CheckCircle2 />
+          <AlertDescription>
+            You joined <strong>{joined.workspaceName ?? "the workspace"}</strong>.
+          </AlertDescription>
+        </Alert>
         <Button className="w-full" onClick={handleOpenWorkspace}>
           Open workspace
           <ArrowRight className="h-4 w-4 ml-2" />
@@ -78,7 +130,7 @@ function PendingInvitations({ email }: { email: string }): React.JSX.Element {
   }
 
   if (invitations === undefined) {
-    return <p className="text-sm text-muted-foreground text-center">Loading invitations...</p>;
+    return <InvitationsSkeleton />;
   }
 
   if (invitations.length === 0) {
@@ -99,18 +151,27 @@ function PendingInvitations({ email }: { email: string }): React.JSX.Element {
 
   return (
     <div className="space-y-3">
-      {error && <div className="p-3 text-sm text-red-600 bg-red-50 rounded-md">{error}</div>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertDescription className="text-foreground">{error}</AlertDescription>
+        </Alert>
+      )}
       {invitations.map((invitation) => (
         <div
           key={invitation._id}
-          className="flex items-center justify-between gap-3 rounded-md border p-3"
+          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface/60 p-3 shadow-[inset_0_1px_0_var(--card-highlight)]"
         >
-          <div className="text-sm">
-            <p className="font-medium">{invitation.workspaceName ?? "Workspace"}</p>
-            <p className="text-muted-foreground">
-              Role: {invitation.role}
-              {invitation.inviterName ? ` • Invited by ${invitation.inviterName}` : null}
+          <div className="min-w-0 space-y-1 text-sm">
+            <p className="truncate font-medium text-foreground">
+              {invitation.workspaceName ?? "Workspace"}
             </p>
+            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              <Badge variant="status">{invitation.role}</Badge>
+              {invitation.inviterName ? (
+                <span className="truncate">Invited by {invitation.inviterName}</span>
+              ) : null}
+            </div>
           </div>
           <Button
             onClick={() => handleAccept(invitation)}
@@ -141,13 +202,14 @@ export default function InviteAcceptPage(): React.JSX.Element {
   const authLoading = auth?.isLoading ?? false;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-            <Mail className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl">You&apos;ve been invited!</CardTitle>
+    <AuthShell>
+      <Card className="w-full">
+        <CardHeader className="items-center text-center">
+          <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-2/80 text-muted-foreground shadow-[inset_0_1px_0_var(--card-highlight)]">
+            <Mail className="h-[18px] w-[18px]" />
+          </span>
+          <p className="label-mono text-muted-foreground/80">Invitation</p>
+          <CardTitle className="text-2xl tracking-[-0.025em]">You&apos;ve been invited</CardTitle>
           <CardDescription>
             {signedInUser ? (
               <>
@@ -164,7 +226,11 @@ export default function InviteAcceptPage(): React.JSX.Element {
         </CardHeader>
         <CardContent className="space-y-4">
           {authLoading ? (
-            <p className="text-sm text-muted-foreground text-center">Loading...</p>
+            <div role="status" aria-label="Loading" className="space-y-3">
+              <Skeleton className="mx-auto h-3 w-56" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
           ) : signedInUser ? (
             <PendingInvitations email={signedInUser.email} />
           ) : (
@@ -173,7 +239,7 @@ export default function InviteAcceptPage(): React.JSX.Element {
                 We&apos;ll verify your email address, then you can accept the invitation here.
               </p>
 
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Link
                   href={
                     email
@@ -197,6 +263,6 @@ export default function InviteAcceptPage(): React.JSX.Element {
           )}
         </CardContent>
       </Card>
-    </div>
+    </AuthShell>
   );
 }

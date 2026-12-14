@@ -2,14 +2,33 @@
 
 import { useEffect, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { cn } from "@answel/ui";
 import {
   THEME_CHANGED_EVENT,
   THEME_STORAGE_KEY,
   applyThemePreference,
   loadThemePreference,
+  resolveTheme,
   saveThemePreference,
   type ThemePreference,
 } from "@/lib/theme";
+
+function setThemePreference(value: ThemePreference): void {
+  saveThemePreference(value, window.localStorage);
+  applyThemePreference(value);
+  window.dispatchEvent(new Event(THEME_CHANGED_EVENT));
+}
+
+/** Switch between light and dark from whatever is shown now (used by the command palette). */
+export function toggleLightDarkTheme(): void {
+  const current = resolveTheme(
+    loadThemePreference(window.localStorage),
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: light)").matches
+      : false
+  );
+  setThemePreference(current === "dark" ? "light" : "dark");
+}
 
 const OPTIONS: Array<{
   value: ThemePreference;
@@ -53,17 +72,18 @@ export function ThemeToggle({ className }: { className?: string }): React.JSX.El
   }, [preference]);
 
   const choose = (value: ThemePreference) => {
-    saveThemePreference(value, window.localStorage);
-    applyThemePreference(value);
     setPreference(value);
-    window.dispatchEvent(new Event(THEME_CHANGED_EVENT));
+    setThemePreference(value);
   };
 
   return (
     <div
       role="group"
       aria-label="Theme"
-      className={`inline-flex items-center gap-0.5 rounded-full border p-0.5 ${className ?? ""}`}
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5",
+        className
+      )}
       data-testid="theme-toggle"
     >
       {OPTIONS.map(({ value, label, icon: Icon }) => {
@@ -76,11 +96,12 @@ export function ThemeToggle({ className }: { className?: string }): React.JSX.El
             aria-pressed={selected}
             title={label}
             onClick={() => choose(value)}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+            className={cn(
+              "inline-flex h-6 w-6 items-center justify-center rounded-md border transition-[background-color,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring motion-reduce:transition-none",
               selected
-                ? "bg-surface-2 text-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+                ? "border-border/80 bg-surface-2 text-foreground shadow-[inset_0_1px_0_var(--card-highlight)]"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
             data-testid={`theme-toggle-${value}`}
           >
             <Icon className="h-3.5 w-3.5" />

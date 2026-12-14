@@ -35,9 +35,9 @@ export function SurveyTargetingTab({
   onDirty,
 }: SurveyTargetingTabProps): React.JSX.Element {
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="bg-background rounded-lg border p-4">
-        <label className="block text-sm font-medium mb-4">Audience</label>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+        <label className="mb-4 block text-sm font-medium text-foreground">Audience</label>
         <AudienceRuleBuilder
           value={audienceRules}
           onChange={(rules: AudienceRule | null) => {
@@ -48,8 +48,8 @@ export function SurveyTargetingTab({
         />
       </div>
 
-      <div className="bg-background rounded-lg border p-4">
-        <label className="block text-sm font-medium mb-4">Trigger</label>
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+        <label className="mb-4 block text-sm font-medium text-foreground">Trigger</label>
         <div className="space-y-4">
           <select
             value={triggers.type}
@@ -57,7 +57,7 @@ export function SurveyTargetingTab({
               setTriggers({ ...triggers, type: event.target.value as SurveyTriggers["type"] });
               onDirty();
             }}
-            className="w-full px-3 py-2 border rounded-md"
+            className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="immediate">Show immediately</option>
             <option value="page_visit">On page visit</option>
@@ -84,7 +84,7 @@ export function SurveyTargetingTab({
                   });
                   onDirty();
                 }}
-                className="w-full px-3 py-2 border rounded-md"
+                className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <option value="exact">Exact match</option>
                 <option value="contains">Contains</option>
@@ -95,7 +95,7 @@ export function SurveyTargetingTab({
 
           {triggers.type === "time_on_page" && (
             <div>
-              <label className="block text-sm mb-1">Delay (seconds)</label>
+              <label className="mb-1 block text-sm text-muted-foreground">Delay (seconds)</label>
               <Input
                 type="number"
                 value={triggers.delaySeconds || 0}
@@ -121,26 +121,26 @@ export function SurveyTargetingTab({
         </div>
       </div>
 
-      <div className="bg-background rounded-lg border p-4">
-        <label className="block text-sm font-medium mb-4">Frequency</label>
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+        <label className="mb-4 block text-sm font-medium text-foreground">Frequency</label>
         <select
           value={frequency}
           onChange={(event) => {
             setFrequency(event.target.value as SurveyFrequency);
             onDirty();
           }}
-          className="w-full px-3 py-2 border rounded-md"
+          className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <option value="once">Show once</option>
           <option value="until_completed">Show until completed</option>
         </select>
       </div>
 
-      <div className="bg-background rounded-lg border p-4">
-        <label className="block text-sm font-medium mb-4">Scheduling</label>
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+        <label className="mb-4 block text-sm font-medium text-foreground">Scheduling</label>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm mb-1">Start Date (optional)</label>
+            <label className="mb-1 block text-sm text-muted-foreground">Start Date (optional)</label>
             <Input
               type="datetime-local"
               value={scheduling.startDate ? new Date(scheduling.startDate).toISOString().slice(0, 16) : ""}
@@ -154,7 +154,7 @@ export function SurveyTargetingTab({
             />
           </div>
           <div>
-            <label className="block text-sm mb-1">End Date (optional)</label>
+            <label className="mb-1 block text-sm text-muted-foreground">End Date (optional)</label>
             <Input
               type="datetime-local"
               value={scheduling.endDate ? new Date(scheduling.endDate).toISOString().slice(0, 16) : ""}

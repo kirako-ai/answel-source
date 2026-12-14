@@ -47,12 +47,12 @@ export function SurveyBuilderTab({
   onDirty,
 }: SurveyBuilderTabProps): React.JSX.Element {
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="bg-background rounded-lg border p-4">
-        <label className="block text-sm font-medium mb-2">Survey Format</label>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
+        <label className="mb-2 block text-sm font-medium text-foreground">Survey Format</label>
         <div className="flex gap-4">
           <label
-            className={`flex-1 p-4 border rounded-lg cursor-pointer ${format === "small" ? "border-primary bg-primary/5" : ""}`}
+            className={`flex-1 cursor-pointer rounded-xl border border-border bg-surface p-4 ${format === "small" ? "border-primary bg-primary/5" : ""}`}
           >
             <input
               type="radio"
@@ -65,11 +65,11 @@ export function SurveyBuilderTab({
               }}
               className="sr-only"
             />
-            <div className="font-medium">Small Format</div>
-            <div className="text-sm text-gray-500">Floating banner, 1 question per step</div>
+            <div className="font-medium text-foreground">Small Format</div>
+            <div className="text-sm text-muted-foreground">Floating banner, 1 question per step</div>
           </label>
           <label
-            className={`flex-1 p-4 border rounded-lg cursor-pointer ${format === "large" ? "border-purple-500 bg-purple-50" : ""}`}
+            className={`flex-1 cursor-pointer rounded-xl border border-border bg-surface p-4 ${format === "large" ? "border-primary bg-primary/5" : ""}`}
           >
             <input
               type="radio"
@@ -82,16 +82,16 @@ export function SurveyBuilderTab({
               }}
               className="sr-only"
             />
-            <div className="font-medium">Large Format</div>
-            <div className="text-sm text-gray-500">Centered modal, up to 3 questions per step</div>
+            <div className="font-medium text-foreground">Large Format</div>
+            <div className="text-sm text-muted-foreground">Centered modal, up to 3 questions per step</div>
           </label>
         </div>
       </div>
 
       {format === "large" && (
-        <div className="bg-background rounded-lg border p-4">
+        <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
           <div className="flex items-center justify-between mb-4">
-            <label className="text-sm font-medium">Intro Step</label>
+            <label className="text-sm font-medium text-foreground">Intro Step</label>
             {!introStep ? (
               <Button
                 variant="outline"
@@ -112,7 +112,7 @@ export function SurveyBuilderTab({
                   setIntroStep(null);
                   onDirty();
                 }}
-                className="text-red-600"
+                className="text-status-error"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -150,21 +150,21 @@ export function SurveyBuilderTab({
         </div>
       )}
 
-      <div className="bg-background rounded-lg border p-4">
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
         <div className="flex items-center justify-between mb-4">
-          <label className="text-sm font-medium">
+          <label className="text-sm font-medium text-foreground">
             Questions ({questionEditor.questions.length}/12)
           </label>
         </div>
 
         {questionEditor.questions.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">
+          <div className="py-8 text-center text-sm text-muted-foreground">
             No questions yet. Add your first question below.
           </div>
         ) : (
           <div className="space-y-3">
             {questionEditor.questions.map((question, index) => (
-              <div key={question.id} className="border rounded-lg">
+              <div key={question.id} className="rounded-xl border border-border bg-surface">
                 <div
                   className="flex items-center gap-3 p-3 cursor-pointer"
                   onClick={() =>
@@ -173,15 +173,15 @@ export function SurveyBuilderTab({
                     )
                   }
                 >
-                  <GripVertical className="h-4 w-4 text-gray-400" />
+                  <GripVertical className="h-4 w-4 text-muted-foreground" />
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-gray-500 uppercase">
+                      <span className="text-xs font-medium text-muted-foreground uppercase">
                         {QUESTION_TYPES.find((type) => type.value === question.type)?.label}
                       </span>
-                      {question.required && <span className="text-xs text-red-600">Required</span>}
+                      {question.required && <span className="text-xs text-status-error">Required</span>}
                     </div>
-                    <div className="font-medium">{question.title || "(No title)"}</div>
+                    <div className="font-medium text-foreground">{question.title || "(No title)"}</div>
                   </div>
                   <div className="flex items-center gap-1">
                     <Button
@@ -213,7 +213,7 @@ export function SurveyBuilderTab({
                         event.stopPropagation();
                         questionEditor.removeQuestion(question.id);
                       }}
-                      className="text-red-600"
+                      className="text-status-error"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -248,9 +248,10 @@ export function SurveyBuilderTab({
                     </div>
 
                     <div className="flex items-center gap-4">
-                      <label className="flex items-center gap-2">
+                      <label className="flex items-center gap-2 text-sm text-foreground">
                         <input
                           type="checkbox"
+                          className="h-4 w-4 accent-primary"
                           checked={question.required}
                           onChange={(event) =>
                             questionEditor.updateQuestion(question.id, {
@@ -258,7 +259,7 @@ export function SurveyBuilderTab({
                             })
                           }
                         />
-                        <span className="text-sm">Required</span>
+                        <span className="text-sm text-foreground">Required</span>
                       </label>
                     </div>
 
@@ -280,7 +281,7 @@ export function SurveyBuilderTab({
                         }
                         placeholder="e.g., nps_score"
                       />
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-xs text-muted-foreground mt-1">
                         Save the response as a custom attribute for segmentation
                       </p>
                     </div>
@@ -293,21 +294,21 @@ export function SurveyBuilderTab({
 
         {questionEditor.questions.length < 12 && (
           <div className="mt-4">
-            <label className="block text-sm font-medium mb-2">Add Question</label>
+            <label className="mb-2 block text-sm font-medium text-foreground">Add Question</label>
             <div className="grid grid-cols-4 gap-2">
               {QUESTION_TYPES.map((type) => (
                 <button
                   key={type.value}
                   onClick={() => questionEditor.addQuestion(type.value)}
                   disabled={type.value === "multiple_choice" && format === "small"}
-                  className={`p-3 border rounded-lg text-left hover:bg-gray-50 ${
+                  className={`rounded-lg border border-border bg-surface p-3 text-left hover:bg-surface-2 ${
                     type.value === "multiple_choice" && format === "small"
                       ? "opacity-50 cursor-not-allowed"
                       : ""
                   }`}
                 >
                   <div className="font-medium text-sm">{type.label}</div>
-                  <div className="text-xs text-gray-500">{type.description}</div>
+                  <div className="text-xs text-muted-foreground">{type.description}</div>
                 </button>
               ))}
             </div>
@@ -315,9 +316,9 @@ export function SurveyBuilderTab({
         )}
       </div>
 
-      <div className="bg-background rounded-lg border p-4">
+      <div className="terminal-card rounded-2xl border border-border bg-surface p-4">
         <div className="flex items-center justify-between mb-4">
-          <label className="text-sm font-medium">Thank You Step</label>
+          <label className="text-sm font-medium text-foreground">Thank You Step</label>
           {!thankYouStep ? (
             <Button
               variant="outline"
@@ -338,7 +339,7 @@ export function SurveyBuilderTab({
                 setThankYouStep(null);
                 onDirty();
               }}
-              className="text-red-600"
+              className="text-status-error"
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -393,7 +394,7 @@ function QuestionOptions({
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm mb-1">Start</label>
+              <label className="mb-1 block text-sm text-muted-foreground">Start</label>
               <Input
                 type="number"
                 value={options.scaleStart ?? 1}
@@ -401,7 +402,7 @@ function QuestionOptions({
               />
             </div>
             <div>
-              <label className="block text-sm mb-1">End</label>
+              <label className="mb-1 block text-sm text-muted-foreground">End</label>
               <Input
                 type="number"
                 value={options.scaleEnd ?? 5}
@@ -411,7 +412,7 @@ function QuestionOptions({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm mb-1">Start Label</label>
+              <label className="mb-1 block text-sm text-muted-foreground">Start Label</label>
               <Input
                 value={options.startLabel || ""}
                 onChange={(event) => onUpdate({ ...options, startLabel: event.target.value })}
@@ -419,7 +420,7 @@ function QuestionOptions({
               />
             </div>
             <div>
-              <label className="block text-sm mb-1">End Label</label>
+              <label className="mb-1 block text-sm text-muted-foreground">End Label</label>
               <Input
                 value={options.endLabel || ""}
                 onChange={(event) => onUpdate({ ...options, endLabel: event.target.value })}
@@ -434,7 +435,7 @@ function QuestionOptions({
       return (
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm mb-1">Low Label</label>
+            <label className="mb-1 block text-sm text-muted-foreground">Low Label</label>
             <Input
               value={options.starLabels?.low || ""}
               onChange={(event) =>
@@ -444,7 +445,7 @@ function QuestionOptions({
             />
           </div>
           <div>
-            <label className="block text-sm mb-1">High Label</label>
+            <label className="mb-1 block text-sm text-muted-foreground">High Label</label>
             <Input
               value={options.starLabels?.high || ""}
               onChange={(event) =>
@@ -460,13 +461,13 @@ function QuestionOptions({
       return (
         <div className="space-y-3">
           <div>
-            <label className="block text-sm mb-1">Number of Emojis</label>
+            <label className="mb-1 block text-sm text-muted-foreground">Number of Emojis</label>
             <select
               value={options.emojiCount ?? 5}
               onChange={(event) =>
                 onUpdate({ ...options, emojiCount: parseInt(event.target.value) as 3 | 5 })
               }
-              className="w-full px-3 py-2 border rounded-md"
+              className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value={3}>3 emojis</option>
               <option value={5}>5 emojis</option>
@@ -474,7 +475,7 @@ function QuestionOptions({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm mb-1">Low Label</label>
+              <label className="mb-1 block text-sm text-muted-foreground">Low Label</label>
               <Input
                 value={options.emojiLabels?.low || ""}
                 onChange={(event) =>
@@ -487,7 +488,7 @@ function QuestionOptions({
               />
             </div>
             <div>
-              <label className="block text-sm mb-1">High Label</label>
+              <label className="mb-1 block text-sm text-muted-foreground">High Label</label>
               <Input
                 value={options.emojiLabels?.high || ""}
                 onChange={(event) =>
@@ -508,7 +509,7 @@ function QuestionOptions({
       return (
         <div className="space-y-3">
           <div>
-            <label className="block text-sm mb-1">Options</label>
+            <label className="mb-1 block text-sm text-muted-foreground">Options</label>
             {(options.choices || []).map((choice, index) => (
               <div key={index} className="flex items-center gap-2 mb-2">
                 <Input
@@ -527,7 +528,7 @@ function QuestionOptions({
                     const nextChoices = (options.choices || []).filter((_, position) => position !== index);
                     onUpdate({ ...options, choices: nextChoices });
                   }}
-                  className="text-red-600"
+                  className="text-status-error"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -543,13 +544,14 @@ function QuestionOptions({
             </Button>
           </div>
           {question.type === "multiple_choice" && (
-            <label className="flex items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
+                className="h-4 w-4 accent-primary"
                 checked={options.allowMultiple ?? false}
                 onChange={(event) => onUpdate({ ...options, allowMultiple: event.target.checked })}
               />
-              <span className="text-sm">Allow multiple selections</span>
+              <span className="text-sm text-foreground">Allow multiple selections</span>
             </label>
           )}
         </div>

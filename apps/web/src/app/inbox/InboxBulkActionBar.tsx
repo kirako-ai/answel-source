@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, RotateCcw, Tag, UserRound, X } from "lucide-react";
+import { Alert, Button } from "@answel/ui";
 import type { Id } from "@answel/convex/dataModel";
 import { getAssigneeName, getAssignableMembers } from "./InboxAssignee";
 import { MAX_BULK_SELECTION } from "./inboxBulkSelection";
@@ -22,10 +23,11 @@ interface InboxBulkActionBarProps {
   onDismissFeedback: () => void;
 }
 
-const actionButtonClassName =
-  "inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50";
+const actionButtonClassName = "h-7 gap-1 px-2.5 text-xs";
+const menuClassName =
+  "absolute left-0 z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border-strong bg-popover py-1";
 const menuItemClassName =
-  "block w-full truncate px-3 py-1.5 text-left text-xs hover:bg-muted disabled:opacity-50";
+  "block w-full truncate px-3 py-1.5 text-left text-xs transition-colors hover:bg-surface-2 disabled:opacity-50";
 
 /** Actions on the selected conversations (#186): assign, close, reopen, tag. */
 export function InboxBulkActionBar({
@@ -57,17 +59,23 @@ export function InboxBulkActionBar({
 
   if (selectedCount === 0) {
     return feedback ? (
-      <div
-        role="status"
-        className={`flex items-center justify-between gap-2 border-b px-4 py-2 text-xs ${
-          feedback.tone === "error" ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"
-        }`}
-        data-testid="inbox-bulk-feedback"
-      >
-        <span>{feedback.message}</span>
-        <button type="button" onClick={onDismissFeedback} aria-label="Dismiss">
-          <X className="h-3.5 w-3.5" />
-        </button>
+      <div className="border-b border-border/70 p-2">
+        <Alert
+          role="status"
+          variant={feedback.tone === "error" ? "destructive" : "success"}
+          className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+          data-testid="inbox-bulk-feedback"
+        >
+          <span>{feedback.message}</span>
+          <button
+            type="button"
+            onClick={onDismissFeedback}
+            aria-label="Dismiss"
+            className="rounded-sm p-0.5 text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </Alert>
       </div>
     ) : null;
   }
@@ -82,16 +90,17 @@ export function InboxBulkActionBar({
   return (
     <div
       ref={containerRef}
-      className="space-y-1 border-b bg-muted/40 px-4 py-2"
+      className="space-y-1 border-b border-border/70 bg-surface/40 px-4 py-2"
       data-testid="inbox-bulk-bar"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium" data-testid="inbox-bulk-count">
+        <span className="font-mono text-xs font-medium" data-testid="inbox-bulk-count">
           {selectedCount} selected
         </span>
         <div className="relative">
-          <button
+          <Button
             type="button"
+            variant="outline"
             className={actionButtonClassName}
             disabled={disabled}
             aria-haspopup="menu"
@@ -102,11 +111,11 @@ export function InboxBulkActionBar({
             <UserRound className="h-3.5 w-3.5" />
             Assign
             <ChevronDown className="h-3 w-3" />
-          </button>
+          </Button>
           {openMenu === "assign" && (
             <div
               role="menu"
-              className="absolute left-0 z-20 mt-1 max-h-64 w-52 overflow-y-auto rounded-md border bg-background py-1 shadow-lg"
+              className={`${menuClassName} w-52`}
               data-testid="inbox-bulk-assign-menu"
             >
               {currentUserId && (
@@ -146,8 +155,9 @@ export function InboxBulkActionBar({
             </div>
           )}
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
           className={actionButtonClassName}
           disabled={disabled}
           onClick={() => act({ type: "status", status: "closed" })}
@@ -155,9 +165,10 @@ export function InboxBulkActionBar({
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           Close
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="outline"
           className={actionButtonClassName}
           disabled={disabled}
           onClick={() => act({ type: "status", status: "open" })}
@@ -165,11 +176,12 @@ export function InboxBulkActionBar({
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Reopen
-        </button>
+        </Button>
         {tags && tags.length > 0 && (
           <div className="relative">
-            <button
+            <Button
               type="button"
+              variant="outline"
               className={actionButtonClassName}
               disabled={disabled}
               aria-haspopup="menu"
@@ -180,11 +192,11 @@ export function InboxBulkActionBar({
               <Tag className="h-3.5 w-3.5" />
               Tag
               <ChevronDown className="h-3 w-3" />
-            </button>
+            </Button>
             {openMenu === "tag" && (
               <div
                 role="menu"
-                className="absolute left-0 z-20 mt-1 max-h-64 w-56 overflow-y-auto rounded-md border bg-background py-1 shadow-lg"
+                className={`${menuClassName} w-56`}
                 data-testid="inbox-bulk-tag-menu"
               >
                 {tags.map((tag) => (
@@ -193,7 +205,7 @@ export function InboxBulkActionBar({
                     <button
                       type="button"
                       role="menuitem"
-                      className="rounded px-2 py-1 text-xs hover:bg-muted"
+                      className="rounded-sm px-2 py-1 text-xs hover:bg-surface-2"
                       onClick={() => act({ type: "addTag", tagId: tag._id })}
                       data-testid={`inbox-bulk-add-tag-${tag._id}`}
                     >
@@ -202,7 +214,7 @@ export function InboxBulkActionBar({
                     <button
                       type="button"
                       role="menuitem"
-                      className="rounded px-2 py-1 text-xs hover:bg-muted"
+                      className="rounded-sm px-2 py-1 text-xs hover:bg-surface-2"
                       onClick={() => act({ type: "removeTag", tagId: tag._id })}
                       data-testid={`inbox-bulk-remove-tag-${tag._id}`}
                     >
@@ -214,17 +226,18 @@ export function InboxBulkActionBar({
             )}
           </div>
         )}
-        <button
+        <Button
           type="button"
-          className="ml-auto text-xs text-muted-foreground hover:underline"
+          variant="ghost"
+          className="ml-auto h-7 px-2 text-xs text-muted-foreground"
           onClick={onClearSelection}
           data-testid="inbox-bulk-clear"
         >
           Clear selection
-        </button>
+        </Button>
       </div>
       {tooMany && (
-        <p className="text-xs text-red-700">
+        <p className="text-xs text-status-error">
           Select at most {MAX_BULK_SELECTION} conversations at once.
         </p>
       )}
@@ -232,7 +245,7 @@ export function InboxBulkActionBar({
       {feedback && !isRunning && (
         <p
           role="status"
-          className={`text-xs ${feedback.tone === "error" ? "text-red-700" : "text-green-700"}`}
+          className={`text-xs ${feedback.tone === "error" ? "text-status-error" : "text-status-open"}`}
           data-testid="inbox-bulk-feedback"
         >
           {feedback.message}
