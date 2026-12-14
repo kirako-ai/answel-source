@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>answel lab C: Daylight</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../shared/base.css" />
+    <style>
+      /* Direction C: light and airy. Brand light tokens, product cards, one dark developer panel. */
+      :root {
+        --bg: #ffffff;
+        --surface: #fafafa;
+        --surface-2: #f4f4f5;
+        --line: #e5e5e5;
+        --line-strong: #d4d4d4;
+        --text: #0a0a0a;
+        --muted: #6b6b6b;
+        --dim: #8f8f8f;
+        --accent: #077a82;
+        --accent-fg: #ffffff;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+      }
+      :focus-visible {
+        outline-color: var(--accent);
+      }
+
+      .nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgba(255, 255, 255, 0.82);
+        backdrop-filter: blur(14px) saturate(160%);
+        border-bottom: 1px solid transparent;
+        transition: border-color 0.3s;
+      }
+      .nav.solid {
+        border-color: var(--line);
+      }
+      .nav .wrap {
+        display: flex;
+        align-items: center;
+        height: 64px;
+        max-width: 1240px;
+        gap: 40px;
+      }
+      .nav .brand img {
+        height: 22px;
+      }
+      .nav-links {
+        display: flex;
+        gap: 28px;
+        font-size: 14.5px;
+        color: #525252;
+        flex: 1;
+      }
+      .nav-links a:hover {
+        color: var(--text);
+      }
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 18px;
+        border-radius: 999px;
+        font-weight: 500;
+        font-size: 14.5px;
+        transition:
+          background 0.2s,
+          transform 0.2s var(--ease),
+          box-shadow 0.2s;
+      }
+      .pill-line {
+        border: 1px solid var(--line-strong);
+        background: #fff;
+      }
+      .pill-line:hover {
+        background: var(--surface-2);
+      }
+      .pill-dark {
+        background: var(--text);
+        color: #fff;
+      }
+      .pill-accent {
+        background: var(--accent);
+        color: #fff;
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 6px 20px -6px rgba(7, 122, 130, 0.55);
+      }
+      .pill-accent:hover {
+        transform: translateY(-1px);
+      }
+      .pill-lg {
+        height: 50px;
+        padding: 0 26px;
+        font-size: 16px;
+      }
+
+      /* Hero */
+      .hero {
+        padding: 104px 0 0;
+        text-align: center;
+        position: relative;
+        isolation: isolate;
+      }
+      .hero::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        height: 760px;
+        z-index: -1;
+        background:
+          radial-gradient(50% 60% at 50% 0%, rgba(7, 122, 130, 0.08), transparent 70%),
+          linear-gradient(180deg, #f6f9f9, #fff 70%);
+      }
+      .news {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 14px 5px 5px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: #fff;
+        font-size: 13.5px;
+        color: #525252;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        margin-bottom: 32px;
+      }
+      .news b {
+        font-weight: 500;
+        font-size: 12px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--text);
+        color: #fff;
+      }
+      h1 {
+        font-size: clamp(46px, 7.4vw, 104px);
+        line-height: 0.96;
+        font-weight: 500;
+        letter-spacing: -0.058em;
+        color: var(--text);
+      }
+      h1 span {
+        color: #a3a3a3;
+      }
+      .lede {
+        max-width: 600px;
+        margin: 28px auto 0;
+        font-size: 19px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .actions {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 36px;
+      }
+      .install {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 22px;
+        padding: 6px 6px 6px 16px;
+        border-radius: 12px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        font-family: var(--mono);
+        font-size: 13px;
+        color: #404040;
+      }
+      .install .t {
+        color: var(--accent);
+      }
+      .install button {
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 8px;
+        background: #fff;
+        border: 1px solid var(--line);
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .facts-line {
+        margin-top: 18px;
+        font-size: 13.5px;
+        color: var(--dim);
+      }
+      .facts-line i {
+        font-style: normal;
+        margin: 0 10px;
+        color: #d4d4d4;
+      }
+
+      /* Tray with layered product shots */
+      .tray-wrap {
+        margin-top: 80px;
+        padding: 0 24px;
+      }
+      .tray {
+        position: relative;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 56px 56px 0;
+        border-radius: 28px;
+        background:
+          radial-gradient(70% 90% at 50% 0%, rgba(7, 122, 130, 0.1), transparent 65%),
+          linear-gradient(180deg, #eef3f3, #f4f4f5);
+        border: 1px solid #e6eaea;
+        overflow: hidden;
+      }
+      .frame-light {
+        margin: 0;
+        border-radius: 14px 14px 0 0;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid #dcdcdc;
+        border-bottom: 0;
+        box-shadow:
+          0 1px 0 rgba(255, 255, 255, 0.8) inset,
+          0 30px 70px -20px rgba(15, 40, 45, 0.25);
+      }
+      .frame-light .bar {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 36px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: #fbfbfb;
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .frame-light .bar i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #e2e2e2;
+      }
+      .frame-light img {
+        width: 100%;
+        height: auto;
+      }
+      .frame-light .bar span {
+        margin-left: 10px;
+      }
+      .layer-widget {
+        position: absolute;
+        right: 4%;
+        bottom: 6%;
+        width: 23%;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 1px rgba(0, 0, 0, 0.06),
+          0 40px 80px -20px rgba(15, 40, 45, 0.45);
+        animation: float 7s ease-in-out infinite;
+      }
+      .layer-phone {
+        position: absolute;
+        left: 3.5%;
+        bottom: -26%;
+        width: 15%;
+        border-radius: 30px;
+        overflow: hidden;
+        border: 6px solid #0a0a0a;
+        box-shadow: 0 40px 80px -20px rgba(15, 40, 45, 0.5);
+        animation: float 8s ease-in-out -2s infinite;
+      }
+      @keyframes float {
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+
+      /* Sections */
+      section.block {
+        padding: 160px 0;
+      }
+      .head {
+        text-align: center;
+        max-width: 760px;
+        margin: 0 auto 72px;
+      }
+      .kicker {
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+        text-transform: uppercase;
+      }
+      .h2 {
+        margin-top: 16px;
+        font-size: clamp(36px, 4.8vw, 60px);
+        line-height: 1.02;
+        font-weight: 500;
+        letter-spacing: -0.048em;
+      }
+      .head p {
+        margin-top: 18px;
+        font-size: 18px;
+        color: var(--muted);
+      }
+
+      /* How it works: three numbered columns */
+      .how {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+      }
+      .how-card {
+        border-radius: 22px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .how-card .pic {
+        position: relative;
+        height: 260px;
+        overflow: hidden;
+        background: linear-gradient(180deg, #f1f4f4, #f7f7f7);
+        border-bottom: 1px solid var(--line);
+      }
+      .how-card .pic img {
+        position: absolute;
+        border-radius: 10px;
+        box-shadow:
+          0 0 0 1px rgba(0, 0, 0, 0.06),
+          0 20px 40px -14px rgba(15, 40, 45, 0.3);
+      }
+      .how-card .txt {
+        padding: 24px 26px 30px;
+      }
+      .how-card .n {
+        display: inline-grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--text);
+        color: #fff;
+        font-family: var(--mono);
+        font-size: 12px;
+        margin-bottom: 16px;
+      }
+      .how-card h3 {
+        font-size: 21px;
+        font-weight: 500;
+        letter-spacing: -0.025em;
+        margin-bottom: 8px;
+      }
+      .how-card p {
+        color: var(--muted);
+        font-size: 15.5px;
+      }
+      .snippet {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 28px;
+        padding: 18px 20px;
+        border-radius: 12px;
+        background: #0a0a0a;
+        color: #8a8a8a;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.7;
+        white-space: pre;
+        box-shadow: 0 20px 40px -14px rgba(0, 0, 0, 0.4);
+      }
+      .snippet b {
+        color: #ededed;
+        font-weight: 400;
+      }
+      .snippet .k {
+        color: #5ce1e6;
+      }
+
+      /* Product bento */
+      .bento {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .tile {
+        position: relative;
+        border-radius: 22px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        overflow: hidden;
+        min-height: 220px;
+        padding: 24px;
+      }
+      .tile h4 {
+        margin: 0 0 6px;
+        font-size: 17px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+      }
+      .tile p {
+        font-size: 14.5px;
+        color: var(--muted);
+        max-width: 300px;
+      }
+      .tile.span-2 {
+        grid-column: span 2;
+      }
+      .tile.span-3 {
+        grid-column: span 3;
+      }
+      .tile .peek {
+        position: absolute;
+        left: 24px;
+        right: -40px;
+        bottom: -30px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        box-shadow: 0 20px 40px -18px rgba(15, 40, 45, 0.25);
+      }
+      .tile.tall {
+        min-height: 380px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 20px;
+      }
+      .chips span {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid var(--line);
+        color: #525252;
+      }
+      .chips span.dot::before {
+        content: "● ";
+        color: var(--accent);
+      }
+      .big-num {
+        font-size: 64px;
+        font-weight: 500;
+        letter-spacing: -0.05em;
+        line-height: 1;
+        margin-top: 28px;
+      }
+      .big-num small {
+        font-size: 16px;
+        color: var(--muted);
+        letter-spacing: 0;
+        font-weight: 400;
+      }
+
+      /* Developer panel: dark inset inside the light page */
+      .dev {
+        border-radius: 28px;
+        background:
+          radial-gradient(60% 80% at 100% 0%, rgba(92, 225, 230, 0.12), transparent 60%),
+          #0a0a0a;
+        color: #ededed;
+        padding: 72px;
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        gap: 56px;
+        align-items: center;
+      }
+      .dev .kicker {
+        color: #5ce1e6;
+      }
+      .dev .h2 {
+        color: #fff;
+      }
+      .dev p.sub {
+        margin-top: 18px;
+        color: #a1a1a1;
+        font-size: 17px;
+      }
+      .dev ul {
+        list-style: none;
+        padding: 0;
+        margin: 32px 0 0;
+        display: grid;
+        gap: 12px;
+        font-size: 15px;
+        color: #d4d4d4;
+      }
+      .dev li {
+        display: flex;
+        gap: 12px;
+        align-items: baseline;
+      }
+      .dev li span {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        color: #5ce1e6;
+        min-width: 74px;
+      }
+      .term {
+        border-radius: 16px;
+        border: 1px solid #262626;
+        background: #111;
+        overflow: hidden;
+      }
+      .term .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 10px;
+        border-bottom: 1px solid #262626;
+      }
+      .term .tabs button {
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 6px 12px;
+        border-radius: 8px;
+        color: #6b6b6b;
+      }
+      .term .tabs button[aria-selected="true"] {
+        background: #1f1f1f;
+        color: #ededed;
+      }
+      .term pre {
+        margin: 0;
+        padding: 24px;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.75;
+        color: #8a8a8a;
+        white-space: pre;
+        overflow-x: auto;
+        min-height: 270px;
+      }
+      .term pre[hidden] {
+        display: none;
+      }
+      .term .k {
+        color: #5ce1e6;
+      }
+      .term .s {
+        color: #e5e5e5;
+      }
+      .term .c {
+        color: #525252;
+      }
+
+      .final {
+        text-align: center;
+        padding: 40px 0 160px;
+      }
+      .final h2 {
+        font-size: clamp(40px, 6vw, 80px);
+        line-height: 1;
+        font-weight: 500;
+        letter-spacing: -0.055em;
+      }
+      .final p {
+        margin-top: 18px;
+        color: var(--muted);
+        font-size: 17px;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 36px 0 56px;
+        font-size: 13.5px;
+        color: var(--dim);
+      }
+      footer .wrap {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      footer nav {
+        display: flex;
+        gap: 22px;
+      }
+      .lab-flag {
+        background: rgba(255, 255, 255, 0.9);
+        color: #525252;
+        border-color: #e5e5e5;
+      }
+
+      @media (max-width: 960px) {
+        .nav-links,
+        .nav-right .pill-line {
+          display: none;
+        }
+        .nav .wrap {
+          justify-content: space-between;
+        }
+        .hero {
+          padding-top: 64px;
+        }
+        .lede {
+          font-size: 17px;
+        }
+        .actions .pill-lg {
+          flex: 1 1 100%;
+          max-width: 360px;
+        }
+        .install {
+          font-size: 11px;
+          max-width: 100%;
+        }
+        .install code {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .facts-line i {
+          margin: 0 6px;
+        }
+        .tray-wrap {
+          margin-top: 48px;
+          padding: 0 12px;
+        }
+        .tray {
+          padding: 24px 16px 0;
+          border-radius: 20px;
+        }
+        .layer-widget {
+          width: 44%;
+          right: 3%;
+          bottom: 4%;
+        }
+        .layer-phone {
+          display: none;
+        }
+        .frame-light img {
+          height: 440px;
+          object-fit: cover;
+          object-position: 72% top;
+        }
+        section.block {
+          padding: 104px 0;
+        }
+        .head {
+          text-align: left;
+          margin-bottom: 40px;
+        }
+        .how,
+        .dev {
+          grid-template-columns: 1fr;
+        }
+        .bento {
+          grid-template-columns: 1fr;
+        }
+        .tile.span-2,
+        .tile.span-3 {
+          grid-column: auto;
+        }
+        .dev {
+          padding: 36px 22px;
+          border-radius: 22px;
+          gap: 32px;
+        }
+        .term pre {
+          font-size: 11.5px;
+          padding: 16px;
+          min-height: 0;
+        }
+        .final {
+          padding-bottom: 112px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav" id="nav">
+      <div class="wrap">
+        <a class="brand" href="#" aria-label="answel home"><img src="../shared/answel-logo-on-light.svg" alt="answel" /></a>
+        <nav class="nav-links" aria-label="Main">
+          <a href="#">Product</a><a href="#">Docs</a><a href="#">Pricing</a><a href="#">Compare</a><a href="#">Source</a>
+        </nav>
+        <div class="nav-right">
+          <a class="pill pill-line" href="#">Sign in</a>
+          <a class="pill pill-dark" href="#">Start free trial</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="wrap">
+          <span class="news"><b>New</b>Connect Claude or ChatGPT to your inbox with MCP →</span>
+          <h1>Talk to your users.<br /><span>Ship the rest.</span></h1>
+          <p class="lede">
+            answel is customer messaging for developers and solo founders: a chat widget, a shared
+            inbox, a help center and an AI agent that answers first.
+          </p>
+          <div class="actions">
+            <a class="pill pill-accent pill-lg" href="#">Start 14-day free trial</a>
+            <a class="pill pill-line pill-lg" href="#">Read the docs</a>
+          </div>
+          <div class="install">
+            <code><span class="t">&lt;script</span> src="https://cdn.answel.com/widget.js"<span class="t">&gt;</span></code>
+            <button aria-label="Copy the install snippet">COPY</button>
+          </div>
+          <p class="facts-line">$29/month<i>·</i>3 seats<i>·</i>500 AI replies<i>·</i>Open source</p>
+        </div>
+
+        <div class="tray-wrap">
+          <div class="tray reveal">
+            <figure class="frame-light">
+              <div class="bar"><i></i><i></i><i></i><span>app.answel.com/inbox</span></div>
+              <img src="../product-shots/inbox-light.png" alt="The answel inbox in light theme" width="2880" height="1800" />
+            </figure>
+            <div class="layer-widget"><img src="../product-shots/widget-crop.png" alt="The answel widget on a customer site, in the customer's colors" /></div>
+            <div class="layer-phone"><img src="../product-shots/inbox-mobile-dark.png" alt="answel on a phone" /></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="how">
+        <div class="wrap">
+          <div class="head reveal">
+            <p class="kicker">How it works</p>
+            <h2 class="h2">From script tag to inbox zero.</h2>
+            <p>Install once. The AI agent takes the questions your docs already answer. Your team keeps the rest.</p>
+          </div>
+          <div class="how reveal">
+            <div class="how-card">
+              <div class="pic">
+                <div class="snippet">&lt;<span class="k">script</span>
+  src="<b>https://cdn.answel.com/widget.js</b>"
+  data-answel-workspace-id="<b>ws_…</b>"
+&gt;&lt;/<span class="k">script</span>&gt;</div>
+              </div>
+              <div class="txt">
+                <span class="n">1</span>
+                <h3>Add the widget</h3>
+                <p>One tag on your site, or the iOS, Android and React Native SDKs. It takes your colors.</p>
+              </div>
+            </div>
+            <div class="how-card">
+              <div class="pic">
+                <img src="../product-shots/widget-crop.png" alt="AI answer in the widget, with sources" style="left: 50%; top: 22px; width: 64%; transform: translateX(-50%)" />
+              </div>
+              <div class="txt">
+                <span class="n">2</span>
+                <h3>The AI agent answers</h3>
+                <p>From your help center, with sources. It hands over to a human when it should.</p>
+              </div>
+            </div>
+            <div class="how-card">
+              <div class="pic">
+                <img src="../product-shots/inbox-light.png" alt="Conversation in the shared inbox" style="right: -24px; top: 24px; width: 230%; max-width: none; height: auto" />
+              </div>
+              <div class="txt">
+                <span class="n">3</span>
+                <h3>Your team follows up</h3>
+                <p>Chat and support email in one shared inbox, on the web, iOS and Android.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" style="padding-top: 0">
+        <div class="wrap">
+          <div class="head reveal">
+            <p class="kicker">One product</p>
+            <h2 class="h2">Seven tools, one bill.</h2>
+          </div>
+          <div class="bento reveal">
+            <div class="tile span-3 tall">
+              <h4>Shared inbox</h4>
+              <p>Chat and forwarded email in one place, with notes, assignment and snooze.</p>
+              <img class="peek" src="../product-shots/inbox-light.png" alt="" style="top: 120px; bottom: auto" />
+            </div>
+            <div class="tile span-3 tall">
+              <h4>Help center</h4>
+              <p>Search-indexed articles on your own domain, in several languages. It feeds the AI agent.</p>
+              <img class="peek" src="../product-shots/help-center-public.png" alt="" style="top: 120px; bottom: auto" />
+            </div>
+            <div class="tile span-2">
+              <h4>Tickets</h4>
+              <p>Custom intake forms and statuses when a request takes time.</p>
+              <div class="chips"><span>Submitted</span><span class="dot">In progress</span><span>Resolved</span></div>
+            </div>
+            <div class="tile span-2">
+              <h4>Tours, tooltips, surveys</h4>
+              <p>Guide users in your app with a visual picker. No redeploy.</p>
+              <div class="chips"><span>Tour</span><span>Checklist</span><span>NPS</span><span>Banner</span></div>
+            </div>
+            <div class="tile span-2">
+              <h4>Campaigns</h4>
+              <p>Email series triggered by events, from your own domain.</p>
+              <p class="big-num">10,000 <small>emails / month included</small></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" style="padding-top: 0">
+        <div class="wrap">
+          <div class="dev reveal">
+            <div>
+              <p class="kicker">For developers and agents</p>
+              <h2 class="h2">Your code can drive it.<br />So can your agents.</h2>
+              <p class="sub">The same objects everywhere: conversations, contacts, tickets, articles. Keys scoped to one workspace.</p>
+              <ul>
+                <li><span>REST</span>A complete API with an OpenAPI 3.1 spec</li>
+                <li><span>WEBHOOKS</span>Signed events with retries</li>
+                <li><span>MCP</span>Claude, ChatGPT and Cursor at mcp.answel.com</li>
+                <li><span>AGPL-3.0</span>The code we run is public</li>
+              </ul>
+            </div>
+            <div class="term" data-tabs>
+              <div class="tabs" role="tablist">
+                <button role="tab" aria-selected="true">MCP</button>
+                <button role="tab" aria-selected="false">REST</button>
+                <button role="tab" aria-selected="false">Webhook</button>
+              </div>
+<pre><span class="c">// Claude Code, Cursor, VS Code…</span>
+{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"answel"</span>: {
+      <span class="s">"url"</span>: <span class="k">"https://mcp.answel.com/mcp"</span>
+    }
+  }
+}
+
+<span class="c">&gt; "Answer the open conversations the docs cover."</span></pre>
+<pre hidden>curl https://api.answel.com/v1/conversations<span class="s">?status=open</span> \
+  -H <span class="s">"Authorization: Bearer </span><span class="k">$ANSWEL_KEY</span><span class="s">"</span>
+
+curl -X POST https://api.answel.com<span class="s">/v1/conversations/</span><span class="k">$ID</span><span class="s">/messages</span> \
+  -H <span class="s">"Authorization: Bearer </span><span class="k">$ANSWEL_KEY</span><span class="s">"</span> \
+  -d <span class="s">'{ "body": "Fixed in v2.4." }'</span></pre>
+<pre hidden>{
+  <span class="s">"object"</span>: <span class="s">"webhook_event"</span>,
+  <span class="s">"type"</span>: <span class="k">"lead.captured"</span>,
+  <span class="s">"apiVersion"</span>: <span class="s">"v1"</span>,
+  <span class="s">"data"</span>: { <span class="s">"object"</span>: { … } }
+}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="final">
+        <div class="wrap reveal">
+          <h2>Start answering today.</h2>
+          <p>14 days free, no card. Then $29 a month, everything included.</p>
+          <div class="actions">
+            <a class="pill pill-accent pill-lg" href="#">Start free trial</a>
+            <a class="pill pill-line pill-lg" href="#">Compare with Intercom</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>answel, a Kirako product. Open source under AGPL-3.0.</span>
+        <nav><a href="#">Docs</a><a href="#">Pricing</a><a href="#">Security</a><a href="#">Source</a></nav>
+      </div>
+    </footer>
+    <span class="lab-flag">LAB · DIRECTION C</span>
+
+    <script>
+      (function () {
+        var isStatic = /static/.test(location.search);
+        var nav = document.getElementById("nav");
+        addEventListener("scroll", function () { nav.classList.toggle("solid", scrollY > 8); }, { passive: true });
+        var els = document.querySelectorAll(".reveal");
+        if (isStatic || !("IntersectionObserver" in window)) {
+          els.forEach(function (e) { e.classList.add("in"); });
+        } else {
+          var io = new IntersectionObserver(function (es) {
+            es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+          }, { rootMargin: "0px 0px -10% 0px" });
+          els.forEach(function (e) { io.observe(e); });
+        }
+        document.querySelectorAll("[data-tabs]").forEach(function (card) {
+          var tabs = card.querySelectorAll("[role=tab]");
+          var panes = card.querySelectorAll("pre");
+          tabs.forEach(function (t, i) {
+            t.addEventListener("click", function () {
+              tabs.forEach(function (x, j) { x.setAttribute("aria-selected", i === j); panes[j].hidden = i !== j; });
+            });
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

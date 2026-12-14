@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>answel lab B: Terminal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../shared/base.css" />
+    <style>
+      /* Direction B: terminal and developer first. Grid paper, mono rails, a live agent session. */
+      body {
+        background: #070707;
+      }
+      .grid-bg {
+        position: absolute;
+        inset: 0 0 auto;
+        height: 1100px;
+        z-index: -1;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+        background-size: 56px 56px;
+        background-position: center top;
+        mask-image: radial-gradient(70% 60% at 50% 25%, #000 30%, transparent 80%);
+        -webkit-mask-image: radial-gradient(70% 60% at 50% 25%, #000 30%, transparent 80%);
+      }
+      .page {
+        position: relative;
+        isolation: isolate;
+      }
+      .rails {
+        /* vertical hairlines framing the content, like a terminal pane */
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: -1;
+      }
+      .rails::before,
+      .rails::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .rails::before {
+        left: max(24px, calc(50% - 600px));
+      }
+      .rails::after {
+        right: max(24px, calc(50% - 600px));
+      }
+
+      /* Nav */
+      .nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        background: rgba(7, 7, 7, 0.75);
+        backdrop-filter: blur(14px);
+      }
+      .nav .wrap {
+        display: flex;
+        align-items: center;
+        height: 56px;
+        gap: 32px;
+      }
+      .nav .brand img {
+        height: 20px;
+      }
+      .nav-links {
+        display: flex;
+        gap: 24px;
+        font-family: var(--mono);
+        font-size: 12.5px;
+        letter-spacing: 0.02em;
+        color: var(--muted);
+        flex: 1;
+      }
+      .nav-links a:hover {
+        color: var(--text);
+      }
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+      }
+      .gh {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 8px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        font-weight: 500;
+        font-size: 13px;
+      }
+      .btn-accent {
+        background: var(--accent);
+        color: var(--accent-fg);
+      }
+      .btn-lg {
+        height: 46px;
+        padding: 0 20px;
+        border-radius: 10px;
+        font-size: 15px;
+      }
+
+      /* Hero */
+      .hero {
+        padding: 88px 0 72px;
+      }
+      .hero .wrap {
+        display: grid;
+        grid-template-columns: 1fr 1.08fr;
+        gap: 56px;
+        align-items: center;
+      }
+      .prompt-line {
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 28px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .prompt-line .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--open);
+        box-shadow: 0 0 12px var(--open);
+      }
+      h1 {
+        font-size: clamp(44px, 5.6vw, 76px);
+        line-height: 0.98;
+        font-weight: 500;
+        letter-spacing: -0.05em;
+      }
+      h1 .hl {
+        color: var(--accent);
+      }
+      .lede {
+        margin-top: 24px;
+        font-size: 18px;
+        line-height: 1.55;
+        color: var(--muted);
+        max-width: 500px;
+      }
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 36px;
+      }
+      .copy-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        height: 46px;
+        padding: 0 8px 0 16px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #0d0d0d;
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--text);
+      }
+      .copy-chip .tag {
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+        padding: 3px 6px;
+        border-radius: 5px;
+        border: 1px solid rgba(92, 225, 230, 0.35);
+        color: var(--accent);
+      }
+      .copy-chip button {
+        width: 30px;
+        height: 30px;
+        border-radius: 7px;
+        color: var(--dim);
+        display: grid;
+        place-items: center;
+      }
+      .copy-chip button:hover {
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+      }
+      .specs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        margin-top: 28px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .specs span::before {
+        content: "✓ ";
+        color: var(--accent);
+      }
+
+      /* Terminal */
+      .term {
+        position: relative;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #0b0b0b;
+        box-shadow:
+          0 0 0 1px #000,
+          0 40px 120px -30px rgba(0, 0, 0, 0.95),
+          0 0 80px -20px rgba(92, 225, 230, 0.12);
+        overflow: hidden;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+      .term-bar {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 38px;
+        padding: 0 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        color: var(--dim);
+        font-size: 11.5px;
+      }
+      .term-bar i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #262626;
+      }
+      .term-bar span {
+        margin: 0 auto;
+        transform: translateX(-24px);
+      }
+      .term-body {
+        padding: 20px 22px 24px;
+        min-height: 430px;
+        color: #9a9a9a;
+      }
+      .tl {
+        opacity: 0;
+        transform: translateY(4px);
+        transition:
+          opacity 0.35s,
+          transform 0.35s;
+      }
+      .tl.on {
+        opacity: 1;
+        transform: none;
+      }
+      .tl + .tl {
+        margin-top: 10px;
+      }
+      .user {
+        color: var(--text);
+        padding: 10px 12px;
+        border-left: 2px solid var(--accent);
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 0 8px 8px 0;
+      }
+      .user::before {
+        content: "> ";
+        color: var(--accent);
+      }
+      .tool {
+        display: flex;
+        gap: 10px;
+      }
+      .tool .bullet {
+        color: var(--open);
+      }
+      .tool b {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .tool .arg {
+        color: #6f6f6f;
+      }
+      .res {
+        padding-left: 22px;
+        color: #6f6f6f;
+      }
+      .res .row {
+        display: grid;
+        grid-template-columns: 110px 1fr 90px;
+        gap: 12px;
+      }
+      .res .row .s-open {
+        color: var(--open);
+      }
+      .res .row .s-snz {
+        color: var(--snoozed);
+      }
+      .res .row .s-ai {
+        color: var(--accent);
+      }
+      .say {
+        color: #cfcfcf;
+        font-family: var(--sans);
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .say::before {
+        content: "⏺ ";
+        color: var(--text);
+        font-family: var(--mono);
+      }
+      .term .caret {
+        display: inline-block;
+        width: 8px;
+        height: 15px;
+        vertical-align: -2px;
+        background: var(--accent);
+        animation: blink 1s steps(1) infinite;
+      }
+
+      /* Product shot strip under the hero */
+      .shot-band {
+        position: relative;
+        padding: 0 0 40px;
+      }
+      .shot-band .wrap {
+        position: relative;
+      }
+      .shot-band .frame {
+        border-radius: 14px;
+      }
+      .float-card {
+        position: absolute;
+        z-index: 2;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(12, 12, 12, 0.92);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9);
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.65;
+        color: #7a7a7a;
+      }
+      .float-card header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+      }
+      .float-card pre {
+        margin: 0;
+        padding: 12px 14px;
+        white-space: pre;
+      }
+      .float-card .k {
+        color: var(--accent);
+      }
+      .float-card .s {
+        color: #d0d0d0;
+      }
+      .fc-webhook {
+        right: -20px;
+        bottom: 12%;
+        width: 340px;
+      }
+      .fc-webhook header .ok {
+        color: var(--open);
+      }
+
+      /* Section heads */
+      section.block {
+        padding: 140px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .sec-head {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 48px;
+        align-items: end;
+        margin-bottom: 64px;
+      }
+      .sec-head .idx {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--accent);
+        letter-spacing: 0.06em;
+      }
+      .sec-head h2 {
+        margin-top: 14px;
+        font-size: clamp(34px, 4.2vw, 56px);
+        line-height: 1.02;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+      }
+      .sec-head p {
+        color: var(--muted);
+        font-size: 17px;
+        max-width: 460px;
+      }
+
+      /* How it works: pipeline */
+      .pipeline {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .stage-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        background: #0a0a0a;
+      }
+      .stage-card + .stage-card {
+        border-left: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .stage-card .vis {
+        position: relative;
+        height: 300px;
+        overflow: hidden;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        background:
+          radial-gradient(60% 60% at 50% 0%, rgba(255, 255, 255, 0.04), transparent 70%),
+          #0c0c0c;
+      }
+      .stage-card .txt {
+        padding: 24px 24px 28px;
+      }
+      .stage-card .step {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--dim);
+        margin-bottom: 10px;
+      }
+      .stage-card .step b {
+        color: var(--accent);
+        font-weight: 500;
+      }
+      .stage-card h3 {
+        font-size: 20px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        margin-bottom: 8px;
+      }
+      .stage-card p {
+        font-size: 15px;
+        color: var(--muted);
+      }
+      .mini-tabs {
+        display: flex;
+        gap: 2px;
+        padding: 12px 14px 0;
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+      .mini-tabs span {
+        padding: 5px 9px;
+        border-radius: 6px;
+        color: var(--dim);
+      }
+      .mini-tabs span.on {
+        background: rgba(255, 255, 255, 0.07);
+        color: var(--text);
+      }
+      .mini-code {
+        margin: 0;
+        padding: 16px 18px;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.75;
+        color: #777;
+        white-space: pre;
+      }
+      .mini-code .k {
+        color: var(--accent);
+      }
+      .mini-code .s {
+        color: #d0d0d0;
+      }
+      .vis .crop {
+        position: absolute;
+        left: 22px;
+        top: 22px;
+        width: 560px;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.9);
+      }
+      .vis .crop img {
+        width: 100%;
+      }
+      .vis .crop.thread {
+        width: 640px;
+        left: 22px;
+        top: 22px;
+      }
+      .vis .crop.widget {
+        left: 50%;
+        transform: translateX(-50%);
+        width: 260px;
+        top: 26px;
+      }
+
+      /* Developers: endpoints + live request */
+      .api {
+        display: grid;
+        grid-template-columns: 1fr 1.25fr;
+        gap: 24px;
+      }
+      .endpoints {
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        overflow: hidden;
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      .endpoints .ep {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 18px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        color: #bdbdbd;
+        cursor: default;
+        transition: background 0.2s;
+      }
+      .endpoints .ep:last-child {
+        border-bottom: 0;
+      }
+      .endpoints .ep:hover,
+      .endpoints .ep.on {
+        background: rgba(255, 255, 255, 0.035);
+      }
+      .endpoints .m {
+        width: 48px;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+      }
+      .m.get {
+        color: var(--open);
+      }
+      .m.post {
+        color: var(--accent);
+      }
+      .m.patch {
+        color: var(--snoozed);
+      }
+      .m.mcp {
+        color: #c4b5fd;
+      }
+      .endpoints .ep span:last-child {
+        margin-left: auto;
+        color: var(--dim);
+        font-size: 11px;
+      }
+      .req {
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        background: #0a0a0a;
+        overflow: hidden;
+      }
+      .req header {
+        display: flex;
+        justify-content: space-between;
+        padding: 12px 18px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .req pre {
+        margin: 0;
+        padding: 22px 22px 26px;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.75;
+        color: #7a7a7a;
+        white-space: pre;
+        overflow-x: auto;
+      }
+      .req pre + pre {
+        border-top: 1px dashed rgba(255, 255, 255, 0.08);
+      }
+      .req .k {
+        color: var(--accent);
+      }
+      .req .s {
+        color: #d0d0d0;
+      }
+      .req .c {
+        color: #4d4d4d;
+      }
+      .proof {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .proof div {
+        padding: 22px 22px 24px;
+      }
+      .proof div + div {
+        border-left: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .proof b {
+        display: block;
+        font-size: 22px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        margin-bottom: 4px;
+      }
+      .proof span {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        color: var(--dim);
+        letter-spacing: 0.04em;
+      }
+
+      /* Final */
+      .final {
+        padding: 140px 0 120px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .final .box {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 40px;
+        padding: 56px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background:
+          radial-gradient(50% 120% at 100% 50%, rgba(92, 225, 230, 0.1), transparent 70%),
+          #0b0b0b;
+      }
+      .final h2 {
+        font-size: clamp(32px, 4vw, 52px);
+        line-height: 1.02;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+      }
+      .final p {
+        margin-top: 12px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      footer {
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        padding: 32px 0 48px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--dim);
+      }
+      footer .wrap {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      @media (max-width: 960px) {
+        .nav-links,
+        .gh {
+          display: none;
+        }
+        .nav .wrap {
+          justify-content: space-between;
+        }
+        .hero {
+          padding: 56px 0 48px;
+        }
+        .hero .wrap,
+        .sec-head,
+        .api {
+          grid-template-columns: 1fr;
+          gap: 32px;
+        }
+        .hero-actions .btn-lg {
+          flex: 1 1 100%;
+        }
+        .copy-chip {
+          flex: 1 1 100%;
+          justify-content: space-between;
+        }
+        .term {
+          font-size: 11.5px;
+        }
+        .term-body {
+          min-height: 0;
+          padding: 16px;
+        }
+        .res .row {
+          grid-template-columns: 84px 1fr;
+        }
+        .res .row span:last-child {
+          display: none;
+        }
+        .fc-webhook {
+          position: relative;
+          right: auto;
+          top: auto;
+          width: auto;
+          margin-top: -40px;
+          margin-left: 16px;
+          margin-right: 16px;
+        }
+        section.block {
+          padding: 96px 0;
+        }
+        .pipeline {
+          grid-template-columns: 1fr;
+        }
+        .stage-card + .stage-card {
+          border-left: 0;
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .stage-card .vis {
+          height: 240px;
+        }
+        .vis .crop.thread {
+          width: 520px;
+          left: 16px;
+        }
+        .shot-band picture img {
+          max-height: 560px;
+          object-fit: cover;
+          object-position: top;
+        }
+        .proof {
+          grid-template-columns: 1fr 1fr;
+        }
+        .proof div:nth-child(3) {
+          border-left: 0;
+        }
+        .proof div:nth-child(n + 3) {
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .final .box {
+          flex-direction: column;
+          align-items: start;
+          padding: 32px 24px;
+        }
+        .req pre {
+          font-size: 11.5px;
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="grid-bg" aria-hidden="true"></div>
+      <div class="rails" aria-hidden="true"></div>
+
+      <header class="nav">
+        <div class="wrap">
+          <a class="brand" href="#" aria-label="answel home"><img src="../shared/answel-logo-on-dark.svg" alt="answel" /></a>
+          <nav class="nav-links" aria-label="Main">
+            <a href="#">product</a><a href="#">docs</a><a href="#">api</a><a href="#">mcp</a><a href="#">pricing</a>
+          </nav>
+          <div class="nav-right">
+            <a class="gh" href="#">★ source · AGPL-3.0</a>
+            <a class="btn btn-accent" href="#">Start free trial</a>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="wrap">
+            <div>
+              <p class="prompt-line"><span class="dot"></span>mcp.answel.com · REST · webhooks</p>
+              <h1>Customer messaging your <span class="hl">agents</span> can run.</h1>
+              <p class="lede">
+                A chat widget, a shared inbox, a help center and an AI agent. Every action is an API
+                call, a webhook or an MCP tool, so Claude, Cursor or your own code can do the work.
+              </p>
+              <div class="hero-actions">
+                <a class="btn btn-accent btn-lg" href="#">Start free trial</a>
+                <span class="copy-chip"
+                  ><span class="tag">MCP</span>https://mcp.answel.com/mcp<button aria-label="Copy the MCP server URL">⧉</button></span
+                >
+              </div>
+              <div class="specs"><span>14 days, no card</span><span>$29/month, all features</span><span>Open source</span></div>
+            </div>
+
+            <div class="term" aria-label="An agent session using the answel MCP server">
+              <div class="term-bar"><i></i><i></i><i></i><span>claude · ~/lumen</span></div>
+              <div class="term-body" id="term">
+                <div class="tl user">Triage today's open conversations in answel. Answer what the docs cover, flag the rest.</div>
+                <div class="tl tool"><span class="bullet">⏺</span><span><b>answel.list_conversations</b><span class="arg">(status: "open")</span></span></div>
+                <div class="tl res">
+                  <div class="row"><span>Mia Chen</span><span>Identify users with the JS SDK?</span><span class="s-ai">● AI</span></div>
+                  <div class="row"><span>Lucas Martin</span><span>Webhook signature fails</span><span class="s-open">● OPEN</span></div>
+                  <div class="row"><span>Sara Okafor</span><span>Help center on my domain?</span><span class="s-snz">● SNOOZED</span></div>
+                </div>
+                <div class="tl tool"><span class="bullet">⏺</span><span><b>answel.search_articles</b><span class="arg">(query: "rotate webhook secret")</span></span></div>
+                <div class="tl res">→ 1 article · "Verify webhook signatures"</div>
+                <div class="tl tool"><span class="bullet">⏺</span><span><b>answel.reply_to_conversation</b><span class="arg">(lucas, body: "During rotation both secrets…")</span></span></div>
+                <div class="tl res">→ sent ✓</div>
+                <div class="tl tool"><span class="bullet">⏺</span><span><b>answel.add_note</b><span class="arg">(sara, "Custom domain: needs DNS check")</span></span></div>
+                <div class="tl say">Answered Lucas from the docs and left a note on Sara's thread for you. Mia was already answered by your AI agent.<span class="caret"></span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="shot-band">
+          <div class="wrap reveal">
+            <figure class="frame">
+              <div class="frame-bar"><i></i><i></i><i></i><span>app.answel.com/inbox · same conversations, seen by your team</span></div>
+              <picture>
+                <source media="(max-width: 640px)" srcset="../product-shots/inbox-mobile-dark.png" />
+                <img src="../product-shots/inbox-dark.png" alt="The answel inbox with the conversations the agent just handled" width="2880" height="1800" />
+              </picture>
+            </figure>
+            <div class="float-card fc-webhook">
+              <header><span>POST /webhooks/answel</span><span class="ok">200 OK</span></header>
+<pre>{
+  <span class="s">"type"</span>: <span class="k">"message.sent"</span>,
+  <span class="s">"apiVersion"</span>: <span class="s">"v1"</span>,
+  <span class="s">"data"</span>: { <span class="s">"object"</span>: { … } }
+}</pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="wrap">
+            <div class="sec-head reveal">
+              <div>
+                <p class="idx">01 / HOW IT WORKS</p>
+                <h2>Install, answer, automate.</h2>
+              </div>
+              <p>Three steps from a script tag to an agent that handles the routine. Nothing to host, nothing to wire by hand.</p>
+            </div>
+            <div class="pipeline reveal">
+              <div class="stage-card">
+                <div class="vis">
+                  <div class="mini-tabs"><span class="on">HTML</span><span>React Native</span><span>Swift</span><span>Kotlin</span></div>
+<pre class="mini-code">&lt;<span class="k">script</span>
+  src=<span class="s">"https://cdn.answel.com/widget.js"</span>
+  data-answel-workspace-id=<span class="s">"ws_…"</span>
+&gt;&lt;/<span class="k">script</span>&gt;
+
+<span style="color:#4d4d4d">// identify signed-in users</span>
+AnswelWidget.<span class="k">identify</span>({ userId, userHash })</pre>
+                </div>
+                <div class="txt">
+                  <p class="step"><b>01</b> · install</p>
+                  <h3>One tag, or a native SDK</h3>
+                  <p>Isolated in a shadow DOM, takes your brand colors. iOS, Android and React Native SDKs.</p>
+                </div>
+              </div>
+              <div class="stage-card">
+                <div class="vis">
+                  <div class="crop thread"><img src="../product-shots/conversation-ai-dark.png" alt="AI agent answer with its source" /></div>
+                </div>
+                <div class="txt">
+                  <p class="step"><b>02</b> · answer</p>
+                  <h3>The AI agent answers first</h3>
+                  <p>From your help center, with its source, and hands over to a human when it should.</p>
+                </div>
+              </div>
+              <div class="stage-card">
+                <div class="vis">
+<pre class="mini-code"><span style="color:#4d4d4d"># every event, signed (Standard Webhooks)</span>
+<span class="k">conversation.created</span>
+<span class="k">conversation.ai_handoff</span>
+<span class="k">message.received</span>
+<span class="k">ticket.created</span>
+<span class="k">lead.captured</span>
+<span class="k">survey.response_completed</span>
+<span style="color:#4d4d4d">… 20 event types, up to 8 attempts</span></pre>
+                </div>
+                <div class="txt">
+                  <p class="step"><b>03</b> · automate</p>
+                  <h3>Webhooks, API and MCP</h3>
+                  <p>Push events to your stack, or let an agent triage, reply and update the help center.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="wrap">
+            <div class="sec-head reveal">
+              <div>
+                <p class="idx">02 / DEVELOPERS &amp; AGENTS</p>
+                <h2>Everything is an endpoint.</h2>
+              </div>
+              <p>Conversations, contacts, tickets, articles, surveys: the same objects in the REST API, the webhooks and the MCP server. Keys are scoped to one workspace, read-only or read and write.</p>
+            </div>
+            <div class="api reveal">
+              <div class="endpoints">
+                <div class="ep on"><span class="m get">GET</span>/v1/conversations<span>list</span></div>
+                <div class="ep"><span class="m post">POST</span>/v1/conversations/{id}/messages<span>reply</span></div>
+                <div class="ep"><span class="m post">POST</span>/v1/conversations/{id}/notes<span>note</span></div>
+                <div class="ep"><span class="m patch">PATCH</span>/v1/tickets/{id}<span>update</span></div>
+                <div class="ep"><span class="m get">GET</span>/v1/articles/search<span>search</span></div>
+                <div class="ep"><span class="m post">POST</span>/v1/articles/{id}/publish<span>publish</span></div>
+                <div class="ep"><span class="m mcp">MCP</span>reply_to_conversation<span>tool</span></div>
+                <div class="ep"><span class="m mcp">MCP</span>create_article<span>tool</span></div>
+              </div>
+              <div class="req">
+                <header><span>request</span><span>OpenAPI 3.1</span></header>
+<pre><span class="c"># open conversations, newest first</span>
+curl https://api.answel.com/v1/conversations<span class="s">?status=open&amp;limit=20</span> \
+  -H <span class="s">"Authorization: Bearer </span><span class="k">$ANSWEL_KEY</span><span class="s">"</span></pre>
+<pre><span class="c"># or let your agent do it</span>
+{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"answel"</span>: { <span class="s">"url"</span>: <span class="k">"https://mcp.answel.com/mcp"</span> }
+  }
+}</pre>
+              </div>
+            </div>
+            <div class="proof reveal">
+              <div><b>REST</b><span>OPENAPI 3.1 SPEC</span></div>
+              <div><b>20</b><span>WEBHOOK EVENT TYPES</span></div>
+              <div><b>MCP</b><span>CLAUDE · CHATGPT · CURSOR</span></div>
+              <div><b>AGPL-3.0</b><span>THE CODE WE RUN</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="final">
+          <div class="wrap">
+            <div class="box reveal">
+              <div>
+                <h2>Ship support like you ship code.</h2>
+                <p>14 days free · no card · then $29/month, everything included</p>
+              </div>
+              <a class="btn btn-accent btn-lg" href="#">Start free trial →</a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div class="wrap"><span>answel · a Kirako product</span><span>docs · api · mcp · status · source</span></div>
+      </footer>
+    </div>
+    <span class="lab-flag">LAB · DIRECTION B</span>
+
+    <script>
+      (function () {
+        var isStatic = /static/.test(location.search);
+        var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var lines = document.querySelectorAll("#term .tl");
+        if (isStatic || reduce) {
+          lines.forEach(function (l) { l.classList.add("on"); });
+        } else {
+          var delays = [300, 1100, 1500, 2300, 2700, 3400, 3800, 4500, 5200];
+          lines.forEach(function (l, i) { setTimeout(function () { l.classList.add("on"); }, delays[i] || i * 500); });
+        }
+        var els = document.querySelectorAll(".reveal");
+        if (isStatic || !("IntersectionObserver" in window)) {
+          els.forEach(function (e) { e.classList.add("in"); });
+        } else {
+          var io = new IntersectionObserver(function (es) {
+            es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+          }, { rootMargin: "0px 0px -10% 0px" });
+          els.forEach(function (e) { io.observe(e); });
+        }
+      })();
+    </script>
+  </body>
+</html>

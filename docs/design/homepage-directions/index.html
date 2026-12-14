@@ -1,0 +1,283 @@
+<title>answel, trois directions</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<style>
+  /* Layout: a review sheet. One band per direction: rationale on the left, desktop and phone captures side by side. */
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --line: #262626;
+    --fg: #ededed;
+    --muted: #a1a1a1;
+    --accent: #5ce1e6;
+    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #ffffff;
+      --panel: #fafafa;
+      --line: #e5e5e5;
+      --fg: #0a0a0a;
+      --muted: #6b6b6b;
+      --accent: #077a82;
+      color-scheme: light;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #ffffff;
+    --panel: #fafafa;
+    --line: #e5e5e5;
+    --fg: #0a0a0a;
+    --muted: #6b6b6b;
+    --accent: #077a82;
+    color-scheme: light;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 56px 96px;
+  }
+  header.top {
+    display: grid;
+    gap: 14px;
+    max-width: 760px;
+    margin-bottom: 64px;
+  }
+  .label {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(34px, 5vw, 56px);
+    line-height: 1.02;
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  header.top p {
+    margin: 0;
+    color: var(--muted);
+    max-width: 65ch;
+  }
+  .refs {
+    font-size: 14px;
+  }
+  a {
+    color: var(--accent);
+  }
+  .dir {
+    display: grid;
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    gap: 40px;
+    padding-block: 48px;
+    border-top: 1px solid var(--line);
+  }
+  .dir h2 {
+    margin: 10px 0 14px;
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 500;
+    letter-spacing: -0.035em;
+  }
+  .dir ul {
+    margin: 0 0 20px;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 15px;
+    display: grid;
+    gap: 6px;
+  }
+  .pitch {
+    margin: 0 0 20px;
+    font-size: 15px;
+    border-left: 2px solid var(--accent);
+    padding-left: 12px;
+  }
+  .open {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--fg);
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 14px;
+  }
+  .open:hover {
+    border-color: var(--accent);
+  }
+  .shots {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 200px);
+    gap: 16px;
+    align-items: start;
+  }
+  figure {
+    margin: 0;
+    min-width: 0;
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .scroll {
+    height: 640px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+  .scroll img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  footer {
+    border-top: 1px solid var(--line);
+    padding-top: 24px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  @media (max-width: 860px) {
+    .dir {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    .shots {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 120px);
+    }
+    .scroll {
+      height: 440px;
+    }
+  }
+</style>
+
+<div class="page">
+  <header class="top">
+    <p class="label">answel.com · exploration du 14/12/2026</p>
+    <h1>Trois directions pour la page d'accueil</h1>
+    <p>
+      Prototypes codés (HTML et CSS), hors du site en ligne. Les vues du produit sont de vraies
+      captures de l'app sur answel-test, espace de démonstration "Lumen", données fictives. Chaque
+      capture défile : à gauche 1440 px, à droite 390 px. Le bouton ouvre le prototype vivant, avec
+      ses animations.
+    </p>
+    <p class="refs">
+      Références étudiées : Resend, AgentMail, Browser Use, Linear. Note et principes :
+      <code>docs/design/homepage-references.md</code>.
+    </p>
+  </header>
+
+  <section class="dir" id="a">
+    <div>
+      <p class="label">Direction A</p>
+      <h2>Cinématique</h2>
+      <ul>
+        <li>Titre d'affiche à 124 px, dégradé blanc vers gris, curseur cyan qui clignote.</li>
+        <li>Une seule grande capture de la boîte de réception, inclinée, qui se redresse au défilement, éclairée par une ligne d'horizon.</li>
+        <li>Rythme éditorial : trois étapes numérotées, une phrase manifeste, beaucoup de vide.</li>
+      </ul>
+      <p class="pitch">Le produit en majesté, comme Resend et Linear. La plus "marque", la plus sobre.</p>
+      <a class="open" href="a/index.html">Ouvrir le prototype A →</a>
+    </div>
+    <div class="shots">
+      <figure>
+        <figcaption>DESKTOP · 1440</figcaption>
+        <div class="scroll" tabindex="0"><img src="screenshots/a-1440.jpg" alt="Direction A, page complète en 1440 px" loading="lazy" /></div>
+      </figure>
+      <figure>
+        <figcaption>MOBILE · 390</figcaption>
+        <div class="scroll" tabindex="0"><img src="screenshots/a-390.jpg" alt="Direction A, page complète en 390 px" loading="lazy" /></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="dir" id="b">
+    <div>
+      <p class="label">Direction B</p>
+      <h2>Terminal</h2>
+      <ul>
+        <li>Hero en deux colonnes : la promesse à gauche, à droite une vraie session d'agent qui trie la boîte via les outils MCP d'answel.</li>
+        <li>Fond quadrillé, rails verticaux, libellés mono : l'esthétique d'un outil de développeur.</li>
+        <li>Section API en liste d'endpoints réels, requête à côté, preuves chiffrées (20 événements webhook, OpenAPI 3.1, AGPL).</li>
+      </ul>
+      <p class="pitch">answel comme infrastructure pilotable par des agents, à la AgentMail. La plus différenciante face à Intercom et Crisp.</p>
+      <a class="open" href="b/index.html">Ouvrir le prototype B →</a>
+    </div>
+    <div class="shots">
+      <figure>
+        <figcaption>DESKTOP · 1440</figcaption>
+        <div class="scroll" tabindex="0"><img src="screenshots/b-1440.jpg" alt="Direction B, page complète en 1440 px" loading="lazy" /></div>
+      </figure>
+      <figure>
+        <figcaption>MOBILE · 390</figcaption>
+        <div class="scroll" tabindex="0"><img src="screenshots/b-390.jpg" alt="Direction B, page complète en 390 px" loading="lazy" /></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="dir" id="c">
+    <div>
+      <p class="label">Direction C</p>
+      <h2>Plein jour</h2>
+      <ul>
+        <li>Thème clair de la marque (accent #077A82), titre "Talk to your users. Ship the rest."</li>
+        <li>Plateau teinté qui superpose l'app en clair, le widget aux couleurs du client et l'app mobile.</li>
+        <li>Grille de cartes produit, puis un seul panneau sombre pour les développeurs.</li>
+      </ul>
+      <p class="pitch">La plus accessible aux fondateurs non techniques, proche de Browser Use. Elle s'écarte de la règle "sombre par défaut" validée le 08/12.</p>
+      <a class="open" href="c/index.html">Ouvrir le prototype C →</a>
+    </div>
+    <div class="shots">
+      <figure>
+        <figcaption>DESKTOP · 1440</figcaption>
+        <div class="scroll" tabindex="0"><img src="screenshots/c-1440.jpg" alt="Direction C, page complète en 1440 px" loading="lazy" /></div>
+      </figure>
+      <figure>
+        <figcaption>MOBILE · 390</figcaption>
+        <div class="scroll" tabindex="0"><img src="screenshots/c-390.jpg" alt="Direction C, page complète en 390 px" loading="lazy" /></div>
+      </figure>
+    </div>
+  </section>
+
+  <footer>
+    Les textes des prototypes sont des propositions, pas des décisions. Les chiffres (prix, sièges,
+    réponses IA, événements webhook, endpoints) viennent de <code>apps/site/lib/pricing.ts</code> et
+    de <code>docs/api/openapi.json</code>.
+  </footer>
+</div>
