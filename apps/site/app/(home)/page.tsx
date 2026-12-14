@@ -18,6 +18,7 @@ import {
   WidgetColors,
 } from "@/components/site/home-interactive";
 import { AppWindow, Shot, shots, srcSet, type ShotName } from "@/components/site/home/shots";
+import { BrandLogo, type BrandMark } from "@/components/site/home/brand-logo";
 import { CodeWindow } from "@/components/site/home/code-frame";
 import { Highlight } from "@/components/site/home/highlight";
 import { ArchitectureDiagram, FigAnswer, FigHandoff, SeriesDiagram } from "@/components/site/home/figures";
@@ -84,25 +85,35 @@ const mcpTools = [
 ];
 
 /*
- * "Works with": only integrations documented in content/docs, each linked to its page. Names in
- * text, no brand logos: most of these brands require written permission to show their logo, and
- * a row mixing the few allowed logos with plain names would be uneven (decision of 2026-12-14).
+ * "Works with": only integrations documented in content/docs, each linked to its page, with the
+ * brand's official logo and its name (decision of 2026-12-14 and its amendment,
+ * docs/decisions/2026-12-14-logos-homepage.md). Logos state compatibility, never a customer.
  */
-const worksWith = [
-  { name: "Claude", href: "/docs/mcp#claude-code", title: "Claude Code and claude.ai, through the MCP server" },
-  { name: "ChatGPT", href: "/docs/mcp#claudeai-and-chatgpt", title: "ChatGPT, through the MCP server" },
-  { name: "Cursor", href: "/docs/mcp#cursor", title: "Cursor, through the MCP server" },
-  { name: "VS Code", href: "/docs/mcp#vs-code", title: "VS Code, through the MCP server" },
-  { name: "iOS", href: "/docs/sdks/ios", title: "Native iOS SDK in Swift" },
-  { name: "Android", href: "/docs/sdks/android", title: "Native Android SDK in Kotlin" },
-  { name: "React Native", href: "/docs/sdks/react-native", title: "React Native SDK" },
-  { name: "HTML", href: "/docs/quickstart#add-the-script-tag", title: "One script tag on any website" },
-  { name: "React", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a React app" },
-  { name: "Vue", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a Vue app" },
-  { name: "Next.js", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a Next.js app" },
-  { name: "OpenAPI 3.1", href: "/docs/api", title: "REST API described in OpenAPI 3.1" },
-  { name: "Standard Webhooks", href: "/docs/webhooks", title: "Webhooks signed with Standard Webhooks" },
+const logo = (name: string) => `/logos/${name}`;
+const themed = (name: string) => ({ onDark: logo(`${name}-on-dark.svg`), onLight: logo(`${name}-on-light.svg`) });
+
+const worksWith: { name: string; href: string; title: string; mark: BrandMark }[] = [
+  { name: "Claude", href: "/docs/mcp#claude-code", title: "Claude Code and claude.ai, through the MCP server", mark: { src: logo("claude.svg"), size: 25 } },
+  { name: "ChatGPT", href: "/docs/mcp#claudeai-and-chatgpt", title: "ChatGPT, through the MCP server", mark: { src: themed("openai"), size: 39 } },
+  { name: "Cursor", href: "/docs/mcp#cursor", title: "Cursor, through the MCP server", mark: { src: themed("cursor"), size: 24 } },
+  { name: "VS Code", href: "/docs/mcp#vs-code", title: "VS Code, through the MCP server", mark: { src: logo("vscode.svg"), size: 22 } },
+  { name: "iOS", href: "/docs/sdks/ios", title: "Native iOS SDK in Swift", mark: { src: themed("apple"), size: 22 } },
+  { name: "Android", href: "/docs/sdks/android", title: "Native Android SDK in Kotlin", mark: { src: logo("android.svg"), size: 28 } },
+  { name: "React Native", href: "/docs/sdks/react-native", title: "React Native SDK", mark: { src: logo("react-native.svg"), size: 28 } },
+  { name: "HTML", href: "/docs/quickstart#add-the-script-tag", title: "One script tag on any website", mark: { src: logo("html5.svg"), size: 21 } },
+  { name: "React", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a React app", mark: { src: themed("react"), size: 28 } },
+  { name: "Vue", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a Vue app", mark: { src: logo("vue.svg"), size: 25 } },
+  { name: "Next.js", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a Next.js app", mark: { src: logo("nextjs.svg"), size: 20 } },
+  { name: "OpenAPI 3.1", href: "/docs/api", title: "REST API described in OpenAPI 3.1", mark: { src: logo("openapi.png"), size: 23 } },
+  { name: "Standard Webhooks", href: "/docs/webhooks", title: "Webhooks signed with Standard Webhooks", mark: { src: logo("standard-webhooks.svg"), size: 35 } },
 ];
+
+/* Competitors in the comparison table, by the name used in lib/competitors.ts. */
+const competitorMarks: Record<string, BrandMark> = {
+  Intercom: { src: themed("intercom"), size: 20 },
+  Crisp: { src: logo("crisp.png"), size: 19 },
+  Chatwoot: { src: logo("chatwoot.svg"), size: 20 },
+};
 
 const faqItems = [
   {
@@ -564,15 +575,18 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Works with: names only, each linked to the docs page that proves it (decision of
-            2026-12-14, docs/decisions/2026-12-14-logos-homepage.md). */}
-        <div data-works-with className="site-container mt-8 mb-2 flex flex-col items-center gap-3 md:mt-10">
+        {/* Works with: official logos and names, each linked to the docs page that proves it
+            (decision of 2026-12-14 and its amendment, docs/decisions/2026-12-14-logos-homepage.md). */}
+        <div data-works-with className="site-container mt-8 mb-2 flex flex-col items-center gap-4 md:mt-10">
           <p className="font-mono text-[11px] tracking-[0.06em] text-a-muted">Works with</p>
           <ul className="home-works-with" aria-label="Works with">
             {worksWith.map((w) => (
               <li key={w.name}>
                 <Link href={w.href} title={w.title}>
-                  {w.name}
+                  <span className="home-logo-tile" aria-hidden="true">
+                    <BrandLogo mark={w.mark} />
+                  </span>
+                  <span className="home-logo-name">{w.name}</span>
                 </Link>
               </li>
             ))}
@@ -1117,11 +1131,23 @@ export default function HomePage() {
                     As of {comparedOn}
                   </th>
                   <th scope="col" className="home-col p-4 text-base font-medium text-a-accent">
-                    answel
+                    <span className="flex items-center gap-2.5">
+                      <span className="home-logo-tile home-logo-tile-sm" aria-hidden="true">
+                        <img src="/favicon.svg" alt="" width={18} height={18} decoding="async" draggable={false} />
+                      </span>
+                      answel
+                    </span>
                   </th>
                   {competitors.map((c) => (
                     <th key={c.name} scope="col" className="p-4 text-base font-medium">
-                      {c.name}
+                      <span className="flex items-center gap-2.5">
+                        {competitorMarks[c.name] && (
+                          <span className="home-logo-tile home-logo-tile-sm" aria-hidden="true">
+                            <BrandLogo mark={competitorMarks[c.name]} scale={0.9} />
+                          </span>
+                        )}
+                        {c.name}
+                      </span>
                     </th>
                   ))}
                 </tr>

@@ -546,46 +546,112 @@ html:not(.dark) .home-proof::after {
   background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.12) 15%, rgb(0 0 0 / 0.12) 85%, transparent);
 }
 
-/* "Works with" row under the proof band: product names in text, muted until hovered. */
+/*
+ * "Works with" row under the proof band: each brand's official logo, unmodified, on a neutral tile
+ * of fixed size (so marks published only in colour sit next to monochrome ones without being
+ * recoloured), with its name underneath. Hover lifts the tile border and the name, never the logo.
+ */
 .home-works-with {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  column-gap: 28px;
-  row-gap: 4px;
+  row-gap: 18px;
   max-width: 1180px;
 }
+/* Equal columns keep the tiles on a regular rhythm whatever the length of the name. */
+.home-works-with li {
+  display: flex;
+  width: 84px;
+  justify-content: center;
+}
 .home-works-with a {
-  display: inline-flex;
-  min-height: 36px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  font-size: 15px;
+  gap: 8px;
+  border-radius: 12px;
+}
+.home-logo-tile {
+  display: flex;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #111113;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  transition: box-shadow 200ms ease;
+}
+.home-logo-tile img {
+  display: block;
+  max-width: none;
+}
+.home-logo-tile-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.home-logo-name {
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
   color: rgb(255 255 255 / 0.6);
   transition: color 200ms ease;
 }
-.home-works-with a:hover {
+.home-works-with a:hover .home-logo-tile {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+.home-works-with a:hover .home-logo-name {
   color: rgb(255 255 255 / 1);
 }
 .home-works-with a:focus-visible {
   outline: 2px solid var(--answel-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline-offset: 4px;
 }
-html:not(.dark) .home-works-with a {
+/* Brands that publish a variant per background: show the one for the current theme. */
+.logo-on-light {
+  display: none !important;
+}
+html:not(.dark) .logo-on-light {
+  display: block !important;
+}
+html:not(.dark) .logo-on-dark {
+  display: none !important;
+}
+html:not(.dark) .home-logo-tile {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.09);
+}
+html:not(.dark) .home-logo-name {
   color: rgb(0 0 0 / 0.55);
 }
-html:not(.dark) .home-works-with a:hover {
+html:not(.dark) .home-works-with a:hover .home-logo-tile {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.22);
+}
+html:not(.dark) .home-works-with a:hover .home-logo-name {
   color: rgb(0 0 0 / 1);
+}
+/* One row of 13 on wide screens, otherwise balanced rows: 7 + 6, then 5 + 5 + 3 on phones. */
+@media (max-width: 1139px) {
+  .home-works-with {
+    max-width: calc(7 * 84px);
+  }
 }
 @media (max-width: 639px) {
   .home-works-with {
-    column-gap: 20px;
+    max-width: calc(5 * 62px);
+    row-gap: 16px;
+  }
+  .home-works-with li {
+    width: 62px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-works-with a {
+  .home-logo-tile,
+  .home-logo-name {
     transition: none;
   }
 }
