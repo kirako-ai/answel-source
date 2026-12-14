@@ -20,7 +20,8 @@
     "directory": "packages/react-native-sdk"
   },
   "bugs": {
-    "url": "https://github.com/kirako-ai/answel-source/issues"
+    "email": "support@answel.com",
+    "url": "https://answel.com"
   },
   "publishConfig": {
     "access": "public"
