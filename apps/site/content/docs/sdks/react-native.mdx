@@ -1,0 +1,223 @@
+---
+title: React Native SDK
+description: Add the answel messenger, help center and tickets to a React Native or Expo app.
+---
+
+The React Native SDK renders the answel messenger inside your app: a launcher button, a home screen, conversations, the help center, tickets, checklists, product tours, in-app messages and surveys. It also identifies your users, records events and screen views, and registers the device for push notifications.
+
+## Requirements
+
+- An Expo app, or a bare React Native app with Expo modules installed. The SDK stores the visitor session token with `expo-secure-store`, so Expo modules are required either way.
+- React and React Native. The example app in the SDK repository runs on Expo SDK 54 and React Native 0.81.
+- For push notifications: `expo-notifications`, `expo-device`, an EAS project ID and a physical device.
+
+## Install
+
+Install the SDK and the native modules it uses:
+
+```bash
+npx expo install @answel/react-native-sdk react-native-svg react-native-safe-area-context @react-native-async-storage/async-storage expo-secure-store
+```
+
+Add these two only if you want push notifications:
+
+```bash
+npx expo install expo-notifications expo-device
+```
+
+## Get your workspace values
+
+The SDK needs two values:
+
+- `workspaceId`: the id of your workspace.
+- `convexUrl`: the address of your answel backend.
+
+In the app, open **Onboarding** in the sidebar (also reachable from **Settings > Installations > Open Onboarding Setup**). The **Install Mobile SDK** box shows your **Workspace ID** and **Convex URL**. The backend address must use `https://`.
+
+<Callout type="warn">
+  The mobile SDK does not send an origin. If you set a list in **Settings > Allowed Origins**, sessions from your app are refused. Leave that list empty to use the mobile SDK.
+</Callout>
+
+## Add the messenger
+
+Wrap your app in the `Answel` component. It starts the SDK, shows the launcher button, and opens the messenger in a full-screen modal.
+
+```tsx title="App.tsx"
+import { useRef } from "react";
+import { Answel, type AnswelRef } from "@answel/react-native-sdk";
+
+export default function App() {
+  const answelRef = useRef<AnswelRef>(null);
+
+  return (
+    <Answel
+      ref={answelRef}
+      config={{
+        workspaceId: "YOUR_WORKSPACE_ID",
+        convexUrl: "YOUR_BACKEND_URL",
+      }}
+    >
+      <YourApp />
+    </Answel>
+  );
+}
+```
+
+Until the SDK has started, `Answel` renders only your app. In-app messages and surveys that target the visitor show up on their own while the messenger is closed.
+
+### Props
+
+| Prop | Default | Description |
+| --- | --- | --- |
+| `config` | required | `workspaceId`, `convexUrl`, and `debug` for console logs. |
+| `user` | none | The signed-in user. See [Identify users](#identify-users). |
+| `userHash` | none | Identity verification hash for `user.userId`. |
+| `enableMessages` | `true` | Messages tab. |
+| `enableHelpCenter` | `true` | Help center tab. |
+| `enableTickets` | `true` | Tickets tab. |
+| `enableTours` | `true` | Product tours tab. |
+| `enableChecklists` | `true` | Checklists tab. |
+| `enableOutbound` | `true` | In-app messages. |
+| `enableSurveys` | `true` | Surveys. |
+| `onOpen`, `onClose` | none | Called when the messenger opens or closes. |
+| `onUserIdentified` | none | Called after `user` is identified. |
+| `onIdentityVerificationError` | none | Called when identification fails while a `userHash` is set. |
+
+The home screen, colors and launcher position come from **Settings > Messenger Customization** and **Settings > Messenger Home** in the app.
+
+### Open screens from code
+
+The ref opens the messenger on a given screen:
+
+```tsx
+answelRef.current?.present();
+answelRef.current?.presentMessages();
+answelRef.current?.presentHelpCenter();
+answelRef.current?.presentTickets();
+answelRef.current?.presentChecklists();
+answelRef.current?.presentConversation(conversationId);
+answelRef.current?.presentArticle(articleId);
+answelRef.current?.dismiss();
+```
+
+## Identify users
+
+Without identification, each install is an anonymous visitor. When a user signs in, pass them to `Answel`:
+
+```tsx
+<Answel
+  config={config}
+  user={{
+    email: "user@example.com",
+    name: "Jane Doe",
+    userId: "usr_123",
+    customAttributes: { plan: "pro" },
+  }}
+>
+```
+
+On the `Answel` component, `email` is required. Custom attribute values are strings, numbers or booleans. You can also identify later with `answelRef.current?.identify(user, userHash)`.
+
+Outside the component, `AnswelSDK.identify` accepts the same fields plus `company`, and every field is optional:
+
+```ts
+import { AnswelSDK } from "@answel/react-native-sdk";
+
+await AnswelSDK.identify({
+  userId: "usr_123",
+  email: "user@example.com",
+  name: "Jane Doe",
+  company: "Acme",
+  customAttributes: { plan: "pro" },
+  userHash: "HASH_FROM_YOUR_SERVER",
+});
+```
+
+### Identity verification
+
+Turn it on in **Settings > Security > Identity Verification (HMAC)** and copy the HMAC secret. Your server computes the hash of the user's `userId` with that secret, and your app sends it as `userHash`. The hash covers `userId` only, never the email.
+
+```ts title="server.ts"
+import { createHmac } from "node:crypto";
+
+const userHash = createHmac("sha256", process.env.ANSWEL_HMAC_SECRET!)
+  .update(user.id)
+  .digest("hex");
+```
+
+Never ship the secret in the app. In **Optional** mode, a missing or wrong hash leaves the contact unverified. In **Required** mode, identifying with a `userId` and a missing or wrong hash fails. More in [Identify contacts](/docs/guides/identify-contacts).
+
+## Track events and screens
+
+```ts
+import { AnswelSDK } from "@answel/react-native-sdk";
+
+await AnswelSDK.trackEvent("purchase_completed", { amount: 99.99, currency: "USD" });
+await AnswelSDK.trackScreenView("Checkout", { step: 2 });
+```
+
+Property values are strings, numbers, booleans, `null`, or arrays of strings or numbers. Events can be used in audience rules, for example to show a survey after a given event. The SDK also records a session start and end when the app moves between foreground and background.
+
+## Push notifications
+
+answel sends push notifications through the Expo push service: a reply from your team in a conversation, and push campaigns. What you provide:
+
+- An EAS project ID in your app config (`extra.eas.projectId`). Without it, the SDK cannot get an Expo push token.
+- APNs credentials for iOS and FCM credentials for Android, uploaded to your Expo project.
+- Enhanced push security turned off in your Expo project. answel sends without an Expo access token.
+
+Register after the SDK has started, for example once the user is signed in:
+
+```ts
+const token = await AnswelSDK.registerForPush();
+```
+
+`registerForPush` asks for permission, gets the Expo push token and registers it for the current visitor. It returns `null` when permission is refused, on a simulator, or when the SDK has not started. `AnswelSDK.unregisterFromPush()` removes the token.
+
+### Open the conversation on tap
+
+A reply notification carries `conversationId` in its data. Open it with the ref:
+
+```tsx
+import { configurePushNotifications, setupNotificationListeners } from "@answel/react-native-sdk";
+
+useEffect(() => {
+  configurePushNotifications({
+    onNotificationPressed: (notification) => {
+      const id = notification.data?.conversationId;
+      if (typeof id === "string") answelRef.current?.presentConversation(id);
+    },
+  });
+  const cleanup = setupNotificationListeners();
+  return () => {
+    cleanup.then((remove) => remove());
+  };
+}, []);
+```
+
+## Log out
+
+When the user signs out of your app, end their answel session:
+
+```ts
+await answelRef.current?.logout();
+// or, without the component
+await AnswelSDK.logout();
+```
+
+The session is revoked and a new anonymous visitor starts. The next user does not see the previous user's conversations.
+
+## Build your own layout
+
+To place the screens yourself, wrap your app in `AnswelProvider` and render the parts you need: `AnswelLauncher`, `AnswelMessenger`, `AnswelHelpCenter`, `AnswelTickets`. Hooks give you the data: `useConversations`, `useConversation`, `useArticles`, `useArticleSearch`, `useTickets`, `useChecklists`, `useOfficeHours`.
+
+```tsx
+import { AnswelProvider, AnswelLauncher, AnswelMessenger } from "@answel/react-native-sdk";
+
+<AnswelProvider config={{ workspaceId: "YOUR_WORKSPACE_ID", convexUrl: "YOUR_BACKEND_URL" }}>
+  <YourApp />
+  {open ? <AnswelMessenger /> : <AnswelLauncher onPress={() => setOpen(true)} />}
+</AnswelProvider>
+```
+
+`AnswelProvider` renders nothing until the SDK has started. Render your own close control around `AnswelMessenger`.

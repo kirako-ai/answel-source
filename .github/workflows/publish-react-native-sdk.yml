@@ -1,0 +1,76 @@
+name: Publish React Native SDK
+
+# Publishes @answel/react-native-sdk to npm (#37). Manual only: nothing is published until
+# someone runs this workflow with dry_run set to false, after the npm organization and the
+# NPM_TOKEN secret exist (see docs/sdk-react-native-publication.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, test and print the package contents without publishing to npm
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: publish-react-native-sdk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Required repository secret:
+    # - NPM_TOKEN: npm automation token (granular, read and write on the @answel scope only)
+    # No provenance: npm provenance needs a public source repository, and this one is private
+    # (the public mirror is kirako-ai/answel-source, see docs/decisions.md).
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Setup pnpm
+        # pnpm/action-setup pinned to v4.2.0: https://github.com/pnpm/action-setup/releases/tag/v4.2.0
+        uses: pnpm/action-setup@9fd676a19091d4595eefd76e4bd31c97133911f1
+
+      - name: Setup Node.js
+        # actions/setup-node pinned to v4.4.0: https://github.com/actions/setup-node/releases/tag/v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and test
+        run: |
+          pnpm --filter @answel/react-native-sdk typecheck
+          pnpm --filter @answel/react-native-sdk test
+
+      - name: Check the version is not already published
+        working-directory: packages/react-native-sdk
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "::error::$name@$version is already on npm. Bump the version in packages/react-native-sdk/package.json."
+            exit 1
+          fi
+          echo "Publishing $name@$version"
+
+      - name: Package contents (dry run)
+        working-directory: packages/react-native-sdk
+        run: npm pack --dry-run
+
+      - name: Publish to npm
+        if: ${{ !inputs.dry_run }}
+        working-directory: packages/react-native-sdk
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public

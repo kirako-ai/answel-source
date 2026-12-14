@@ -1,0 +1,298 @@
+---
+title: Webhooks
+description: Receive answel events on your server as they happen, signed with Standard Webhooks.
+---
+
+A webhook endpoint is an HTTPS address on your server. answel sends it a signed `POST` each time an event it subscribes to happens: a new conversation, a message, a ticket update, a captured lead. Signatures follow the public [Standard Webhooks](https://www.standardwebhooks.com) specification, so you can verify them with its libraries.
+
+## Subscribe an endpoint
+
+### In the app
+
+Open **Settings**, then **Webhooks** (under Integrations & Channels). Only the owner and admins can manage endpoints.
+
+1. Enter the endpoint URL and an optional description.
+2. Choose **All events, including future ones**, or **Selected events**.
+3. Click **Add endpoint** and copy the signing secret (`whsec_...`). It is shown only once.
+
+### With the API
+
+Use a `read_write` [API key](/docs/api#api-keys):
+
+```sh
+curl https://api.answel.com/v1/webhook-endpoints \
+  -H "Authorization: Bearer $ANSWEL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://example.com/webhooks/answel",
+    "description": "CRM sync",
+    "events": ["conversation.created", "message.received", "lead.captured"]
+  }'
+```
+
+The [response](/docs/api/reference/webhooks/createWebhookEndpoint) is the endpoint with its `secret`, returned this one time only. Pass `["*"]` as `events` to receive every event, including those added later.
+
+This route does not accept `Idempotency-Key`, so that no stored response holds the secret. After a network error, list the endpoints (`GET /v1/webhook-endpoints`) before creating one again.
+
+The other routes under `/v1/webhook-endpoints` [list](/docs/api/reference/webhooks/listWebhookEndpoints), [read](/docs/api/reference/webhooks/getWebhookEndpoint), [change](/docs/api/reference/webhooks/updateWebhookEndpoint) (including `status: "disabled"` or `"enabled"`), [delete](/docs/api/reference/webhooks/deleteWebhookEndpoint), [test](/docs/api/reference/webhooks/testWebhookEndpoint) and [rotate](/docs/api/reference/webhooks/rotateWebhookEndpointSecret) an endpoint, [list its deliveries](/docs/api/reference/webhooks/listWebhookDeliveries) and [resend one](/docs/api/reference/webhooks/retryWebhookDelivery).
+
+### Rules for the address
+
+- `https` on the default port (443) only. `http`, other ports, `localhost`, private addresses and URLs with credentials are refused.
+- Redirects are not followed: a 3xx answer is a failed delivery. Give the final address.
+- 10 endpoints per workspace.
+
+## Events
+
+| Event | Sent when | `data` |
+| --- | --- | --- |
+| [`conversation.created`](/docs/api/reference/webhooks/conversation.created) | A conversation starts: widget, inbound e-mail, app or API. | `object` (conversation) |
+| [`conversation.assigned`](/docs/api/reference/webhooks/conversation.assigned) | The assignee of a conversation changes or is removed. | `object`, `previous.assigneeId` |
+| [`conversation.status_changed`](/docs/api/reference/webhooks/conversation.status_changed) | A conversation is closed, snoozed or reopened. | `object`, `previous.status` |
+| [`conversation.ai_handoff`](/docs/api/reference/webhooks/conversation.ai_handoff) | The AI agent hands a conversation over to the team. | `object` |
+| [`conversation.rated`](/docs/api/reference/webhooks/conversation.rated) | A contact rates a conversation. | `object` |
+| [`message.received`](/docs/api/reference/webhooks/message.received) | A contact writes in a conversation (chat or e-mail). | `object` (message), `conversation` |
+| [`message.sent`](/docs/api/reference/webhooks/message.sent) | The team, the AI agent or the API replies in a conversation. | `object` (message), `conversation` |
+| [`contact.identified`](/docs/api/reference/webhooks/contact.identified) | A contact gets an e-mail address or an external user id for the first time. | `object` (contact) |
+| [`contact.deleted`](/docs/api/reference/webhooks/contact.deleted) | A contact and their data are deleted. | `object` (ids only, `deleted: true`) |
+| [`contact.email_suppressed`](/docs/api/reference/webhooks/contact.email_suppressed) | An e-mail address unsubscribes, bounces or complains. | `object` (contact, or `null`), `email`, `reason` |
+| [`lead.captured`](/docs/api/reference/webhooks/lead.captured) | The visitor agent captures a prospect: their details, their need and the public messages of the conversation. | `object` (lead), `contact`, `conversation`, `transcript` |
+| [`lead.booking_clicked`](/docs/api/reference/webhooks/lead.booking_clicked) | A captured prospect opens the booking link, the first time. | `object` (lead), `contact`, `conversation` |
+| [`ticket.created`](/docs/api/reference/webhooks/ticket.created) | A ticket is created. | `object` (ticket) |
+| [`ticket.status_changed`](/docs/api/reference/webhooks/ticket.status_changed) | The status of a ticket changes. | `object`, `previous.status` |
+| [`ticket.assigned`](/docs/api/reference/webhooks/ticket.assigned) | The assignee of a ticket changes. | `object`, `previous.assigneeId` |
+| [`ticket.commented`](/docs/api/reference/webhooks/ticket.commented) | A comment or an internal note is added to a ticket. | `object` (comment), `ticket` |
+| [`survey.response_completed`](/docs/api/reference/webhooks/survey.response_completed) | A contact completes a survey. | `object` (response), `survey`, `contact` |
+| [`article.published`](/docs/api/reference/webhooks/article.published) | An article is published in a language. | `object` (article), `language`, `translation` |
+| [`article.updated`](/docs/api/reference/webhooks/article.updated) | A published article is edited in a language. | `object`, `language`, `translation` |
+| [`article.unpublished`](/docs/api/reference/webhooks/article.unpublished) | An article leaves the help center in a language: unpublished, archived or deleted. | `object`, `language`, `translation` |
+| [`webhook.test`](/docs/api/reference/webhooks/webhook.test) | Sent by the test button only. | `object` (the endpoint, without its secret) |
+
+`webhook.test` cannot be subscribed to: it goes only to the endpoint you test.
+
+Some details worth knowing:
+
+- `data.object` has the same shape as the API returns for that resource. Click an event above for the full schema of its `data`.
+- `message.received` is sent as soon as the message is stored, before its translation, so `translation` is often empty. Read the message through the API if you need it.
+- A team reply held for translation triggers `message.sent` once it is sent, translated.
+- `conversation.created` does not carry the first message: it comes in its own `message.received`.
+- Article events are sent once per language: the help center's default language and each published translation. Internal articles are included (see `visibility`).
+- `lead.captured` is sent again with the same `object.id` when the prospect resubmits the form with different details. Treat it as an upsert on `object.id`.
+- `transcript` in `lead.captured` keeps the most recent messages that fit, with `transcript.truncated: true` when older ones were left out. Read the rest with `GET /v1/conversations/{id}/messages`.
+- An event larger than 64 KB carries only the ids of its object, with `truncated: true`. Read the full object through the API.
+
+## Event payload
+
+Each delivery is a `POST` with these headers:
+
+```txt
+Content-Type: application/json
+User-Agent: answel-webhooks/1.0
+webhook-id: jx72m4q8n1b5v9c3z6x0a2s4d7f9g1h3
+webhook-timestamp: 1797156003
+webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
+```
+
+and a body like this one, sent as compact JSON (formatted here for reading):
+
+```json title="conversation.status_changed"
+{
+  "object": "webhook_event",
+  "id": "jx72m4q8n1b5v9c3z6x0a2s4d7f9g1h3",
+  "type": "conversation.status_changed",
+  "createdAt": "2026-12-13T10:00:02.418Z",
+  "workspaceId": "jd7a9k2m4x8q1w3e5r6t0y9u2i4o6p8s",
+  "apiVersion": "v1",
+  "data": {
+    "object": {
+      "object": "conversation",
+      "id": "js8d2f5g7h1j4k6l9z3x5c8v0b2n4m6q",
+      "status": "closed",
+      "channel": "chat",
+      "subject": null,
+      "contact": {
+        "object": "contact",
+        "id": "jn4b7v1c3x6z8a0s2d5f7g9h1j3k5l7p",
+        "name": "Alex Martin",
+        "email": "user@example.com",
+        "externalUserId": "usr_123"
+      },
+      "assigneeId": "kh2c5v8b1n4m7q0w3e6r9t2y5u8i1o4p",
+      "tags": [{ "id": "k91e4r7t0y3u6i9o2p5a8s1d4f7g0h2j", "name": "billing" }],
+      "ai": {
+        "state": "none",
+        "handoffReason": null,
+        "confidence": null,
+        "lastResponseAt": null
+      },
+      "satisfaction": null,
+      "unreadByTeam": 0,
+      "createdAt": "2026-12-13T09:41:12.003Z",
+      "updatedAt": "2026-12-13T10:00:02.418Z",
+      "lastMessageAt": "2026-12-13T09:58:47.551Z",
+      "firstResponseAt": "2026-12-13T09:44:30.120Z",
+      "resolvedAt": "2026-12-13T10:00:02.418Z"
+    },
+    "previous": { "status": "open" }
+  }
+}
+```
+
+- `id` is the event id. It is also the `webhook-id` header, and it is the same at every attempt.
+- `createdAt` is when the change happened. `webhook-timestamp` is when this attempt was sent, in seconds since the epoch.
+- The same object is returned by `GET /v1/events` and `GET /v1/events/{eventId}`.
+
+## Verify the signature
+
+`webhook-signature` holds one or more signatures separated by spaces, each written `v1,` followed by a base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`. The HMAC key is the part of the secret after `whsec_`, decoded from base64.
+
+Always verify against the raw body, exactly as received. Parsing the JSON and serializing it again changes the bytes and breaks the signature.
+
+### With the Standard Webhooks library
+
+<Tabs items={['npm', 'pnpm']}>
+<Tab value="npm">
+```sh
+npm install standardwebhooks
+```
+</Tab>
+<Tab value="pnpm">
+```sh
+pnpm add standardwebhooks
+```
+</Tab>
+</Tabs>
+
+```ts title="server.ts"
+import express from "express";
+import { Webhook } from "standardwebhooks";
+
+const wh = new Webhook(process.env.ANSWEL_WEBHOOK_SECRET!); // whsec_...
+const app = express();
+
+// Keep the raw body: the signature covers the exact bytes sent
+app.post("/webhooks/answel", express.raw({ type: "application/json" }), (req, res) => {
+  let event;
+  try {
+    // Checks the signature and the timestamp, and returns the parsed event
+    event = wh.verify(req.body, req.headers as Record<string, string>);
+  } catch {
+    return res.status(400).send();
+  }
+
+  // Acknowledge first, then process (in a queue, for example)
+  res.status(204).send();
+  handleEvent(event);
+});
+```
+
+The library accepts any of the signatures in the header, so it keeps working during a secret rotation.
+
+### Without a library
+
+The same check with Node.js built-ins:
+
+```ts title="verify.ts"
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const TOLERANCE_SECONDS = 5 * 60;
+
+export function verifyAnswelWebhook(
+  rawBody: Buffer,
+  headers: Record<string, string | string[] | undefined>,
+  secret: string // whsec_...
+): boolean {
+  const id = headers["webhook-id"];
+  const timestamp = headers["webhook-timestamp"];
+  const signatures = headers["webhook-signature"];
+  if (typeof id !== "string" || typeof timestamp !== "string" || typeof signatures !== "string") {
+    return false;
+  }
+
+  // Refuse old or future timestamps (replay protection)
+  const now = Math.floor(Date.now() / 1000);
+  if (!/^\d+$/.test(timestamp) || Math.abs(now - Number(timestamp)) > TOLERANCE_SECONDS) {
+    return false;
+  }
+
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  const expected = createHmac("sha256", key)
+    .update(`${id}.${timestamp}.`)
+    .update(rawBody)
+    .digest();
+
+  // One signature per valid secret, separated by spaces: accept any of them
+  return signatures.split(" ").some((entry) => {
+    const [version, signature] = entry.split(",");
+    if (version !== "v1" || !signature) return false;
+    const given = Buffer.from(signature, "base64");
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+```
+
+Use it with the raw body, for example `express.raw({ type: "application/json" })` in Express.
+
+## Respond and retries
+
+A delivery succeeds when your endpoint answers with a 2xx status within 10 seconds. The 10 seconds include reading the first kilobyte of your response body, so answer quickly and do the work afterwards. Anything else is a failure: another status, a timeout, a network error, or a redirect.
+
+A failed delivery is attempted again, 8 attempts in all over about 45 hours:
+
+| Attempt | Delay after the previous attempt | Time since the event (about) |
+| --- | --- | --- |
+| 1 | immediately | 0 |
+| 2 | 1 minute | 1 minute |
+| 3 | 5 minutes | 6 minutes |
+| 4 | 30 minutes | 36 minutes |
+| 5 | 2 hours | 2.5 hours |
+| 6 | 6 hours | 8.5 hours |
+| 7 | 12 hours | 20.5 hours |
+| 8 | 24 hours | 44.5 hours |
+
+A `410 Gone` answer stops the attempts for that delivery at once.
+
+Each endpoint has a queue of 1,000 pending deliveries at most. While it is full, new events are not queued for it: their delivery is recorded as canceled with the reason `queue_full`, and the events stay readable in `GET /v1/events`. The endpoint takes new events again once its queue has room.
+
+## Disabled endpoints
+
+An endpoint whose every delivery has failed for 3 days is disabled. The owner and admins are told by e-mail, and the endpoint shows "Disabled after 3 days of failed deliveries" in the app (`disabledReason: "failing"` in the API). A disabled endpoint receives nothing, and its pending deliveries are abandoned.
+
+To turn it back on, click **Enable** in the app, or send `PATCH /v1/webhook-endpoints/{endpointId}` with `{"status": "enabled"}`. The 3-day count starts again. Then catch up on what you missed with [the event log](#catch-up-with-the-event-log).
+
+## Duplicates and order
+
+Delivery is at least once, and events can arrive out of order. Use `webhook-id` to deduplicate: store the ids you have processed and skip any you have seen. A manual resend keeps the same `webhook-id`.
+
+To order events, compare their `createdAt`, or read the current state of the object through the API.
+
+## Rotate the secret
+
+Click **Replace secret** in the app, or call `POST /v1/webhook-endpoints/{endpointId}/rotate-secret`. The new secret is returned once.
+
+For 24 hours, each delivery carries two signatures, one with the old secret and one with the new, so you can deploy the new secret without losing any event. `previousSecretExpiresAt` on the endpoint gives the end of that window.
+
+## Test and resend
+
+- **Send test** in the app, or `POST /v1/webhook-endpoints/{endpointId}/test`, sends a `webhook.test` event to that endpoint only, even when it is disabled.
+- **Delivery log** shows each delivery with its attempts: HTTP status, duration, error and the first kilobyte of your response. The API equivalent is `GET /v1/webhook-endpoints/{endpointId}/deliveries`, filterable by `status` (`pending`, `succeeded`, `failed`, `canceled`) and `eventType`.
+- **Resend**, or `POST /v1/webhook-endpoints/{endpointId}/deliveries/{deliveryId}/retry`, creates a new delivery of the same event, with the same `webhook-id` and a single attempt. It works while the event is kept (30 days), and reaches a disabled endpoint. A delivery still being attempted cannot be resent (409), unless it is stuck more than 10 minutes past its scheduled attempt.
+
+## Read-only workspace
+
+While a workspace is read-only (trial over, or payment failed), events are still recorded in the event log, but nothing is delivered. Deliveries already pending are abandoned. Read the events you missed from the log once the workspace is active again.
+
+## Retention
+
+Events and deliveries are kept 30 days. Events that carry a contact's data are deleted with that contact.
+
+## Catch up with the event log
+
+[`GET /v1/events`](/docs/api/reference/events/listEvents) lists every event of the workspace, most recent first, whether or not an endpoint subscribes to it. Each item is the same object a webhook delivers. Filter with `type` and `createdAfter`:
+
+```sh
+curl "https://api.answel.com/v1/events?createdAfter=2026-12-13T10:00:00Z" \
+  -H "Authorization: Bearer $ANSWEL_API_KEY"
+```
+
+Use it after downtime, after an endpoint was disabled, or instead of webhooks when your program cannot receive them. When you poll, read again with `createdAfter` set 60 seconds before the date of the last event seen, and skip the events already seen by their `id`: an event is dated when its change starts and listed when the change is saved, so it can appear slightly after a later one.

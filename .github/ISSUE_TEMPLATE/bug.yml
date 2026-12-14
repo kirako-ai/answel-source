@@ -1,0 +1,60 @@
+name: Bug
+description: Un défaut constaté dans l'app, le widget, un SDK, le site ou le serveur
+title: "Zone : ce qui ne va pas"
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Ne recopiez aucune donnée d'un client ni de ses visiteurs (nom, e-mail, contenu de conversation) : elles restent dans le support."
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Zone
+      multiple: true
+      options: [Serveur, Web, Widget, Mobile, SDK, Site, Infra]
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: D'où vient le signalement
+      options: [Support (un client), Testeur, Interne]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version ou commit
+      placeholder: "commit abc1234, widget 0.1.0"
+  - type: input
+    id: environment
+    attributes:
+      label: Navigateur, appareil, système
+      placeholder: "Chrome 143, macOS 27"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Etapes pour reproduire
+      placeholder: |
+        1. Ouvrir...
+        2. Cliquer...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ce qui était attendu
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Ce qui s'est passé
+      description: Message affiché mot pour mot si possible.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Captures, journaux, date et heure
+      description: L'heure (de Paris) aide à retrouver la trace dans les journaux du serveur.

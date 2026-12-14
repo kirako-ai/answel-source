@@ -1,0 +1,60 @@
+name: Publish source mirror
+
+# Every commit on main can reach production (the widget deploys on each push, the web app and
+# the backend deploy from main), so each one is published to the public mirror
+# kirako-ai/answel-source, which the "Source code" links point to (AGPL-3.0, section 13; #45).
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: publish-source-mirror
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Required repository secret:
+      # - ANSWEL_SOURCE_DEPLOY_KEY: private SSH key of a deploy key with write access on
+      #   kirako-ai/answel-source, and on that repository only
+      DEPLOY_KEY: ${{ secrets.ANSWEL_SOURCE_DEPLOY_KEY }}
+    steps:
+      - name: Skip without deploy key
+        if: env.DEPLOY_KEY == ''
+        run: echo "::notice::ANSWEL_SOURCE_DEPLOY_KEY is not set, the source mirror is not published."
+
+      - name: Checkout
+        if: env.DEPLOY_KEY != ''
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Clone the mirror
+        if: env.DEPLOY_KEY != ''
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          git config --global user.name "answel source mirror"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes"
+          git clone --quiet git@github.com:kirako-ai/answel-source.git "$RUNNER_TEMP/mirror"
+
+      - name: Publish
+        if: env.DEPLOY_KEY != ''
+        run: |
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes"
+          bash scripts/publish-source-mirror.sh "$RUNNER_TEMP/mirror"
+          git -C "$RUNNER_TEMP/mirror" push --quiet origin main --tags
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/mirror_key

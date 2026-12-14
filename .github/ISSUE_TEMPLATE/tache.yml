@@ -1,0 +1,34 @@
+name: Tâche
+description: Une évolution, un travail à faire ou une décision à prendre
+title: "Zone : ce qu'il faut faire"
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Zone
+      description: Plusieurs zones ou étapes indépendantes ? Créer une sous-issue par partie.
+      multiple: true
+      options: [Produit, Serveur, Web, Widget, Mobile, SDK, Site, Infra]
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Pourquoi
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qu'il faut faire
+      description: Pour une décision, donner la proposition et ses raisons.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Fait quand
+      description: Ce qui se vérifie pour fermer l'issue.
+    validations:
+      required: true

@@ -1,0 +1,223 @@
+---
+title: API overview
+description: Authenticate, page through lists, handle errors and rate limits with the answel REST API.
+---
+
+The answel REST API covers the daily work of the inbox, tickets and help center: conversations, messages, notes, contacts, tickets, articles, tags and saved replies, in read and write. Campaigns, series, in-app messages, product tours, tooltips, checklists, carousels and surveys can be read and their status changed (pause, resume, activate, archive), but not created or sent.
+
+Every endpoint, parameter and response is listed in the [API reference](/docs/api/reference). This page covers what applies to all of them.
+
+## Base URL
+
+```txt
+https://api.answel.com/v1
+```
+
+The OpenAPI 3.1 description is served without a key at `GET /v1/openapi.json`. Use it to generate a client or to give an agent the full list of operations.
+
+## API keys
+
+A key opens one workspace and nothing else.
+
+<Steps>
+<Step>
+In the app, open **Settings**, then **API keys** (under Integrations & Channels). Only the owner and admins can manage keys.
+</Step>
+<Step>
+Give the key a name and choose its access:
+
+- **Read only** (`read`): every `GET`. Any write answers 403 `insufficient_scope`.
+- **Read & write** (`read_write`): everything the API offers. The rights of a key do not depend on the role of the member who created it.
+</Step>
+<Step>
+Copy the key. It starts with `ans_live_` and is shown only once.
+</Step>
+</Steps>
+
+Send it in the `Authorization` header:
+
+```txt
+Authorization: Bearer ans_live_...
+```
+
+<Callout type="warn">
+Use keys from your server only. Never put a key in a web page or a mobile app. A revoked key is refused at once.
+</Callout>
+
+A missing, invalid or revoked key answers 401 `invalid_api_key`.
+
+## First call
+
+`GET /v1/me` tells you which workspace the key opens, what it may do, whether the workspace is read-only, and which member signs replies by default.
+
+```sh
+curl https://api.answel.com/v1/me \
+  -H "Authorization: Bearer $ANSWEL_API_KEY"
+```
+
+```json
+{
+  "object": "me",
+  "workspace": {
+    "object": "workspace",
+    "id": "jd7a9k2m4x8q1w3e5r6t0y9u2i4o6p8s",
+    "name": "Acme",
+    "createdAt": "2026-11-02T09:14:27.000Z",
+    "access": "full",
+    "subscriptionStatus": "active",
+    "trialEndsAt": null,
+    "helpCenterDefaultLanguage": "en"
+  },
+  "apiKey": {
+    "object": "api_key",
+    "id": "k57b3n8c2v6x9z1a4s7d0f3g5h8j2k4l",
+    "name": "Production server",
+    "prefix": "ans_live_8fQz",
+    "scope": "read_write",
+    "createdAt": "2026-12-01T15:02:11.000Z"
+  },
+  "defaultAuthor": {
+    "object": "member",
+    "id": "kh2c5v8b1n4m7q0w3e6r9t2y5u8i1o4p",
+    "name": "Sam Doe",
+    "email": "user@example.com",
+    "role": "owner",
+    "avatarUrl": null,
+    "joinedAt": "2026-11-02T09:14:27.000Z"
+  }
+}
+```
+
+## Format
+
+- Requests and responses are JSON. Send `Content-Type: application/json` with a body.
+- Fields are camelCase. Dates are ISO 8601 strings in UTC, for example `2026-12-13T10:00:00.000Z`. Query parameters that take a date accept the same format.
+- Every object has an `object` field that names its type (`conversation`, `contact`, `ticket`...). Ids are opaque strings: store them as they are.
+- Unknown parameters, in the query or the body, are refused with 400 `invalid_parameter`.
+- A request body larger than 900 KB answers 413 `body_too_large`.
+
+## Pagination
+
+Lists are paginated by cursor. Pass `limit` (1 to 100, default 50) and the `cursor` returned by the previous page:
+
+```sh
+curl "https://api.answel.com/v1/conversations?limit=50&cursor=..." \
+  -H "Authorization: Bearer $ANSWEL_API_KEY"
+```
+
+```json
+{
+  "object": "list",
+  "data": [],
+  "nextCursor": "...",
+  "hasMore": true
+}
+```
+
+A page can hold fewer items than `limit` when a filter applies. Only `nextCursor: null` means the end. Lists are sorted by creation date, most recent first, unless the reference says otherwise. A cursor from another list answers 400 `invalid_cursor`.
+
+## Errors
+
+Every error has the same shape:
+
+```json
+{
+  "error": {
+    "type": "permission_error",
+    "code": "workspace_read_only",
+    "message": "...",
+    "param": null,
+    "requestId": "req_3f9a1c7e5b2d8f04a6c1e9b7"
+  }
+}
+```
+
+`code` is stable: branch on it, not on `message`. `param` names the parameter at fault, when there is one. `requestId` is also sent in the `Request-Id` header of every response; give it to support when you report a problem.
+
+| Status | `type` | Common codes |
+| --- | --- | --- |
+| 400 | `invalid_request_error` | `invalid_parameter`, `invalid_json`, `invalid_cursor`, `invalid_idempotency_key` |
+| 401 | `authentication_error` | `invalid_api_key` |
+| 403 | `permission_error` | `insufficient_scope`, `workspace_read_only`, `permission_denied` |
+| 404 | `not_found_error` | `resource_not_found`, `route_not_found` |
+| 405 | `invalid_request_error` | `method_not_allowed` (the `Allow` header lists the methods the path supports) |
+| 409 | `conflict_error` | `idempotency_key_reused`, `idempotency_response_unavailable`, `already_exists`, `conflict` |
+| 413 | `invalid_request_error` | `body_too_large` |
+| 422 | `unprocessable_error` | `author_cannot_reply`, `not_workspace_member`, and other business rules |
+| 429 | `rate_limit_error` | `rate_limited` |
+| 500 | `api_error` | `internal_error` |
+
+An id that belongs to another workspace answers 404, as if it did not exist. A filter id that matches nothing in the workspace (`contactId`, `tagId`, `collectionId`) also answers 404 instead of an empty list.
+
+## Rate limits
+
+- 600 requests a minute per workspace, all keys together.
+- 60 searches a minute per workspace. A search also counts toward the 600.
+
+Responses to authenticated requests carry:
+
+| Header | Meaning |
+| --- | --- |
+| `RateLimit-Limit` | Requests allowed in the current minute |
+| `RateLimit-Remaining` | Requests left in the current minute |
+| `RateLimit-Reset` | Seconds until the minute ends and the count starts again |
+| `Retry-After` | On a 429 only: seconds to wait before sending the request again |
+
+The windows are fixed minutes, and the count is approximate near the limit: a request can be refused slightly before `RateLimit-Remaining` reaches 0. On a 429, wait `Retry-After` seconds.
+
+## Idempotency
+
+POST requests that create or send something accept an `Idempotency-Key` header: replies, notes, ticket comments, conversations, tickets, contacts (upsert), contact events, articles, collections, tags and saved replies. The [API reference](/docs/api/reference) marks each one.
+
+```sh
+curl https://api.answel.com/v1/conversations/$CONVERSATION_ID/messages \
+  -H "Authorization: Bearer $ANSWEL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1c2b9a-8e4d-4f30-92ab-45cd0e7f1a23" \
+  -d '{"body": "Thanks, the fix is live."}'
+```
+
+- Send the same request with the same key within 24 hours and you get the first response back, with the header `Idempotent-Replayed: true`, instead of acting twice.
+- The same key with a different request answers 409 `idempotency_key_reused`.
+- A key belongs to the API key that sends it: two API keys of a workspace can use the same value without conflict.
+- Keys are limited to 255 characters. A UUID is a good choice.
+- A response larger than 700 KB is not kept. Sending the request again then answers 409 `idempotency_response_unavailable`, without acting twice.
+
+Creating a webhook endpoint does not accept `Idempotency-Key`, so that no stored response holds its secret. After a network error, list the endpoints before creating one again.
+
+## Who the API acts as
+
+A key belongs to the workspace, not to the person who created it. The API acts as the member who created the key while they are a member, and as the workspace owner after they leave. That member is the default author of replies, notes and comments, and the actor of assignments and tags.
+
+To sign a reply, note, ticket comment, conversation or article as another member, pass `authorId` with their member id (from `GET /v1/members`):
+
+```json
+{ "body": "We have refunded the order.", "authorId": "kh2c5v8b1n4m7q0w3e6r9t2y5u8i1o4p" }
+```
+
+The author must be able to reply in the app. A viewer cannot (422 `author_cannot_reply`), and an id that is not a member of the workspace answers 422 `not_workspace_member`.
+
+A reply sent by the API counts as a reply from the team: it stops the AI agent on that conversation, and assigns an unassigned conversation to its author.
+
+## Read-only workspace
+
+When the trial is over or a payment has failed past its grace period, the workspace becomes read-only. Reads keep working. Writes answer 403 `workspace_read_only`, except deleting a contact. `GET /v1/me` returns `workspace.access: "read_only"` in that state. Webhooks are not delivered while the workspace is read-only.
+
+## Event log
+
+[`GET /v1/events`](/docs/api/reference/events/listEvents) lists the events the [webhooks](/docs/webhooks) are made from, most recent first, kept 30 days. Filter with `type` and `createdAfter`.
+
+```sh
+curl "https://api.answel.com/v1/events?type=message.received&createdAfter=2026-12-13T10:00:00Z" \
+  -H "Authorization: Bearer $ANSWEL_API_KEY"
+```
+
+Each item is the same object a webhook delivers. A program that cannot receive webhooks can poll this list: read again with `createdAfter` set 60 seconds before the date of the last event seen, and skip the events already seen by their `id`. An event is dated when its change starts and listed when the change is saved, so an event dated a little before the last one seen can appear after it.
+
+## Next
+
+<Cards>
+<Card title="API reference" href="/docs/api/reference">Every endpoint, parameter and response.</Card>
+<Card title="Webhooks" href="/docs/webhooks">Receive events as they happen.</Card>
+<Card title="MCP server" href="/docs/mcp">Give an AI agent access to your workspace.</Card>
+</Cards>

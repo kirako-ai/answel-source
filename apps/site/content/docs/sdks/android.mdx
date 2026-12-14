@@ -1,0 +1,270 @@
+---
+title: Android SDK
+description: Add the answel messenger, help center and tickets to a native Android app with Jetpack Compose or Views.
+---
+
+The Android SDK is written in Kotlin. It provides Jetpack Compose components, an Activity, a Fragment and a launcher View for the messenger, the help center and carousels, plus user identification with identity verification, event tracking and tickets.
+
+## Requirements
+
+- Android 7.0 (API 24) or later, compile SDK 35.
+- Kotlin with coroutines: `initialize`, `identify`, `trackEvent`, `logout` and the ticket calls are `suspend` functions.
+- For push notifications: Firebase Cloud Messaging in your app.
+
+The SDK brings its own Jetpack Compose, OkHttp and AndroidX Security dependencies, adds the `INTERNET` permission, and ships its R8 rules.
+
+## Install
+
+The SDK is on Maven Central as `com.answel:answel-android`. Keep `mavenCentral()` in your repositories.
+
+<Tabs items={['Kotlin DSL', 'Groovy']}>
+  <Tab value="Kotlin DSL">
+
+```kotlin title="app/build.gradle.kts"
+dependencies {
+    implementation("com.answel:answel-android:0.1.0")
+}
+```
+
+  </Tab>
+  <Tab value="Groovy">
+
+```groovy title="app/build.gradle"
+dependencies {
+    implementation 'com.answel:answel-android:0.1.0'
+}
+```
+
+  </Tab>
+</Tabs>
+
+## Initialize
+
+The SDK needs your workspace id and your backend address. In the app, open **Onboarding** in the sidebar: the **Install Mobile SDK** box shows your **Workspace ID** and **Convex URL**. The address must use `https://`.
+
+Initialize once, in your `Application` class:
+
+```kotlin title="MyApp.kt"
+import android.app.Application
+import com.answel.sdk.Answel
+import com.answel.sdk.AnswelConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class MyApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            try {
+                Answel.initialize(
+                    context = this@MyApp,
+                    config = AnswelConfig(
+                        workspaceId = "YOUR_WORKSPACE_ID",
+                        convexUrl = "YOUR_BACKEND_URL"
+                    )
+                )
+            } catch (e: Exception) {
+                // network down, unknown workspace, workspace read-only
+            }
+        }
+    }
+}
+```
+
+`AnswelConfig` also accepts:
+
+- `language`: `"en"`, `"fr"`, `"es"` or `"de"`. By default, the device language when it is one of these, otherwise English. The SDK screens use it, help center articles come in that language when translated, and your team's replies are translated into it when automatic translation is on.
+- `theme`: an `AnswelTheme`.
+- `debug = true`: logs SDK activity to Logcat (tag `AnswelSDK`).
+
+The SDK keeps a random session id on the device, in encrypted shared preferences: the same visitor and their conversations come back after a restart. `Answel.isReady` tells you whether the SDK has started, and `Answel.visitorId` returns the current visitor.
+
+<Callout type="info">
+  The SDK declares itself as an Android app. A list in **Settings > Allowed Origins** restricts the web widget to your sites and does not block the mobile SDKs.
+</Callout>
+
+## Show the messenger
+
+### From code
+
+Pass an Activity context:
+
+```kotlin
+Answel.present(activity)                                  // messenger
+Answel.presentConversation(activity, conversationId)      // one conversation
+Answel.presentHelpCenter(activity)                        // help center
+Answel.presentCarousel(activity, carouselId = "CAROUSEL_ID")
+```
+
+Each call starts `AnswelActivity`, which ships with the SDK. A carousel shows only if the visitor is eligible for it.
+
+### Jetpack Compose
+
+`AnswelLauncher` is a floating action button that opens the messenger. Pass `onClick` to replace that behavior.
+
+```kotlin
+@Composable
+fun MainScreen() {
+    Box(Modifier.fillMaxSize()) {
+        MainContent()
+        AnswelLauncher(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        )
+    }
+}
+```
+
+To place the screens yourself, use `AnswelMessenger(onClose = { ... })` (with `initialConversationId` to open one conversation), `AnswelHelpCenter(onClose = { ... }, onStartConversation = { ... })` and `AnswelCarousel(carouselId, onDismiss = { ... }, onComplete = { ... })`.
+
+When the AI agent is on, the messenger asks it for a reply after each visitor message, like the web widget. If the AI fails, the conversation goes to your team. An open conversation checks for new messages every 3 seconds. If you show `AnswelMessenger` in your own activity, declare it with `android:windowSoftInputMode="adjustResize"` so the keyboard does not shift the screen.
+
+### Views
+
+Use the Activity directly:
+
+```kotlin
+val intent = Intent(context, AnswelActivity::class.java).apply {
+    putExtra(AnswelActivity.EXTRA_SCREEN, AnswelActivity.SCREEN_HELP_CENTER)
+}
+startActivity(intent)
+```
+
+Screens are `SCREEN_MESSENGER` (with `EXTRA_CONVERSATION_ID` for one conversation), `SCREEN_HELP_CENTER` and `SCREEN_CAROUSEL` (with `EXTRA_CAROUSEL_ID`). For a Fragment, use `AnswelFragment.newInstance(AnswelFragment.SCREEN_MESSENGER)`. For a launcher button in an XML layout:
+
+```xml
+<com.answel.sdk.ui.views.AnswelLauncherView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|end"
+    android:layout_margin="16dp" />
+```
+
+`setOnLauncherClickListener` replaces the default action, which opens the messenger.
+
+## Identify users
+
+When a user signs in, identify them:
+
+```kotlin
+Answel.identify(
+    AnswelUser(
+        userId = "usr_123",
+        email = "user@example.com",
+        name = "Jane Doe",
+        company = "Acme",
+        customAttributes = mapOf("plan" to "pro"),
+        userHash = hmacFromYourServer
+    )
+)
+```
+
+`AnswelUser` needs a `userId` or an `email`, and throws otherwise. `company` is stored as a custom attribute. A custom attribute set to `null` is removed from the contact; the ones you leave out keep their value.
+
+`userHash` is the identity verification hash: the HMAC-SHA256 of `userId`, computed on your server with the secret from **Settings > Security > Identity Verification (HMAC)**. Never put the secret in the app. With a valid hash, the device joins the existing contact with that `userId`, and the user finds their conversations on every device. Without it, answel never attaches the device to an existing contact, even with the same email, and identifying fails when verification is **Required**. See [Identify contacts](/docs/guides/identify-contacts).
+
+## Track events
+
+```kotlin
+Answel.trackEvent("purchase_completed", mapOf(
+    "amount" to 99.99,
+    "currency" to "USD"
+))
+```
+
+Property values are strings, numbers, booleans, `null`, or lists of strings or numbers. There is no separate screen view call: track screens as events if you need them.
+
+`identify`, `trackEvent` and `logout` throw `AnswelError.NotInitialized` when called before `initialize` has finished. A call the backend refuses throws `AnswelError.ServerError`, whose `code` is the answel error code (for example `NOT_AUTHENTICATED` or `WORKSPACE_READ_ONLY`).
+
+## Tickets
+
+```kotlin
+val ticketId = Answel.createTicket(subject = "Export fails", description = "Since this morning", priority = "high")
+val tickets = Answel.listTickets()
+val comments = Answel.getTicketComments(ticketId)
+Answel.addTicketComment(ticketId, "Here is a screenshot link")
+```
+
+Priorities are `low`, `normal`, `high` and `urgent`. The SDK has no ticket screen: build yours with these calls.
+
+## Push notifications
+
+What you provide: Firebase Cloud Messaging in your app. The SDK only compiles against Firebase, so add the dependency yourself:
+
+```kotlin title="app/build.gradle.kts"
+dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
+}
+```
+
+Then either declare the SDK's messaging service in your manifest:
+
+```xml title="AndroidManifest.xml"
+<service
+    android:name="com.answel.sdk.push.AnswelMessagingService"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+    </intent-filter>
+</service>
+```
+
+Or forward tokens and messages from your own `FirebaseMessagingService`:
+
+```kotlin
+override fun onNewToken(token: String) {
+    super.onNewToken(token)
+    CoroutineScope(Dispatchers.IO).launch { Answel.registerPushToken(token) }
+}
+
+override fun onMessageReceived(remoteMessage: RemoteMessage) {
+    super.onMessageReceived(remoteMessage)
+    if (!Answel.handlePushNotification(remoteMessage.data)) {
+        // not an answel notification
+    }
+}
+```
+
+`AnswelMessagingService` is `open`: you can extend it and call `super`. A token received before `initialize` is kept and registered when the SDK starts, and again for the new visitor after `logout`. When your app opens from a notification, `Answel.openPendingNotification(activity)` shows its conversation.
+
+### Configure Firebase (FCM) in answel
+
+answel delivers notifications directly through the Firebase Cloud Messaging (FCM) HTTP v1 API using a service account from your Firebase project:
+
+1. In the Firebase Console, open **Project settings > Service accounts** and click **Generate new private key** to download the service account JSON file.
+2. Make sure the **Firebase Cloud Messaging API (V1)** is enabled in your Google Cloud project.
+3. In answel, open **Settings > Mobile Push** (requires workspace admin access) and upload or paste the service account JSON.
+
+Credentials are stored encrypted on the server and are never shown again after saving. Notifications carry the same title, body, and top-level data keys (`type`, `conversationId`, `ticketId`) that `Answel.handlePushNotification` expects.
+
+## Log out
+
+```kotlin
+Answel.logout()
+```
+
+The session is revoked, the push token is detached from the user, and a new anonymous visitor starts. Call it when the user signs out of your app.
+
+## Theme
+
+```kotlin
+val theme = AnswelTheme.fromHex(
+    primaryColor = "#4F46E5",
+    userMessageColor = "#4F46E5"
+)
+
+Answel.initialize(
+    context = this,
+    config = AnswelConfig(
+        workspaceId = "YOUR_WORKSPACE_ID",
+        convexUrl = "YOUR_BACKEND_URL",
+        theme = theme
+    )
+)
+```
+
+`AnswelTheme` also takes Compose `Color` values directly, and sets bubble radius, button radius and launcher size. From Java, use `AnswelTheme.fromHex(...)` or `AnswelTheme.defaults()`.

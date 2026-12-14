@@ -1,0 +1,33 @@
+# Paths left out of the public source mirror (kirako-ai/answel-source), one per line, relative
+# to the repository root. A path ending in "/" is a folder. Only internal documents: all the
+# code stays in the mirror (AGPL-3.0, section 13; decision of 2026-12-06 in the private repo).
+
+# Decided on 2026-12-06 (#45)
+docs/decisions.md
+docs/decisions/
+docs/produit.md
+docs/etude/
+docs/roadmap.md
+
+# Internal notes, approved on 2026-12-10 (#45)
+docs/nommage.md
+docs/production.md
+CLAUDE.md
+AGENTS.md
+docs/juridique/
+docs/facturation-stripe.md
+docs/etat-initial.md
+
+# Internal notes, added with the React Native SDK release preparation (#37)
+docs/sdk-react-native-publication.md
+
+# Internal notes, added with the iOS SDK release preparation (#38)
+docs/sdk-ios-publication.md
+
+# Internal notes, added with the Android SDK release preparation (#39)
+docs/sdk-android-publication.md
+
+# Internal notes: store listing drafts, local mobile build procedure, pre-launch test scripts
+docs/mobile-store-listings.md
+docs/mobile-build-local.md
+docs/recette/

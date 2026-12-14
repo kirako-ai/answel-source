@@ -1,0 +1,183 @@
+---
+title: Identify contacts
+description: Attach your signed-in users to widget visitors, verify their identity with an HMAC, and track their events.
+---
+
+Every browser that loads the widget starts as an anonymous visitor. The widget keeps a session id in `localStorage`, so the same browser comes back as the same visitor. Identifying the visitor adds what you know about them (user id, e-mail, name, custom attributes). Verifying their identity lets answel attach the session to the same contact on every device.
+
+## Identify a signed-in user
+
+When the user is known at page load, pass them with the widget configuration, either in `window.answelSettings` before the script tag or in `AnswelWidget.init`:
+
+```html title="index.html"
+<script>
+  window.answelSettings = {
+    convexUrl: "YOUR_BACKEND_URL",
+    workspaceId: "YOUR_WORKSPACE_ID",
+    user: {
+      userId: "usr_123",
+      email: "user@example.com",
+      name: "Jane Doe",
+      userHash: "SERVER_GENERATED_HASH",
+      customAttributes: { plan: "pro" },
+    },
+  };
+</script>
+<script src="https://cdn.answel.com/widget.js"></script>
+```
+
+Copy `convexUrl` and `workspaceId` from the install snippet in the app (see [Quickstart](/docs/quickstart)).
+
+When the user signs in after the widget has loaded (a single-page app, a login modal), call `identify`:
+
+```ts title="after-login.ts"
+window.AnswelWidget?.identify({
+  userId: user.id,
+  email: user.email,
+  name: user.name,
+  company: user.companyName,
+  userHash: user.answelHash, // computed on your server, see below
+  customAttributes: {
+    plan: user.plan,
+    seats: user.seats,
+  },
+});
+```
+
+Calls to `identify` made while the widget is still loading are queued and replayed once the widget is ready.
+
+### User fields
+
+| Field              | Type     | Notes                                                                     |
+| ------------------ | -------- | ------------------------------------------------------------------------- |
+| `userId`           | `string` | Your own user id. Stored on the contact as its external user id.          |
+| `email`            | `string` | Stored on the contact. Not trusted for matching (see below).              |
+| `name`             | `string` | Display name in the inbox.                                                |
+| `company`          | `string` | Stored as the custom attribute `company`.                                 |
+| `userHash`         | `string` | HMAC-SHA256 of `userId`, hex. Required for verified identity.             |
+| `customAttributes` | `object` | Keys with string, number, boolean or `null` values, or arrays of them.   |
+
+Custom attributes are merged across page loads and `identify` calls: omitted keys and `undefined` values leave existing attributes untouched, non-null values overwrite, and setting a key to `null` removes it.
+
+Custom attributes are used in audience rules (tours, checklists, outbound messages) and to auto-complete checklist tasks.
+
+## What identification does without verification
+
+Without a verified identity, everything you send is information about the visitor of this browser, nothing more:
+
+- The session is never attached to an existing contact, even one with the same e-mail or the same `userId`.
+- The team can see several contacts with the same address in the inbox. Each conversation stays on the contact that started it.
+- The person only sees the conversations started from this browser.
+
+This is deliberate: an e-mail or a user id typed in a browser can be forged. Only an HMAC computed by your server proves who the user is.
+
+## Verify identity
+
+With identity verification on, answel checks `userHash` against the `userId` you send. A valid hash attaches the session to that user's contact, on any device:
+
+- When the widget starts with a verified user, the session uses that user's contact. If none exists yet, this browser's visitor becomes it.
+- When `identify` verifies a user in a browser that was anonymous, the anonymous visitor and its conversations are merged into the user's contact.
+
+<Steps>
+<Step>
+In the app, open **Settings > Security** and turn on **Identity Verification (HMAC)**.
+</Step>
+<Step>
+Under **HMAC Secret**, click **Show** or copy the secret. Store it on your server, for example in an environment variable. Never send it to the browser.
+</Step>
+<Step>
+On your server, compute the HMAC-SHA256 of the user id with this secret, as lowercase hex, and send it to the page with the user.
+</Step>
+<Step>
+Pass `userId` and `userHash` together, in `answelSettings.user`, `init({ user })` or `identify`.
+</Step>
+</Steps>
+
+<Tabs items={['Node.js', 'Python']}>
+<Tab value="Node.js">
+```ts title="answel-hash.ts"
+import { createHmac } from "node:crypto";
+
+export function answelUserHash(userId: string): string {
+  return createHmac("sha256", process.env.ANSWEL_IDENTITY_SECRET!)
+    .update(userId)
+    .digest("hex");
+}
+```
+</Tab>
+<Tab value="Python">
+```py title="answel_hash.py"
+import hashlib
+import hmac
+import os
+
+def answel_user_hash(user_id: str) -> str:
+    secret = os.environ["ANSWEL_IDENTITY_SECRET"].encode("utf-8")
+    return hmac.new(secret, user_id.encode("utf-8"), hashlib.sha256).hexdigest()
+```
+</Tab>
+</Tabs>
+
+The hash signs the user id only. The e-mail sent next to it is not covered and can still be changed in the browser, so answel links contacts by the verified `userId`, never by the e-mail.
+
+### Verification modes
+
+Pick the mode under **Verification Mode**:
+
+| Mode         | `userId` with a valid hash | `userId` with a missing or wrong hash                  | No `userId` (anonymous, or e-mail only) |
+| ------------ | -------------------------- | ------------------------------------------------------- | --------------------------------------- |
+| **Optional** | Verified                   | Accepted, stored on this browser's visitor, unverified  | Accepted                                |
+| **Required** | Verified                   | Rejected: the widget does not start, `identify` fails   | Accepted                                |
+
+Start with Optional, check that your hashes verify, then switch to Required. While verification is off, `userHash` is ignored and no session is ever attached to an existing contact.
+
+### Rotate the secret
+
+**Rotate Secret** replaces the secret at once. Hashes made with the old secret stop verifying immediately, so deploy the new secret to your server right after rotating.
+
+### Contacts created from your backend
+
+A contact created with `POST /v1/contacts` and an `externalUserId` is marked as verified. When the same user later opens the widget with that `userId` and a valid `userHash`, the session attaches to this contact. Use this to sync your users before they ever open the widget. See the [API reference](/docs/api/reference).
+
+An e-mail address received from the widget is never treated as trusted: answel does not use it to match inbound e-mails or to find a contact in `POST /v1/contacts`. An address you set through the API is trusted.
+
+## Track events
+
+```ts
+window.AnswelWidget?.trackEvent("export_completed", {
+  format: "csv",
+  rows: 1200,
+});
+```
+
+Property values can be strings, numbers, booleans, `null` or arrays of strings or numbers. Other values are dropped. Events are sent in batches and stored on the contact.
+
+Events drive:
+
+- audience rules with an **Event** condition (count over a period),
+- surveys with the **On event** trigger, which fires on an event tracked on the current page,
+- checklist tasks set to **Auto-complete on event**.
+
+You can also record an event from your server with `POST /v1/contacts/{contactId}/events`.
+
+## Log out
+
+`AnswelWidget.destroy()` revokes the active session token, clears the stored session identifiers, and removes the widget from the page. Starting the widget again afterward creates a fresh anonymous visitor:
+
+```ts title="logout.ts"
+window.AnswelWidget?.destroy();
+
+// Optional: start again as an anonymous visitor
+window.AnswelWidget?.init({
+  convexUrl: "YOUR_BACKEND_URL",
+  workspaceId: "YOUR_WORKSPACE_ID",
+});
+```
+
+## Who counts as a user in the messenger
+
+Messenger tabs and home cards can be shown to `visitors` or `users` (**Settings > Messenger Home**). The widget counts a visitor as a user as soon as you pass a `userId` or an `email`, verified or not. Use identity verification in Required mode when access matters.
+
+## Webhook
+
+`contact.identified` fires when a contact that had neither an e-mail nor a user id receives one, from the widget or elsewhere. See [Webhooks](/docs/webhooks).

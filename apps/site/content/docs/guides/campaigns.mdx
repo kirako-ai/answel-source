@@ -1,0 +1,193 @@
+---
+title: Campaigns
+description: Send e-mail and push campaigns, run automated series, and show in-app messages and carousels to your contacts.
+---
+
+answel has five kinds of outbound messages:
+
+| Kind | Where it appears | Built in |
+| --- | --- | --- |
+| E-mail campaign | The contact's mailbox | **Campaigns > Email** |
+| Push campaign | Your mobile app, through the mobile SDKs | **Campaigns > Push** |
+| Series | E-mail, push, chat, post or carousel steps over time | **Campaigns > Series** |
+| Carousel | Multi-screen message in your mobile app (React Native and iOS SDKs) | **Campaigns > Carousels** |
+| In-app message | Chat, post or banner in the web widget | **Outbound** |
+
+All of them are built in the app. The API reads them and changes their status, but does not create or send them (see [API access](#api-access)).
+
+## Set up a sending domain
+
+E-mail campaigns and the e-mail steps of series are sent from your own domain. Nothing is sent until a sender on a verified domain is set.
+
+<Steps>
+<Step>
+Open **Settings > Email Domains** and add your domain, for example `mail.example.com`. A workspace can have up to 5 domains.
+</Step>
+<Step>
+Publish the DNS records the app shows at your DNS provider: three `CNAME` records for DKIM, and one `TXT` record for DMARC (`_dmarc.mail.example.com`, marked as recommended).
+</Step>
+<Step>
+Click **Verify**. DNS changes can take a few minutes to a few hours. The domain status moves from **Checking DNS** to **Verified**.
+</Step>
+<Step>
+Under **Sender**, enter the **Sender name** and the **Sender address**, for example `Acme` and `hello@mail.example.com`, then click **Save sender**. The address must be on a verified domain. One sender per workspace is used by all campaigns and series.
+</Step>
+</Steps>
+
+If you remove a domain, or it stops being verified, campaigns and series can no longer send from it.
+
+## Send an e-mail campaign
+
+<Steps>
+<Step>
+Go to **Campaigns**, open the **Email** tab and click **New Email Campaign**.
+</Step>
+<Step>
+Fill in the **Subject Line**, the optional **Preview Text** (shown after the subject in mail clients) and the **Email Content** in HTML.
+</Step>
+<Step>
+Under **Audience Targeting**, add rules on contact properties, custom attributes or events, or pick a segment. Without rules, every contact with an e-mail address is targeted.
+</Step>
+<Step>
+Click **Save**, then **Send Campaign**.
+</Step>
+</Steps>
+
+Personalize the subject, preview text and content with variables:
+
+```html title="Email Content"
+<p>Hello {{user.name}},</p>
+<p>Your plan: {{user.plan}}</p>
+```
+
+`{{user.name}}` and `{{user.email}}` come from the contact. Any other key reads a custom attribute of the contact (`{{user.plan}}` reads the `plan` attribute). A missing value renders as an empty string. See [Identify contacts](/docs/guides/identify-contacts) to set attributes.
+
+### What happens when you send
+
+- Each address receives the campaign once, even if several contacts share it.
+- Addresses that unsubscribed, bounced or complained are skipped.
+- The campaign is refused before anything goes out if it needs more e-mails than you have left. It never goes out in part. The error says how many e-mails are missing.
+- The campaign is refused if the workspace has more than 5,000 contacts to scan.
+- Once sending starts, you can **Pause** and **Resume** it. A sent campaign can no longer be edited.
+
+After sending, the editor shows **Recipients**, **Sent**, **Delivered**, **Bounced**, **Complaints** and **Unsubscribed**. Opens and clicks are not tracked.
+
+## Unsubscribe and suppression
+
+Every campaign and series e-mail has:
+
+- a footer with your workspace name and an **Unsubscribe** link, added automatically;
+- the `List-Unsubscribe` and `List-Unsubscribe-Post` headers, for one-click unsubscribe in Gmail, Yahoo and other clients.
+
+The link opens a confirmation page with a button, so that link scanners do not unsubscribe anyone. An unsubscribe applies to the address across the whole workspace, for all campaigns and series.
+
+Permanent bounces and spam complaints add the address to the same suppression list. A suppressed address receives no more campaign or series e-mails from the workspace.
+
+## Series
+
+A series is a flow of blocks: **email**, **push**, **chat**, **post**, **carousel**, **wait** (a duration, a date or an event), **rule** (yes and no branches) and **tag** (add or remove a tag).
+
+<Steps>
+<Step>
+Go to **Campaigns > Series** and create a series.
+</Step>
+<Step>
+Add blocks from the sidebar and connect them. Select a **rule** block to set its yes or no condition with the same rule builder as campaign targeting.
+</Step>
+<Step>
+With no block selected, the right panel shows **Series settings**: the **Entry triggers**, **Who can enter**, **Exit** and **Goal**. Click **Save**.
+</Step>
+<Step>
+Activate the series once the readiness check shows **Ready for activation**. **Activate** saves what is on screen first.
+</Step>
+</Steps>
+
+### Entry triggers
+
+A contact enters an active series when one of its triggers happens:
+
+| Trigger | Fires when | Settings |
+| --- | --- | --- |
+| **Custom event is tracked** | Your code tracks an event for the contact | Event name. Empty for any custom event. |
+| **Automatic event happens** | The widget or a mobile SDK records a page view (web), a screen view (mobile), a session start or a session end | The event, or any automatic event. |
+| **Custom attribute changes** | A custom attribute of the contact gets a new value, from the widget, an SDK or the API | The attribute, and optionally the old value (**From**) and the new value (**To**). |
+| **Contact field changes** | The contact's e-mail, name or user ID changes, for example when they are identified | The field, and optionally **From** and **To**. |
+
+Values are compared as text, case included, so `pro` does not match `Pro`. Empty **From** or **To** means any value. A series accepts up to 20 triggers.
+
+Without any trigger, contacts enter on their next event or contact change. Activating a series does not enroll contacts who already match: they enter on their next trigger.
+
+### Who can enter, exit and goal
+
+- **Who can enter**: rules or a segment checked when a trigger fires. Only matching contacts enter. A contact enters a series only once.
+- **Exit**: rules or a segment checked as the contact moves through the series. A contact who matches leaves it.
+- **Goal**: rules or a segment checked the same way. A contact who matches has reached the goal and stops.
+
+These use the same rule builder as campaign targeting: contact properties, custom attributes, events, or a saved segment. If the segment is deleted later, nobody matches it.
+
+The editor refuses to save a trigger that can never fire (a custom attribute change without attribute, the same **From** and **To** values) or a condition left incomplete (no attribute name, no event, no value), and says which one to fix.
+
+An e-mail block uses the same sender, variables and unsubscribe footer as campaigns. It is skipped for an address that is suppressed or when no e-mails are left.
+
+## Push campaigns and carousels
+
+A push campaign goes to contacts who have a push token registered by your mobile app. Push setup is described in each SDK guide: [React Native](/docs/sdks/react-native), [iOS](/docs/sdks/ios), [Android](/docs/sdks/android). Click **New Push Campaign**, set the title, body and **Audience Targeting**, then **Send Push**.
+
+A carousel is a sequence of screens, each with a title, a body and buttons (open a URL or a deep link, go to the next screen, dismiss). Carousels are shown by the React Native and iOS SDKs.
+
+## In-app messages
+
+In-app messages are shown in the web widget. Go to **Outbound** and create a **Chat**, **Post** or **Banner** message. Each message has:
+
+- a **Trigger**: immediately on page load, on a specific page visit, after time on page, after a scroll depth, or after an event;
+- a **Frequency**: once per user, once per session, or every time the conditions are met;
+- **Audience Targeting**, like campaigns.
+
+Activate it to start showing it. The editor shows how many times it was shown, clicked and dismissed.
+
+## Limits and e-mail packs
+
+Campaign and series e-mails are counted per billing period, the same period as your subscription:
+
+| | E-mails per period |
+| --- | --- |
+| Included with a subscription | 10,000 |
+| Trial without a card | 500 (no packs) |
+| Maximum, packs included | 100,000 (more on request to support) |
+
+Beyond the included e-mails, buy a prepaid pack in **Settings > Email Domains**: 10,000 e-mails for 9, 50,000 for 39, 200,000 for 129 (in euros or US dollars). Packs are valid 12 months from payment. Included e-mails are used first, then the pack that expires first. Packs are not renewed automatically.
+
+The admins get an e-mail when 1,000 e-mails are left, and again at zero. The panel in **Settings > Email Domains** shows the e-mails used this period, when the period resets and the prepaid e-mails left.
+
+Replies sent from the inbox do not count toward these limits. See [Email channel](/docs/guides/email-channel).
+
+<Callout type="info">
+A read-only workspace (trial ended or unpaid subscription) sends nothing: running campaigns stop, series do not enroll or advance contacts, and push campaigns are not sent. Series resume where they were when the workspace pays again.
+</Callout>
+
+## API access
+
+The [API](/docs/api) lists and reads campaigns, and changes their status. It does not create or send them.
+
+| Resource | Endpoints |
+| --- | --- |
+| E-mail campaigns | `GET /v1/email-campaigns`, `GET /v1/email-campaigns/{campaignId}`, `POST .../pause`, `POST .../resume` |
+| Push campaigns | `GET /v1/push-campaigns`, `GET /v1/push-campaigns/{campaignId}`, `POST .../pause` |
+| Series | `GET /v1/series`, `GET /v1/series/{seriesId}`, `POST .../activate`, `POST .../pause`, `POST .../archive` |
+| In-app messages | `GET /v1/in-app-messages`, `GET /v1/in-app-messages/{messageId}`, `POST .../activate`, `POST .../pause` |
+| Carousels | `GET /v1/carousels`, `GET /v1/carousels/{carouselId}`, `POST .../activate`, `POST .../pause`, `POST .../archive` |
+
+```bash
+curl -X POST https://api.answel.com/v1/email-campaigns/CAMPAIGN_ID/pause \
+  -H "Authorization: Bearer ans_live_..."
+```
+
+See the [API reference](/docs/api/reference) for the full schemas.
+
+## Webhook events
+
+| Event | Sent when |
+| --- | --- |
+| `contact.email_suppressed` | An address unsubscribes, bounces or complains. `data.reason` is `unsubscribed`, `bounced` or `complained`, `data.email` is the address, and `data.object` is the contact (or `null` if no contact has this address). |
+
+Use it to keep your own mailing lists in sync. See [Webhooks](/docs/webhooks).

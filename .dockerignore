@@ -1,0 +1,27 @@
+# Build context of apps/web/Dockerfile (repository root).
+# Workspace manifests stay in the context: pnpm checks the whole lockfile.
+.git
+.github
+.claude
+**/node_modules
+**/.next
+**/dist
+**/build
+**/.expo
+**/.turbo
+**/coverage
+playwright-report
+test-results
+blob-report
+all-blob-reports
+artifacts
+test-run-log.jsonl
+apps/mobile/ios
+apps/mobile/android
+packages/ios-sdk
+packages/android-sdk
+
+# Never send local secrets to the build.
+**/.env
+**/.env.*
+!**/.env.example

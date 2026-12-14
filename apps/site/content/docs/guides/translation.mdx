@@ -1,0 +1,106 @@
+---
+title: Translation and languages
+description: Choose the language of the widget, and let answel translate conversations between your team and your visitors.
+---
+
+Two features work together:
+
+- **Widget language**: the language of the widget's own texts (buttons, labels, forms).
+- **Automatic translation**: your team reads every visitor message in its own language, and its replies reach the visitor in theirs.
+
+## Widget language
+
+The widget is available in English (`en`), French (`fr`), Spanish (`es`) and German (`de`). It picks its language in this order:
+
+1. The `language` option of your install code, if set.
+2. Otherwise, the first language of the visitor's browser that you enabled, compared on the base language (`fr-CA` gives `fr`).
+3. Otherwise, your default language.
+4. Otherwise, English.
+
+Visitors have no language picker in the widget.
+
+### Enable languages
+
+Open **Settings > Messenger Customization**. Under **Languages**, select the languages the widget may use, and choose the **Default Language**. By default all four are enabled and English is the default, so the widget already speaks the visitor's language.
+
+Texts you write yourself are not translated by the widget: welcome message, outbound messages, tours. Help center articles can have their own translations.
+
+### Force a language
+
+On a multilingual site that already knows the page language, set `data-answel-language` on your script tag, or pass `language` in `window.answelSettings` or `AnswelWidget.init(...)` (`window.answelSettings` overrides `data-answel-language` when both are set):
+
+```html title="index.html"
+<script
+  src="https://cdn.answel.com/widget.js"
+  data-answel-convex-url="YOUR_BACKEND_URL"
+  data-answel-workspace-id="YOUR_WORKSPACE_ID"
+  data-answel-language="fr"
+  async
+></script>
+```
+
+A forced language applies even if it is not enabled in the settings, as long as it is one of the four codes above. Any other value is ignored.
+
+## Automatic translation
+
+Automatic translation is on by default.
+
+<Steps>
+<Step>
+Open **Settings > AI Agent** and find **Automatic translation**. It works whether the AI agent is on or off.
+</Step>
+<Step>
+Choose the **Team language**: English, Français, Español or Deutsch. English by default.
+</Step>
+<Step>
+Click **Save AI Settings**.
+</Step>
+</Steps>
+
+To stop translating, turn **Automatic translation** off.
+
+### Incoming messages
+
+Each visitor message, in chat or by e-mail, is checked for its language. If it is not in your team language, the inbox shows the translation, with **Translated from ... · Show original** to see the visitor's words. Messages in any language are translated, not only the four widget languages.
+
+### Answers of the AI agent
+
+The AI agent answers in the visitor's language. When that is not your team language, the inbox shows its answer translated, with **Translated from ... · Show original** to see what the visitor read, like a visitor message. The visitor only ever sees the original answer.
+
+### Your replies
+
+You write in your team language. Before your reply leaves, answel translates it into the visitor's language and sends only that version, to the widget, by e-mail or as a push notification. The target language is the one detected in the visitor's last message, otherwise the language of their widget. If it is your team language, nothing is translated.
+
+While the translation runs, the inbox shows **Translating, not sent yet**. Your message keeps your words, with **Sent in ... · Show sent version** to see what the visitor received.
+
+If the translation fails, or takes more than 60 seconds, the original goes out and the inbox shows **Translation failed, sent as written**. A provider outage never blocks a reply.
+
+Ticket comments follow the same rules.
+
+### What is not translated
+
+- The visitor agent's answers, and the AI agent's answers when the translation is off.
+- Internal notes.
+- Automatic messages. The default handoff message is worded in the visitor's language, in the four widget languages. A handoff message you wrote is translated like your replies.
+
+### Cost and limits
+
+- Translations do not count toward your AI replies and are not billed.
+- A read-only workspace translates nothing.
+
+## API and webhooks
+
+There is no setting to change by API. Messages returned by the [API](/docs/api) carry the translation:
+
+| Field | Meaning |
+| --- | --- |
+| `body` | The text as written: the visitor's words, or your team's words. |
+| `translation` | `body`, `sourceLanguage` and `targetLanguage` of the translation: the team's version of a visitor message or of an AI answer, or the version sent to the visitor of a team reply. `null` when nothing was translated. |
+| `translationStatus` | `pending` while a reply waits for its translation, `failed` if it was sent as written, otherwise `null`. |
+
+```bash
+curl https://api.answel.com/v1/conversations/CONVERSATION_ID/messages \
+  -H "Authorization: Bearer ans_live_..."
+```
+
+The `message.received` and `message.sent` [webhook events](/docs/webhooks) carry messages in the same format. The translation of a visitor message is done after the message is saved, so it may not be in the `message.received` event yet: read the message from the API if you need it.

@@ -1,0 +1,443 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  # Run from main to test a commit whose push run was cancelled or skipped the suite,
+  # before a production deploy (deploy-convex-prod.yml requires it).
+  workflow_dispatch:
+
+# On a pull request, a new push cancels the run in progress. On main, the run in progress
+# always finishes (the e2e suite validates that commit, see docs/decisions.md) and only the
+# latest waiting push runs next: frequent merges no longer cancel every e2e run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 0
+
+      - name: Detect code changes
+        id: changes
+        # Changes that touch no code (docs/, brand/, .agents/, *.md, *.txt) skip the code
+        # checks and e2e. Anything else runs them: an unknown file type errs on the safe side.
+        # The secret scan still runs: it reads these files too.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Base commit unknown: running every check"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$base" HEAD)"
+          printf '%s\n' "$changed"
+          if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -Ev '^docs/|^brand/|^\.agents/|\.(md|txt)$' >/dev/null; then
+            echo "::notice::No code changed: code checks and e2e skipped"
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup pnpm
+        # pnpm/action-setup pinned to v4.2.0: https://github.com/pnpm/action-setup/releases/tag/v4.2.0
+        uses: pnpm/action-setup@9fd676a19091d4595eefd76e4bd31c97133911f1
+
+      - name: Setup Node.js
+        # actions/setup-node pinned to v4.4.0: https://github.com/actions/setup-node/releases/tag/v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        id: lint
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: pnpm lint
+
+      - name: Typecheck
+        id: typecheck
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: pnpm typecheck
+
+      - name: Convex raw auth guard
+        id: convex_auth_guard
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: pnpm security:convex-auth-guard
+
+      - name: Convex validator any guard
+        id: convex_any_guard
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: pnpm security:convex-any-args-gate
+
+      - name: Secret scan gate
+        id: secret_scan
+        continue-on-error: true
+        run: pnpm security:secret-scan
+
+      - name: Security headers policy check
+        id: headers_check
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: pnpm security:headers-check
+
+      - name: Convex backend tests
+        id: convex_tests
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: pnpm test:convex
+
+      - name: Web production build
+        id: web_build
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: pnpm --filter @answel/web build
+
+      - name: Dependency audit gate
+        id: dependency_audit
+        if: steps.changes.outputs.code == 'true'
+        continue-on-error: true
+        run: node scripts/ci-audit-gate.js
+
+      - name: Summarize check results
+        if: always()
+        run: |
+          failures=0
+
+          report_blocking() {
+            name="$1"
+            outcome="$2"
+            if [ "$outcome" = "success" ]; then
+              echo "::notice::$name passed"
+            elif [ "$outcome" = "skipped" ]; then
+              echo "::warning::$name skipped"
+            else
+              echo "::error::$name failed"
+              failures=1
+            fi
+          }
+
+          report_warning() {
+            name="$1"
+            outcome="$2"
+            if [ "$outcome" = "success" ]; then
+              echo "::notice::$name passed"
+            elif [ "$outcome" = "skipped" ]; then
+              echo "::warning::$name skipped"
+            else
+              echo "::warning::$name failed (warning only)"
+            fi
+          }
+
+          report_blocking "Lint" "${{ steps.lint.outcome }}"
+          report_blocking "Typecheck" "${{ steps.typecheck.outcome }}"
+          report_blocking "Convex raw auth guard" "${{ steps.convex_auth_guard.outcome }}"
+          report_blocking "Convex validator any guard" "${{ steps.convex_any_guard.outcome }}"
+          report_blocking "Secret scan gate" "${{ steps.secret_scan.outcome }}"
+          report_blocking "Security headers policy check" "${{ steps.headers_check.outcome }}"
+          report_blocking "Convex backend tests" "${{ steps.convex_tests.outcome }}"
+          report_blocking "Web production build" "${{ steps.web_build.outcome }}"
+          report_blocking "Dependency audit gate" "${{ steps.dependency_audit.outcome }}"
+
+          if [ "$failures" -ne 0 ]; then
+            exit 1
+          fi
+
+  # The e2e suite runs in three steps:
+  # e2e-backend deploys the backend of the commit, e2e-shard runs a slice of the suite
+  # (4 slices in parallel on pull requests), and e2e merges the slices into one report
+  # and one pass/fail result.
+  #
+  # Until launch, the suite runs only on main, after the merge: pull requests only need
+  # "checks" and merge without waiting for it (docs/decisions.md, 2026-12-10, #155).
+  # From Day 1, remove `github.event_name != 'pull_request'` from the conditions of e2e-backend and
+  # e2e, and add "e2e" back to the required checks of main: the pull request path below
+  # (preview backend, 4 slices) is kept for that.
+  e2e-backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: checks
+    if: github.event_name != 'pull_request' && needs.checks.outputs.code == 'true'
+    outputs:
+      # Pull requests only. On main the shards read the E2E_BACKEND_URL secret directly:
+      # GitHub drops job outputs that contain a secret.
+      preview_url: ${{ steps.preview.outputs.url }}
+
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Setup pnpm
+        # pnpm/action-setup pinned to v4.2.0: https://github.com/pnpm/action-setup/releases/tag/v4.2.0
+        uses: pnpm/action-setup@9fd676a19091d4595eefd76e4bd31c97133911f1
+
+      - name: Setup Node.js
+        # actions/setup-node pinned to v4.4.0: https://github.com/actions/setup-node/releases/tag/v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate required E2E secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TEST_ADMIN_SECRET: ${{ secrets.TEST_ADMIN_SECRET }}
+          E2E_BACKEND_URL: ${{ secrets.E2E_BACKEND_URL }}
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          CONVEX_PREVIEW_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            required="TEST_ADMIN_SECRET CONVEX_PREVIEW_DEPLOY_KEY"
+          else
+            required="TEST_ADMIN_SECRET E2E_BACKEND_URL CONVEX_DEPLOY_KEY"
+          fi
+          missing=0
+          for name in $required; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      # The suite needs the backend of this commit, not whatever was deployed last.
+      # Pull request: a preview deployment named after the PR, recreated empty on every run,
+      # then given its environment variables (scripts/ci-preview-env.js). Everything comes
+      # from GitHub secrets: nothing to configure in Convex. Convex deletes it after a few days.
+      - name: Deploy backend to the PR preview deployment
+        id: preview
+        if: github.event_name == 'pull_request'
+        working-directory: packages/convex
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+          TEST_ADMIN_SECRET: ${{ secrets.TEST_ADMIN_SECRET }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        run: |
+          pnpm exec convex deploy -y \
+            --preview-create "$PREVIEW_NAME" \
+            --cmd-url-env-var-name PREVIEW_CONVEX_URL \
+            --cmd 'echo "url=$PREVIEW_CONVEX_URL" >> "$GITHUB_OUTPUT"'
+          env_file="$RUNNER_TEMP/preview.env"
+          node ../../scripts/ci-preview-env.js "$env_file"
+          pnpm exec convex env set --preview-name "$PREVIEW_NAME" --from-file "$env_file" --force
+          rm -f "$env_file"
+
+      # Pushes to main run one at a time: the workflow-level concurrency group lets the
+      # running one finish and keeps only the latest waiting push.
+      - name: Deploy backend to the test deployment
+        if: github.event_name != 'pull_request'
+        working-directory: packages/convex
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: pnpm exec convex deploy -y
+
+  e2e-shard:
+    # Playwright 1.57 has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: e2e-backend
+    strategy:
+      fail-fast: false
+      matrix:
+        # 4 slices on pull requests. On main a single slice keeps the global teardown,
+        # which cleans the shared answel-test deployment.
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3, 4]' || '[1]') }}
+    env:
+      SHARD_TOTAL: ${{ github.event_name == 'pull_request' && 4 || 1 }}
+      E2E_BACKEND_URL: ${{ needs.e2e-backend.outputs.preview_url || secrets.E2E_BACKEND_URL }}
+      NEXT_PUBLIC_CONVEX_URL: ${{ needs.e2e-backend.outputs.preview_url || secrets.E2E_BACKEND_URL }}
+      TEST_ADMIN_SECRET: ${{ secrets.TEST_ADMIN_SECRET }}
+      TEST_RUN_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+      # Slices share the PR preview deployment: the global teardown of the first slice to
+      # finish would delete the test data of the others. The deployment is recreated empty
+      # on the next run anyway.
+      E2E_SKIP_GLOBAL_TEARDOWN: ${{ github.event_name == 'pull_request' }}
+      # Each slice writes a blob report, merged by the e2e job.
+      E2E_BLOB_REPORT: "true"
+
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Setup pnpm
+        # pnpm/action-setup pinned to v4.2.0: https://github.com/pnpm/action-setup/releases/tag/v4.2.0
+        uses: pnpm/action-setup@9fd676a19091d4595eefd76e4bd31c97133911f1
+
+      - name: Setup Node.js
+        # actions/setup-node pinned to v4.4.0: https://github.com/actions/setup-node/releases/tag/v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # `pnpm web:test:e2e` reads packages/convex/.env.local, which only exists locally.
+      # Playwright builds the widget and the web app itself (webServer in playwright.config.ts).
+      - name: Playwright E2E suite (slice ${{ matrix.shard }})
+        run: pnpm exec playwright test --shard="${{ matrix.shard }}/$SHARD_TOTAL"
+
+      - name: Upload blob report
+        if: always()
+        # actions/upload-artifact pinned to v4.6.2: https://github.com/actions/upload-artifact/releases/tag/v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
+          if-no-files-found: warn
+          retention-days: 2
+
+      - name: Upload test results
+        if: failure()
+        # actions/upload-artifact pinned to v4.6.2: https://github.com/actions/upload-artifact/releases/tag/v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: e2e-test-results-${{ matrix.shard }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [checks, e2e-backend, e2e-shard]
+    if: always() && github.event_name != 'pull_request' && needs.checks.outputs.code == 'true'
+    env:
+      E2E_SUMMARY_PATH: artifacts/e2e-summary.json
+      E2E_RELIABILITY_REPORT_PATH: artifacts/e2e-reliability-report.json
+      E2E_RELIABILITY_BUDGET_PATH: security/e2e-reliability-budget.json
+      E2E_RELIABILITY_ALLOWLIST_PATH: security/e2e-reliability-allowlist.json
+
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Setup pnpm
+        # pnpm/action-setup pinned to v4.2.0: https://github.com/pnpm/action-setup/releases/tag/v4.2.0
+        uses: pnpm/action-setup@9fd676a19091d4595eefd76e4bd31c97133911f1
+
+      - name: Setup Node.js
+        # actions/setup-node pinned to v4.4.0: https://github.com/actions/setup-node/releases/tag/v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download blob reports
+        # actions/download-artifact pinned to v4.3.0: https://github.com/actions/download-artifact/releases/tag/v4.3.0
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      # One HTML report, one summary and one run log for the whole suite.
+      - name: Merge slice reports
+        if: always()
+        run: pnpm exec playwright merge-reports --reporter html,./apps/web/e2e/helpers/test-run-reporter.js all-blob-reports
+
+      - name: Build E2E reliability report
+        if: always()
+        run: node scripts/e2e-reliability-report.js
+
+      - name: Enforce E2E reliability budgets
+        if: always()
+        run: node scripts/e2e-reliability-gate.js
+
+      - name: Fail if the backend or a slice failed
+        if: always()
+        env:
+          BACKEND_RESULT: ${{ needs.e2e-backend.result }}
+          SHARD_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          if [ "$BACKEND_RESULT" != "success" ] || [ "$SHARD_RESULT" != "success" ]; then
+            echo "::error::E2E backend: $BACKEND_RESULT, slices: $SHARD_RESULT"
+            exit 1
+          fi
+
+      - name: Upload E2E artifacts
+        if: always()
+        # actions/upload-artifact pinned to v4.6.2: https://github.com/actions/upload-artifact/releases/tag/v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: e2e-artifacts
+          path: |
+            playwright-report
+            artifacts/e2e-summary.json
+            artifacts/e2e-reliability-report.json
+            test-run-log.jsonl
+            security/e2e-reliability-budget.json
+            security/e2e-reliability-allowlist.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  # A failed run on main opens an issue (one at a time), so an agent fixes it.
+  # Cancelled runs (a newer push on main) open nothing.
+  report-main-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [checks, e2e]
+    if: failure() && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          title="CI en échec sur main"
+          existing="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')"
+          failed="La CI a échoué sur \`main\` au commit ${SHA:0:12} : $RUN_URL"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$failed"
+          else
+            body="$(printf '%s\n\n%s\n\n%s\n\n%s\n\n%s\n\n%s\n' \
+              "## Pourquoi" "$failed" \
+              "## Ce qu'il faut faire" "Trouver la fusion qui a cassé la CI, la corriger par une PR, puis relancer la CI sur \`main\`." \
+              "## Fait quand" "La CI repasse au vert sur \`main\`.")"
+            gh issue create --title "$title" --label infra --label bug --body "$body"
+          fi

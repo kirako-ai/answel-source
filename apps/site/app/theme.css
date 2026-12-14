@@ -1,0 +1,72 @@
+/*
+ * answel brand tokens for the site (docs/design.md, brand/tokens.css).
+ * The one place to change colors, fonts and radii. Dark is the default theme
+ * (set in components/provider.tsx); light applies when the reader picks it.
+ */
+:root {
+  --answel-bg: #ffffff;
+  --answel-surface: #fafafa;
+  --answel-surface-2: #f4f4f5;
+  --answel-border: #e5e5e5;
+  --answel-border-strong: #d4d4d4;
+  --answel-text: #0a0a0a;
+  --answel-text-muted: #6b6b6b;
+  --answel-accent: #077a82;
+  --answel-accent-fg: #ffffff;
+  --answel-status-open: #15803d;
+  --answel-status-snoozed: #a16207;
+  --answel-status-error: #dc2626;
+
+  --answel-radius-badge: 6px;
+  --answel-radius-input: 10px;
+  --answel-radius-card: 16px;
+}
+
+.dark {
+  --answel-bg: #0a0a0a;
+  --answel-surface: #111111;
+  --answel-surface-2: #171717;
+  --answel-border: #262626;
+  --answel-border-strong: #3d3d3d;
+  --answel-text: #ededed;
+  --answel-text-muted: #a1a1a1;
+  --answel-accent: #5ce1e6;
+  --answel-accent-fg: #0a0a0a;
+  --answel-status-open: #4ade80;
+  --answel-status-snoozed: #fbbf24;
+  --answel-status-error: #f87171;
+}
+
+/* Fumadocs colors, mapped onto the brand tokens. */
+:root,
+.dark {
+  --color-fd-background: var(--answel-bg);
+  --color-fd-foreground: var(--answel-text);
+  --color-fd-muted: var(--answel-surface-2);
+  --color-fd-muted-foreground: var(--answel-text-muted);
+  --color-fd-popover: var(--answel-surface);
+  --color-fd-popover-foreground: var(--answel-text);
+  --color-fd-card: var(--answel-surface);
+  --color-fd-card-foreground: var(--answel-text);
+  --color-fd-border: var(--answel-border);
+  /* The accent stays rare: links, the active page, focus. Buttons are text-colored. */
+  --color-fd-primary: var(--answel-accent);
+  --color-fd-primary-foreground: var(--answel-accent-fg);
+  --color-fd-secondary: var(--answel-surface-2);
+  --color-fd-secondary-foreground: var(--answel-text);
+  --color-fd-accent: var(--answel-surface-2);
+  --color-fd-accent-foreground: var(--answel-text);
+  --color-fd-ring: var(--answel-border-strong);
+  --color-fd-success: var(--answel-status-open);
+  --color-fd-warning: var(--answel-status-snoozed);
+  --color-fd-error: var(--answel-status-error);
+  --color-fd-info: var(--answel-accent);
+}
+
+/* Sidebar keeps the page background, separated by a border only. */
+.dark #nd-sidebar,
+#nd-sidebar {
+  --color-fd-muted: var(--answel-surface-2);
+  --color-fd-secondary: var(--answel-surface-2);
+  --color-fd-muted-foreground: var(--answel-text-muted);
+}

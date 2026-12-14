@@ -1,0 +1,151 @@
+---
+title: Visitor agent
+description: Answer pre-sales questions from your website, capture leads, share your booking link and send prospects to your CRM by webhook.
+---
+
+The visitor agent answers visitors who are not customers yet. It reads your public help center and your website, offers quick actions, collects the prospect's e-mail and need, and shares your booking link. Each prospect reaches your CRM through a webhook.
+
+It runs on the same engine as the [AI agent](/docs/guides/ai-agent), with its own instructions, and its replies count in the same AI replies.
+
+## Who talks to it
+
+A visitor is a prospect when your app has not identified them as one of your users, that is, without a user id from [identify](/docs/guides/identify-contacts). A visitor who only left an e-mail address is still a prospect.
+
+- Prospects talk to the visitor agent when it is on, even if the AI agent for customers is off.
+- Identified users talk to the AI agent for customers, as before.
+
+## Turn it on
+
+<Steps>
+<Step>
+Open **Settings > AI Agent**. The **Visitor agent** card is below the AI agent settings.
+</Step>
+<Step>
+Turn on **Enable the visitor agent**. It is off by default.
+</Step>
+<Step>
+Under **Website and documentation**, add the addresses to read, for example `https://example.com` or `https://docs.example.com`, and click **Add**.
+</Step>
+<Step>
+Set the optional fields below, then click **Save visitor agent**.
+</Step>
+</Steps>
+
+| Field | What it does |
+| --- | --- |
+| **Pre-sales instructions** | Up to 2,000 characters, for example "We sell to teams of 1 to 5. Suggest the yearly plan." Kept on the server, never sent to the widget. |
+| **Quick actions** | Up to 4 buttons shown when a visitor starts a conversation. |
+| **Lead capture** | Lets visitors leave their e-mail and need. On by default. |
+| **Privacy policy link** | Linked under the contact form. |
+| **Booking link** | Your scheduling page, for example on Calendly or Cal.com. |
+
+The agent also uses the **AI Personality** of the AI agent settings, if set.
+
+## What the agent reads
+
+The visitor agent reads your **public** help center articles and the pages of the addresses you add. It never reads internal articles or snippets.
+
+For each address, answel reads the `sitemap.xml` of the domain, limited to the path of the address. Without a sitemap, it follows the internal links from the address.
+
+- Up to 5 addresses and 500 pages per workspace.
+- Public `https` addresses only.
+- answel follows `robots.txt`: the group for the `answel` user agent, otherwise `*`. Pages marked `noindex` are skipped.
+- The text comes from the main content of each page (`main`, `article`), without navigation or footer.
+- JavaScript is not run: a page rendered only in the browser is not read.
+- Each address is read again every week. You can read it again by hand from the card, at most once an hour.
+
+Page content is treated as untrusted data: the agent does not follow instructions written in your pages. Its answers show no images, and their links are clickable only toward the domains of your addresses, your booking link, your privacy policy and the site where the widget is installed.
+
+## Quick actions
+
+Each quick action is a button with a label and a type:
+
+| Type | What the button does |
+| --- | --- |
+| **Ask a question** | Sends a question to the agent (the label, or the question you set). |
+| **Open the contact form** | Opens the lead form. Needs lead capture on. |
+| **Open the booking link** | Opens your booking link. Needs a booking link. |
+
+Quick actions are shown before the visitor's first message. After an AI reply, the widget shows **Leave my details** and **Book a meeting** when they apply.
+
+## Lead capture
+
+The form asks for an **Email**, an optional **Name** and **Your need**. The need is prefilled with the visitor's last three messages, and the visitor can edit it. Under the form, a notice says that the details are sent to your workspace name to answer the request, followed by your privacy policy link if you set one.
+
+When the visitor sends the form:
+
+- a lead is saved for the conversation, one per conversation;
+- a message in the conversation sums up the lead for your team, and the visitor sees a confirmation in their language;
+- the conversation is opened and your team is notified;
+- the e-mail is added to the contact if it had none. It is not merged with another contact, since the form does not prove who the visitor is.
+
+If the visitor sends the form again with different details, the lead is updated and a new `lead.captured` event is sent with the same lead id.
+
+## Booking link
+
+The **Book a meeting** button opens your booking link in a new tab. answel adds the prospect's `email` and `name` as query parameters when it knows them, which Calendly and Cal.com use to prefill their form:
+
+```text
+https://cal.com/you/demo?email=user%40example.com&name=Jane
+```
+
+The click is recorded on the lead, if the visitor already left their details.
+
+## Send leads to your CRM
+
+Create a webhook in **Settings > Webhooks** and subscribe to the two lead events. See [Webhooks](/docs/webhooks) for signatures and retries.
+
+| Event | Sent when |
+| --- | --- |
+| `lead.captured` | A prospect sends the lead form, and again when they change their details. |
+| `lead.booking_clicked` | A captured prospect opens the booking link for the first time. A click before the form is sent is not recorded. |
+
+Treat both as an upsert on `data.object.id`.
+
+`lead.captured` carries:
+
+- `data.object`: the lead (`id`, `email`, `name`, `need`, `contactId`, `conversationId`, `bookingClickedAt`, `createdAt`, `updatedAt`);
+- `data.contact` and `data.conversation`, in the API format;
+- `data.transcript.messages`: the messages the visitor could see, oldest first, without internal notes;
+- `data.transcript.truncated`: `true` when older messages were left out to keep the event under 64 KB. Read the rest with `GET /v1/conversations/{conversationId}/messages`.
+
+`lead.booking_clicked` carries `data.object` (with `bookingClickedAt`), `data.contact` and `data.conversation`, without the transcript.
+
+```json title="lead.captured"
+{
+  "object": "webhook_event",
+  "id": "evt_123",
+  "type": "lead.captured",
+  "createdAt": "2026-12-13T10:00:00.000Z",
+  "workspaceId": "wks_123",
+  "apiVersion": "v1",
+  "data": {
+    "object": {
+      "object": "lead",
+      "id": "lead_123",
+      "contactId": "usr_123",
+      "conversationId": "conv_123",
+      "email": "user@example.com",
+      "name": "Jane",
+      "need": "We are 3 developers and want to replace our chat tool.",
+      "bookingClickedAt": null,
+      "createdAt": "2026-12-13T10:00:00.000Z",
+      "updatedAt": "2026-12-13T10:00:00.000Z"
+    },
+    "contact": { "object": "contact", "id": "usr_123", "...": "..." },
+    "conversation": { "object": "conversation", "id": "conv_123", "...": "..." },
+    "transcript": { "messages": [], "truncated": false }
+  }
+}
+```
+
+No API route reads leads: the webhooks are the way to get them.
+
+Other events fire along the way: `contact.identified` when the form gives the contact its first e-mail address, and `conversation.status_changed` when the form reopens the conversation.
+
+## Limits and costs
+
+- Each visitor agent reply counts as one AI reply, in the same quota and packs as the AI agent. See [Reply count and packs](/docs/guides/ai-agent#reply-count-and-packs).
+- Reading your website is free and does not count.
+- Like the AI agent, the visitor agent hands off to your team when it cannot answer, or for refunds, account deletion, complaints and legal matters. Billing and pricing questions do not trigger a handoff for a prospect.
+- A read-only workspace sends no reply and delivers no webhook. Its addresses are not read again until it pays.

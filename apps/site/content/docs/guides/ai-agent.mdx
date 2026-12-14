@@ -1,0 +1,101 @@
+---
+title: AI agent
+description: Let the AI agent answer your customers in the widget from your help center, and hand conversations over to your team.
+---
+
+The AI agent answers messages that visitors send in the web widget. It answers from your knowledge base only, and hands the conversation over to your team when it cannot. answel provides the model and the API key: there is nothing to configure on the AI side, and you cannot use your own key.
+
+For visitors who are not customers yet, see the [visitor agent](/docs/guides/visitor-agent). It uses the same engine and the same reply count.
+
+## Turn it on
+
+<Steps>
+<Step>
+Open **Settings > AI Agent** and turn on **Enable AI Agent**.
+</Step>
+<Step>
+Choose the **Knowledge Sources**: **Public Articles**, **Internal Articles**, **Snippets**. Public articles are selected by default.
+</Step>
+<Step>
+Adjust the settings below if needed, then click **Save AI Settings**.
+</Step>
+</Steps>
+
+The section shows the model in use (**AI Model**), supplied by answel. All workspaces use the same model.
+
+## Settings
+
+| Setting | What it does |
+| --- | --- |
+| **Knowledge Sources** | The content the agent searches before answering. |
+| **Confidence Threshold** | Below this score, the agent hands off instead of answering. Default: 60%. |
+| **AI Personality** | Optional tone instructions, for example "Be friendly and professional. Use simple language." |
+| **Handoff Message** | The message the visitor sees when the agent hands off. Default: "Let me connect you with a human agent who can help you better." |
+| **AI Article Suggestions** | Shows suggested content to your team in the inbox. Independent of the replies. |
+
+The agent writes short answers from the five most relevant pieces of knowledge and is told not to make anything up. When it cannot find the answer in your content, it says so and hands off.
+
+<Callout type="warn">
+Visitors see the titles of the sources under each AI reply. If you add **Internal Articles** or **Snippets**, their titles can appear in the widget. Only help center articles are clickable.
+</Callout>
+
+## How a conversation runs
+
+1. A visitor sends a message in the widget.
+2. The agent searches your knowledge sources and writes a reply. The widget shows a typing indicator, then the reply with an **AI** badge, its sources and a **Was this helpful?** prompt.
+3. The agent keeps answering each new message until the conversation is handed off or a teammate replies.
+
+Once a teammate has replied, or the conversation was handed off, the agent no longer answers in that conversation.
+
+## Handoff to your team
+
+The agent hands the conversation over when:
+
+- its confidence is below the threshold, for example when no article matches the question;
+- the visitor asks for a person in the message ("talk to someone", "human agent", "representative"...);
+- the message is about billing, refunds, cancelling a subscription, deleting an account, a complaint or a legal matter;
+- the reply itself says it does not have the information;
+- generation fails;
+- no AI replies are left (see [Reply count and packs](#reply-count-and-packs)).
+
+The visitor can also click the **Talk to a human** button in the conversation header at any time.
+
+On handoff, the visitor gets your handoff message, the conversation is set to open and marked unread for the team, and your team is notified.
+
+<Callout type="info">
+The detection of requests for a person and of sensitive topics looks for English phrases in the visitor's message. Visitors writing in another language can use the **Talk to a human** button.
+</Callout>
+
+## Review the agent's work
+
+- In the **Inbox**, the **AI review** panel of a conversation shows each AI reply with its confidence, its sources and the visitor's feedback. After a handoff, it shows the reply the agent had written and the handoff reason.
+- **Reports > AI Agent** shows the number of AI replies, the resolution and satisfaction rates, and compares the AI agent with your human agents.
+
+## Reply count and packs
+
+Each AI reply sent to a visitor counts as one reply. This includes the replies of the visitor agent. A handoff does not count, even when a reply was generated.
+
+- 500 replies are included per period. The period follows your subscription renewal date (during the trial, the trial start date), also on a yearly plan.
+- The current count and the reset date are shown in **Settings > AI Agent** ("AI replies this period").
+- Beyond 500, the agent uses prepaid packs, bought in the same section: 1,000 replies for 9, 5,000 for 39, 20,000 for 129 (in euros or US dollars). Packs are valid 12 months from payment. Included replies are used first, then the pack that expires first. Packs are not renewed automatically.
+- The admins get an e-mail when 100 replies are left, and again at zero.
+- With no reply left, the agent hands every new conversation to your team until the next period or until you buy a pack.
+- During a trial without a card, the agent stops at 500 and packs cannot be bought.
+
+Automatic [translation](/docs/guides/translation) of conversations does not count toward your replies.
+
+A read-only workspace (trial ended or unpaid subscription) sends no AI reply and no handoff message.
+
+## E-mail conversations
+
+Today the AI agent answers in the widget only. A conversation that starts by e-mail goes to your team, and the agent does not reply to incoming e-mails. See [Email channel](/docs/guides/email-channel).
+
+## Webhook events
+
+| Event | Sent when |
+| --- | --- |
+| `message.sent` | The AI agent replies. The message has `authorType: "bot"`. |
+| `conversation.ai_handoff` | The agent hands a conversation over to the team. Sent once per conversation. |
+| `conversation.status_changed` | A handoff reopens a conversation that was closed or snoozed. |
+
+Use `conversation.ai_handoff` to page someone or create a task in your own tools. See [Webhooks](/docs/webhooks).

@@ -1,0 +1,233 @@
+import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { authMutation, authQuery } from "./lib/authWrappers";
+import { logAudit } from "./auditLogs";
+import { revokeMemberGrants } from "./oauth";
+import { scheduleSeatSync } from "./billing/seats";
+import { startAccountDataDeletion, startDataDeletion } from "./dataDeletion";
+import { createError } from "./utils/errors";
+
+/**
+ * Deletion of a member's own account (#36). Apple and Google require an app with accounts to
+ * let the user delete theirs from the app.
+ *
+ * Each workspace of the account is handled by one rule (docs/decisions/2026-12-13-mobile-store-readiness.md):
+ * - the member is alone in it: the workspace is deleted with the account, as from its
+ *   settings (#60), after the user confirmed it in the app;
+ * - other members stay and the account is the owner, or the last owner or admin: deletion is
+ *   refused until the user hands the workspace over (ownership transfer, or admin role);
+ * - otherwise the member leaves the workspace, as when an admin removes them.
+ * Then the account row goes at once, and its sign-in methods, sessions, push tokens and
+ * preferences in the background (`dataDeletion.ts`).
+ */
+
+// Memberships read per account and members read per workspace: far above any real account
+const MAX_MEMBERSHIPS = 200;
+const MAX_MEMBERS_PER_WORKSPACE = 1000;
+
+export type AccountWorkspaceOutcome =
+  // The member is alone: the workspace is deleted with the account
+  | "delete_workspace"
+  // The member leaves; the workspace and its other members stay
+  | "leave"
+  // The owner must transfer ownership to another member first
+  | "transfer_ownership"
+  // The last owner or admin must make another member an admin first
+  | "promote_admin";
+
+type ManagingRole = "owner" | "admin";
+
+function isManagingRole(role: Doc<"workspaceMembers">["role"]): role is ManagingRole {
+  return role === "owner" || role === "admin";
+}
+
+export function resolveWorkspaceOutcome(
+  membership: Pick<Doc<"workspaceMembers">, "role">,
+  others: Array<Pick<Doc<"workspaceMembers">, "role">>
+): AccountWorkspaceOutcome {
+  if (others.length === 0) {
+    return "delete_workspace";
+  }
+  if (membership.role === "owner") {
+    return "transfer_ownership";
+  }
+  // Workspaces created at sign-up have an admin and no owner (billing/config.ts): leaving
+  // would leave nobody able to manage the members, the billing or the deletion
+  if (membership.role === "admin" && !others.some((other) => isManagingRole(other.role))) {
+    return "promote_admin";
+  }
+  return "leave";
+}
+
+type PlannedWorkspace = {
+  membership: Doc<"workspaceMembers">;
+  workspace: Doc<"workspaces"> | null;
+  others: Array<Doc<"workspaceMembers">>;
+  outcome: AccountWorkspaceOutcome;
+};
+
+async function planAccountDeletion(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">
+): Promise<PlannedWorkspace[]> {
+  const memberships = await ctx.db
+    .query("workspaceMembers")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(MAX_MEMBERSHIPS);
+  const plan: PlannedWorkspace[] = [];
+  for (const membership of memberships) {
+    const workspace = await ctx.db.get(membership.workspaceId);
+    const members = await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", membership.workspaceId))
+      .take(MAX_MEMBERS_PER_WORKSPACE);
+    const others = members.filter((member) => member.userId !== userId);
+    plan.push({
+      membership,
+      workspace,
+      others,
+      outcome: workspace ? resolveWorkspaceOutcome(membership, others) : "leave",
+    });
+  }
+  return plan;
+}
+
+/** What deleting the signed-in account would do, workspace by workspace, for the app to show. */
+export const getDeletionPlan = authQuery({
+  args: {},
+  handler: async (ctx) => {
+    const plan = await planAccountDeletion(ctx, ctx.user._id);
+    const workspaces = [];
+    for (const item of plan) {
+      if (!item.workspace) continue;
+      const blocked = item.outcome === "transfer_ownership" || item.outcome === "promote_admin";
+      const candidates = [];
+      if (blocked) {
+        for (const other of item.others) {
+          const user = await ctx.db.get(other.userId);
+          if (!user) continue;
+          candidates.push({
+            membershipId: other._id,
+            userId: other.userId,
+            name: user.name ?? null,
+            email: user.email ?? null,
+            role: other.role,
+          });
+        }
+      }
+      workspaces.push({
+        workspaceId: item.workspace._id,
+        name: item.workspace.name,
+        role: item.membership.role,
+        outcome: item.outcome,
+        otherMemberCount: item.others.length,
+        // Members who can take over, when the user must hand the workspace over first
+        candidates,
+      });
+    }
+    return {
+      email: ctx.user.email ?? null,
+      workspaces,
+      canDelete: workspaces.every(
+        (workspace) => workspace.outcome === "delete_workspace" || workspace.outcome === "leave"
+      ),
+    };
+  },
+});
+
+/**
+ * Delete the signed-in account. `confirmEmail` must be the account's address, typed by the
+ * user. `deleteWorkspaceIds` lists the workspaces the app showed as deleted with the account:
+ * the deletion is refused if the plan changed since (a member joined or left).
+ */
+export const deleteMyAccount = authMutation({
+  args: {
+    confirmEmail: v.string(),
+    deleteWorkspaceIds: v.array(v.id("workspaces")),
+  },
+  handler: async (ctx, args) => {
+    const user = ctx.user;
+    const email = user.email?.trim().toLowerCase();
+    if (!email || args.confirmEmail.trim().toLowerCase() !== email) {
+      throw createError("INVALID_INPUT", "The email address does not match your account");
+    }
+
+    const plan = await planAccountDeletion(ctx, user._id);
+    const blocked = plan.find(
+      (item) => item.outcome === "transfer_ownership" || item.outcome === "promote_admin"
+    );
+    if (blocked) {
+      const name = blocked.workspace?.name ?? "a workspace";
+      throw createError(
+        "CONFLICT",
+        blocked.outcome === "transfer_ownership"
+          ? `Transfer ownership of ${name} to another member before deleting your account`
+          : `Make another member of ${name} an admin before deleting your account`
+      );
+    }
+    const toDelete = plan
+      .filter((item) => item.outcome === "delete_workspace")
+      .map((item) => item.membership.workspaceId as string)
+      .sort();
+    const confirmed = [...new Set(args.deleteWorkspaceIds as string[])].sort();
+    if (toDelete.join(",") !== confirmed.join(",")) {
+      throw createError(
+        "CONFLICT",
+        "Your workspaces changed since you opened this screen. Review them and try again"
+      );
+    }
+
+    for (const item of plan) {
+      const { membership } = item;
+      if (item.outcome === "delete_workspace") {
+        // Deletes the membership and, with no other workspace left, nothing of the account:
+        // the account row is already gone when the job reaches its members
+        await startDataDeletion(ctx, {
+          scope: "workspace",
+          workspaceId: membership.workspaceId,
+          reason: "workspace_request",
+          requestedBy: user._id,
+        });
+        continue;
+      }
+      await ctx.db.delete(membership._id);
+      if (!item.workspace) continue;
+      await revokeMemberGrants(ctx, user._id, membership.workspaceId, user._id);
+      await scheduleSeatSync(ctx, membership.workspaceId);
+      await logAudit(ctx, {
+        workspaceId: membership.workspaceId,
+        actorId: user._id,
+        actorType: "user",
+        action: "user.removed",
+        resourceType: "workspaceMember",
+        resourceId: membership._id,
+        metadata: {
+          removedUserId: user._id,
+          removedRole: membership.role,
+          reason: "account_deleted",
+        },
+      });
+    }
+
+    // Invitations addressed to the account and legacy reset codes: they hold its address
+    const invitations = await ctx.db
+      .query("workspaceInvitations")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .take(MAX_MEMBERSHIPS);
+    for (const invitation of invitations) {
+      await ctx.db.delete(invitation._id);
+    }
+    const resetCodes = await ctx.db
+      .query("otpCodes")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .take(MAX_MEMBERSHIPS);
+    for (const resetCode of resetCodes) {
+      await ctx.db.delete(resetCode._id);
+    }
+
+    await ctx.db.delete(user._id);
+    await startAccountDataDeletion(ctx, user._id);
+    return { deletedWorkspaceCount: toDelete.length };
+  },
+});

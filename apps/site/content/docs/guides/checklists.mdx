@@ -1,0 +1,89 @@
+---
+title: Checklists
+description: Give users a list of onboarding tasks in the messenger, completed by hand, by an event or by a custom attribute.
+---
+
+A checklist is a list of tasks shown in the **Tasks** tab of the messenger, with the visitor's progress. Tasks can open a page or start a product tour, and can complete themselves when the user does the real thing in your product.
+
+## Create a checklist
+
+<Steps>
+<Step>
+In the app, open **Checklists** and click **New Checklist**. Enter a name and click **Create Checklist**.
+</Step>
+<Step>
+Under **Tasks**, click **Add Task** for each task and set its options (below).
+</Step>
+<Step>
+Optionally, set **Audience Targeting** to limit who sees the checklist.
+</Step>
+<Step>
+Click **Save**, then **Activate**. Only active checklists reach visitors.
+</Step>
+</Steps>
+
+The **Preview** panel shows the checklist as visitors will see it.
+
+### Task options
+
+| Option          | What it does                                                         |
+| --------------- | -------------------------------------------------------------------- |
+| Title           | The task label.                                                      |
+| Description     | Optional detail under the title.                                     |
+| Completion Type | How the task gets checked (see below).                               |
+| Action          | Optional. What happens when the visitor clicks the task.             |
+
+## Completion types
+
+**Manual (user clicks checkbox)**: the visitor checks the task in the widget, and can uncheck it.
+
+**Auto-complete on event**: the task completes when an event with this exact **Event Name** is recorded for the contact. The event can come from the widget or from your server:
+
+```ts
+// In the browser
+window.AnswelWidget?.trackEvent("profile_completed");
+```
+
+```bash
+# From your server
+curl -X POST https://api.answel.com/v1/contacts/CONTACT_ID/events \
+  -H "Authorization: Bearer ans_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"name": "profile_completed"}'
+```
+
+**Auto-complete on attribute**: the task completes when the contact has the custom attribute named in **Attribute Condition**, with the operator **Is set**. Set the attribute with `identify` (see [Identify contacts](/docs/guides/identify-contacts)) or through the API. The editor has no value field, so use **Is set**.
+
+Automatic completion is evaluated when answel records a custom event for the contact. An attribute set on its own is picked up at the next event, so track an event right after setting it.
+
+When every task is done, the checklist is marked completed for that contact.
+
+## Task actions
+
+| Action                  | Behavior in the widget                                           |
+| ----------------------- | ---------------------------------------------------------------- |
+| **Launch product tour** | Starts the selected tour, like `AnswelWidget.startTour`.         |
+| **Open URL**            | Opens the URL in a new tab. Only `http` and `https` URLs open.   |
+| **Track event**         | Saved with the task. The web widget does not act on it today.    |
+
+A click on a task runs its action first. For a manual task, the same click also checks or unchecks it.
+
+## Who sees the checklist
+
+The **Tasks** tab lists every active checklist whose audience matches the visitor, with a progress counter. Audience rules use user properties (e-mail, name, external user id, browser, country...), custom attributes, and event counts over a period. Without audience rules, every visitor sees the checklist.
+
+The tab is enabled by default. You can turn it off, or show it only to identified users, in **Settings > Messenger Home** under **Messenger Tabs**.
+
+## API
+
+With an API key, you can read checklists and change their status. Creating and editing checklists happens in the app.
+
+| Method and path                                | Purpose                            |
+| ---------------------------------------------- | ---------------------------------- |
+| `GET /v1/checklists`                           | List checklists, filter by `status` |
+| `GET /v1/checklists/{checklistId}`             | Get one checklist                  |
+| `POST /v1/checklists/{checklistId}/activate`   | Activate                           |
+| `POST /v1/checklists/{checklistId}/deactivate` | Back to draft                      |
+| `POST /v1/checklists/{checklistId}/archive`    | Archive                            |
+
+Status changes need a key with read and write access. See the [API reference](/docs/api/reference). Checklists emit no webhook events.

@@ -1,0 +1,171 @@
+---
+title: MCP server
+description: Connect Claude, ChatGPT, Cursor or any MCP client to your answel workspace.
+---
+
+The answel MCP server gives an AI agent the daily operations of a workspace: read and search conversations, reply, leave internal notes, handle tickets, search and edit help center articles, and look up contacts.
+
+Each tool is an operation of the [REST API](/docs/api). It follows the same rules: the same rights, the same rate limits (600 requests a minute per workspace, 60 searches), the same idempotency and the same audit log.
+
+## Address
+
+```txt
+https://mcp.answel.com/mcp
+```
+
+The server uses the streamable HTTP transport, without sessions: every message is a `POST` to this address, and every answer is a single JSON response. It speaks the protocol revisions 2025-03-26, 2025-06-18, 2025-11-25 and 2026-07-28, which covers current clients.
+
+## Authentication
+
+Two ways to connect, both limited to one workspace:
+
+- **API key**, for clients where you can set a header: Claude Code, Cursor, VS Code, your own agents. Create a key in **Settings > API keys** (owner and admins) and send it as `Authorization: Bearer ans_live_...`. See [API keys](/docs/api#api-keys).
+- **OAuth**, for clients that cannot send a fixed header: claude.ai and ChatGPT connectors. You give them the address only; they register and ask you to sign in.
+
+### Read or write
+
+- A `read` key, or an OAuth connection with read access, only sees the read tools.
+- A `read_write` key, or an OAuth connection with write access, sees every tool.
+
+If an agent only needs to read and summarize, give it read access.
+
+<Callout type="warn">
+Never write a key in a file you commit. Pass it through an environment variable or your client's secret prompt.
+</Callout>
+
+## Connect a client
+
+### Claude Code
+
+```sh
+export ANSWEL_API_KEY=ans_live_...
+claude mcp add --transport http answel https://mcp.answel.com/mcp \
+  --header "Authorization: Bearer $ANSWEL_API_KEY"
+```
+
+Or in a project's `.mcp.json`, which reads the variable at startup:
+
+```json title=".mcp.json"
+{
+  "mcpServers": {
+    "answel": {
+      "type": "http",
+      "url": "https://mcp.answel.com/mcp",
+      "headers": { "Authorization": "Bearer ${ANSWEL_API_KEY}" }
+    }
+  }
+}
+```
+
+### Cursor
+
+```json title="~/.cursor/mcp.json"
+{
+  "mcpServers": {
+    "answel": {
+      "url": "https://mcp.answel.com/mcp",
+      "headers": { "Authorization": "Bearer ans_live_..." }
+    }
+  }
+}
+```
+
+### VS Code
+
+VS Code asks for the key the first time it starts the server and stores it:
+
+```json title=".vscode/mcp.json"
+{
+  "inputs": [
+    { "type": "promptString", "id": "answel-key", "description": "answel API key", "password": true }
+  ],
+  "servers": {
+    "answel": {
+      "type": "http",
+      "url": "https://mcp.answel.com/mcp",
+      "headers": { "Authorization": "Bearer ${input:answel-key}" }
+    }
+  }
+}
+```
+
+Any other client that supports a remote HTTP MCP server with an `Authorization` header works the same way.
+
+### claude.ai and ChatGPT
+
+These connectors connect with OAuth. Add a custom connector (claude.ai) or an MCP server with OAuth authentication (ChatGPT) and give it the address `https://mcp.answel.com/mcp`. No client id or secret is needed: the client discovers the authorization server and registers itself. Menu names change often on both products, so follow their own help if the labels differ.
+
+What happens next:
+
+<Steps>
+<Step>
+The client opens an answel consent page on `app.answel.com`. Sign in if needed.
+</Step>
+<Step>
+Choose the workspace and the access. Read is the default; write is granted only if you tick the box. Any member who can read the inbox can grant read access. Only the owner and admins can grant write access, and not while the workspace is read-only.
+</Step>
+<Step>
+The page names the application with the host it returns to. Claude and ChatGPT are marked as verified. Any other application shows a warning: check its name and address before you allow it.
+</Step>
+<Step>
+The client receives tokens for that workspace only. Replies and notes written by the agent are signed by the person who allowed it.
+</Step>
+</Steps>
+
+The connection then appears in **Settings > Connected apps**, where you can disconnect it at any time. Each member sees their own connections; the owner and admins see and disconnect all of the workspace's.
+
+A connection stops working when the person who allowed it leaves the workspace, and it does not come back if they rejoin. If their role no longer allows write access, the connection falls back to read. Allowing the same application again for the same workspace replaces the previous connection.
+
+OAuth tokens work only on the MCP server. To call the REST API, use an API key.
+
+## Try it with curl
+
+```sh
+curl https://mcp.answel.com/mcp \
+  -H "Authorization: Bearer $ANSWEL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_workspace","arguments":{}}}'
+```
+
+Send one JSON-RPC message per request: batches (arrays) are refused.
+
+## Tools
+
+Call `get_workspace` first. It tells the agent which workspace it acts on, whether it can write, whether the workspace is read-only, and who signs replies by default.
+
+| Area | Tools |
+| --- | --- |
+| Workspace | `get_workspace`, `list_members` |
+| Conversations | `list_conversations`, `search_conversations`, `get_conversation`, `list_messages`, `reply_to_conversation`, `list_notes`, `add_note`, `update_conversation`, `list_tags`, `add_conversation_tag`, `remove_conversation_tag` |
+| Contacts | `search_contacts`, `list_contacts`, `get_contact`, `list_contact_events` |
+| Tickets | `list_tickets`, `get_ticket`, `create_ticket`, `update_ticket`, `list_ticket_comments`, `add_ticket_comment`, `list_ticket_forms` |
+| Help center | `search_articles`, `list_articles`, `get_article`, `create_article`, `update_article`, `publish_article`, `unpublish_article`, `list_collections`, `get_article_translation`, `put_article_translation`, `publish_article_translation`, `list_saved_replies` |
+
+Deletions, contact exports and edits, starting a conversation, campaigns, surveys and product messages are not exposed as tools. Use the [REST API](/docs/api) for those.
+
+The arguments of a tool are the path, query and body parameters of its API operation, in one object. Each tool's description and input schema come with `tools/list`.
+
+### What reaches the contact
+
+- `reply_to_conversation` sends a message to the contact, as the support team. It cannot be taken back. Use `add_note` for something only the team should see.
+- `add_ticket_comment` is a reply to the contact unless it is an internal note (`internal`).
+- `update_article`, `publish_article` and `publish_article_translation` change what help center readers and the AI agent see.
+
+A reply is signed by the member who created the key, or by the person who allowed the OAuth connection. Pass `authorId` (a member id from `list_members`) to sign as someone else. A reply stops the built-in AI agent on that conversation, as any reply from the team does.
+
+### Retrying safely
+
+Tools that create or send something take an optional `idempotencyKey` argument. If the agent retries a call after a timeout, it sends the same value and gets the first result back instead of acting twice. Values are kept 24 hours.
+
+## Errors
+
+When the API refuses a call (unknown id, invalid argument, read-only access, read-only workspace, rate limit), the tool returns an error result with `isError: true`, and its text gives the message, the `code`, the HTTP `status` and the `requestId`, as in the [REST API errors](/docs/api#errors). The agent can read it and correct its call. A write tool called with read access returns `insufficient_scope`.
+
+Errors of the protocol itself:
+
+- Missing, invalid, expired or revoked credentials answer HTTP 401, with a `WWW-Authenticate` header that points OAuth clients to the authorization server.
+- An unknown tool answers `-32602` (invalid params).
+- A `GET` or `DELETE` on `/mcp` answers 405: the server has no stream and no session.
+- A request body larger than 900 KB answers 413.
+- A request that carries a browser `Origin` header is refused (403): the server cannot be called from a web page. Desktop and command-line clients do not send one.

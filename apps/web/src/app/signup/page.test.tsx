@@ -1,0 +1,261 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AUTH_REQUEST_TIMEOUT_MS } from "@/lib/authUi";
+
+const {
+  useAuthOptionalMock,
+  useBackendMock,
+  routerPushMock,
+  sendOTPCodeMock,
+  loginWithOTPMock,
+  completeSignupProfileMock,
+  signInWithProviderMock,
+} = vi.hoisted(() => ({
+  useAuthOptionalMock: vi.fn(),
+  useBackendMock: vi.fn(),
+  routerPushMock: vi.fn(),
+  sendOTPCodeMock: vi.fn(),
+  loginWithOTPMock: vi.fn(),
+  completeSignupProfileMock: vi.fn(),
+  signInWithProviderMock: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: routerPushMock,
+  }),
+}));
+
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuthOptional: () => useAuthOptionalMock(),
+}));
+
+vi.mock("@/contexts/BackendContext", () => ({
+  useBackend: () => useBackendMock(),
+}));
+
+vi.mock("@/components/BackendUnavailable", () => ({
+  BackendUnavailable: () => <div>Backend Unavailable</div>,
+}));
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: any) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+import SignupPage from "./page";
+
+function renderSignupPage(options?: { isAuthenticated?: boolean; userEmail?: string }) {
+  useAuthOptionalMock.mockReturnValue({
+    isAuthenticated: options?.isAuthenticated ?? false,
+    user: options?.userEmail ? { email: options.userEmail } : null,
+    sendOTPCode: sendOTPCodeMock,
+    loginWithOTP: loginWithOTPMock,
+    completeSignupProfile: completeSignupProfileMock,
+    signInWithProvider: signInWithProviderMock,
+  });
+
+  useBackendMock.mockReturnValue({
+    activeBackend: {
+      name: "Test Backend",
+    },
+  });
+
+  return render(<SignupPage />);
+}
+
+function fillDetails(name: string, email: string, workspaceName?: string) {
+  fireEvent.change(screen.getByLabelText("Name", { exact: true }), {
+    target: { value: name },
+  });
+  fireEvent.change(screen.getByLabelText("Email", { exact: true }), {
+    target: { value: email },
+  });
+  if (workspaceName) {
+    fireEvent.change(screen.getByLabelText("Workspace name (optional)", { exact: true }), {
+      target: { value: workspaceName },
+    });
+  }
+}
+
+describe("signup page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sendOTPCodeMock.mockResolvedValue(undefined);
+    loginWithOTPMock.mockResolvedValue(undefined);
+    completeSignupProfileMock.mockResolvedValue(undefined);
+    signInWithProviderMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("offers the e-mail code and three providers, and no password", () => {
+    renderSignupPage();
+
+    expect(screen.getByRole("button", { name: /continue with google/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue with github/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue with apple/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /send verification code/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/password/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["google", /continue with google/i],
+    ["github", /continue with github/i],
+    ["apple", /continue with apple/i],
+  ])("signs up directly with %s, without the e-mail form", async (provider, label) => {
+    renderSignupPage();
+
+    fireEvent.click(screen.getByRole("button", { name: label }));
+
+    await waitFor(() => {
+      expect(signInWithProviderMock).toHaveBeenCalledWith(provider);
+    });
+    expect(signInWithProviderMock).toHaveBeenCalledTimes(1);
+    expect(sendOTPCodeMock).not.toHaveBeenCalled();
+    expect(completeSignupProfileMock).not.toHaveBeenCalled();
+  });
+
+  it("shows an error and re-enables the buttons when OAuth sign-up fails", async () => {
+    signInWithProviderMock.mockRejectedValue(new Error("Provider not configured"));
+    renderSignupPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /continue with github/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/we couldn't start sign-in with this provider/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /continue with github/i })).toBeEnabled();
+  });
+
+  it("prevents repeated code requests while in-flight", async () => {
+    let resolveSend: (() => void) | undefined;
+    sendOTPCodeMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSend = resolve;
+        })
+    );
+
+    renderSignupPage();
+    fillDetails("Auth User", "new-user@example.com", "Acme Workspace");
+
+    const submitButton = screen.getByRole("button", { name: /^send verification code$/i });
+    fireEvent.click(submitButton);
+    fireEvent.click(submitButton);
+
+    expect(sendOTPCodeMock).toHaveBeenCalledTimes(1);
+    expect(submitButton).toBeDisabled();
+
+    resolveSend?.();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /^verify & create account$/i })
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("clears code request loading state on timeout and allows retry", async () => {
+    vi.useFakeTimers();
+    sendOTPCodeMock.mockImplementation(() => new Promise<void>(() => {}));
+
+    renderSignupPage();
+    fillDetails("Auth User", "new-user@example.com");
+
+    fireEvent.click(screen.getByRole("button", { name: /^send verification code$/i }));
+    expect(screen.getByRole("button", { name: /sending/i })).toBeDisabled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTH_REQUEST_TIMEOUT_MS + 10);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/sending your verification code timed out\. please try again\./i)
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole("button", { name: /^send verification code$/i })).toBeEnabled();
+  });
+
+  it("supports email-code signup and persists profile details after verification", async () => {
+    const view = renderSignupPage();
+    fillDetails("OTP User", "otp-user@example.com", "OTP Workspace");
+
+    fireEvent.click(screen.getByRole("button", { name: /^send verification code$/i }));
+
+    await waitFor(() => {
+      expect(sendOTPCodeMock).toHaveBeenCalledWith("otp-user@example.com");
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /^verify & create account$/i })
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByPlaceholderText("000000"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^verify & create account$/i }));
+
+    await waitFor(() => {
+      expect(loginWithOTPMock).toHaveBeenCalledWith("otp-user@example.com", "123456");
+    });
+    // The profile waits for the session to be active on the server.
+    expect(completeSignupProfileMock).not.toHaveBeenCalled();
+
+    useAuthOptionalMock.mockReturnValue({
+      ...useAuthOptionalMock.mock.results.at(-1)?.value,
+      isAuthenticated: true,
+      user: { email: "otp-user@example.com" },
+    });
+    view.rerender(<SignupPage />);
+
+    await waitFor(() => {
+      expect(completeSignupProfileMock).toHaveBeenCalledWith("OTP User", "OTP Workspace");
+      expect(routerPushMock).toHaveBeenCalledWith("/");
+    });
+  });
+
+  it("does not save the profile on another account already signed in on the browser", async () => {
+    const view = renderSignupPage({ isAuthenticated: true, userEmail: "previous@example.com" });
+    fillDetails("New User", "New-User@example.com", "New Workspace");
+
+    fireEvent.click(screen.getByRole("button", { name: /^send verification code$/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /^verify & create account$/i })
+      ).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByPlaceholderText("000000"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^verify & create account$/i }));
+
+    await waitFor(() => {
+      expect(loginWithOTPMock).toHaveBeenCalledWith("New-User@example.com", "123456");
+    });
+    // The previous account is still the session the server sees.
+    view.rerender(<SignupPage />);
+    expect(completeSignupProfileMock).not.toHaveBeenCalled();
+
+    useAuthOptionalMock.mockReturnValue({
+      ...useAuthOptionalMock.mock.results.at(-1)?.value,
+      user: { email: "new-user@example.com" },
+    });
+    view.rerender(<SignupPage />);
+
+    await waitFor(() => {
+      expect(completeSignupProfileMock).toHaveBeenCalledWith("New User", "New Workspace");
+    });
+  });
+});

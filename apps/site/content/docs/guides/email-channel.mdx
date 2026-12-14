@@ -1,0 +1,115 @@
+---
+title: Email channel
+description: Receive your support e-mails in the answel inbox and reply to them by e-mail.
+---
+
+The email channel turns e-mails into conversations in your inbox. Each workspace has its own receiving address. Forward your support address to it, and reply from the inbox: the contact receives your answer as an e-mail, in the same thread.
+
+## Turn it on
+
+<Steps>
+<Step>
+Open **Settings > Email Channel** and check **Enable Email Channel**.
+</Step>
+<Step>
+Copy the **Forwarding Address**. It looks like `inbox-1a2b3c4d@mail.answel.com`.
+</Step>
+<Step>
+Set the **From Name**, the **Reply address** and the optional **Email Signature**, then click **Save Email Settings**.
+</Step>
+<Step>
+In your mail provider, forward your support address (for example `support@example.com`) to the forwarding address.
+</Step>
+</Steps>
+
+You can also give the forwarding address to your contacts directly: e-mails sent to it land in the inbox too.
+
+When the channel is off, e-mails sent to the forwarding address are ignored.
+
+### Forwarding from your support address
+
+Use automatic forwarding in your mail provider (a forwarding rule, an alias or a group), so that each e-mail keeps its original sender. The conversation then belongs to the person who wrote to you.
+
+Some providers, such as Gmail, first send a confirmation e-mail to the forwarding address. It arrives as a conversation in your inbox, with the confirmation code or link.
+
+An e-mail you forward by hand, with a subject starting with `Fwd:` or `Fw:`, is also accepted: answel reads the original sender from the `From:` line of the forwarded text and opens a new conversation for them.
+
+## What happens to an incoming e-mail
+
+- A new e-mail opens a conversation in the inbox, with the channel `email`, and your team is notified.
+- A reply to an e-mail already in a conversation joins it, matched by the `In-Reply-To` and `References` headers, then by the subject and sender. A closed conversation is reopened.
+- Attachments are kept with the message.
+- With [automatic translation](/docs/guides/translation), the e-mail is translated into your team language.
+
+### Which contact an e-mail goes to
+
+An incoming e-mail is attached to an existing contact only if that contact's address is trusted: set by the email channel itself, or by the [API](/docs/api) with your API key. An address typed in the widget, in an SDK or in the [visitor agent](/docs/guides/visitor-agent) lead form never receives incoming e-mails, because anyone can type any address there. In that case answel creates a new contact for the e-mail, and your team sees both contacts.
+
+<Callout type="info">
+If a customer typed their address in the widget before writing to your support address, they appear as two contacts. The app has no tool to merge them by hand.
+</Callout>
+
+## Reply by e-mail
+
+On a conversation whose channel is e-mail, any public reply from the inbox, the mobile app or the API is sent as an e-mail:
+
+- **To**: the address of the last e-mail the contact sent in this conversation. Never a person in copy: if someone in copy replies to the thread, their message joins the conversation, but your next reply still goes to the contact only. There is no "to" or "cc" field in the inbox.
+- **Subject**: `Re:` followed by the original subject.
+- **Thread**: the `In-Reply-To` and `References` headers point to the contact's last e-mail, so the reply stays in the same thread in their mail client.
+- **Attachments**: added to the e-mail as links to the files.
+- **Signature**: your **Email Signature**, appended at the end.
+- **Language**: with automatic translation on, the e-mail is sent in the contact's language.
+
+Internal notes are never sent. The contact receives the e-mail instead of the generic "new message" notification, never both.
+
+A reply is refused, with an error in the inbox (409 from the API), when it cannot be sent: channel turned off, reply domain removed or no longer verified, or no e-mail from the contact in the conversation.
+
+### Reply address
+
+Under **Reply address**, choose where replies come from:
+
+| Option | Sent from | Notes |
+| --- | --- | --- |
+| **answel address** (default) | Your forwarding address on `mail.answel.com` | Nothing to set up. Replies from contacts come back to the inbox. |
+| **Address on one of your verified domains** | For example `support@example.com` | The domain must be verified in **Settings > Email Domains**. |
+
+No other address is accepted. To verify a domain, follow [Set up a sending domain](/docs/guides/campaigns#set-up-a-sending-domain): the same domains serve campaigns and inbox replies.
+
+A reply sent from your own domain carries a `Reply-To` header with your forwarding address. When the contact answers, the e-mail comes back to the inbox even if your own address does not forward to answel.
+
+The display name is the **From Name**, otherwise the name of the teammate who replies.
+
+Replies do not count toward the e-mails of [campaigns and series](/docs/guides/campaigns#limits-and-e-mail-packs). If a reply sent from your own domain bounces permanently or gets a spam complaint, the address is added to the workspace suppression list, like for campaigns.
+
+## Reply by API
+
+`POST /v1/conversations/{conversationId}/messages` on an e-mail conversation sends the reply by e-mail, with the same rules.
+
+```bash
+curl -X POST https://api.answel.com/v1/conversations/CONVERSATION_ID/messages \
+  -H "Authorization: Bearer ans_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"body": "Thanks, your refund is on its way."}'
+```
+
+A conversation started with `POST /v1/conversations` is a chat conversation: the API cannot start an e-mail thread. See the [API reference](/docs/api/reference).
+
+## AI agent
+
+The [AI agent](/docs/guides/ai-agent) does not answer incoming e-mails today: e-mail conversations go to your team.
+
+## Read-only workspace
+
+A read-only workspace (trial ended or unpaid subscription) still stores incoming e-mails, without notifying anyone, and sends no reply. You find them in the inbox if you subscribe again within 90 days.
+
+## Webhook events
+
+| Event | Sent when |
+| --- | --- |
+| `conversation.created` | An incoming e-mail opens a conversation. |
+| `message.received` | A contact writes, in chat or by e-mail. The message has `channel: "email"`. |
+| `message.sent` | Your team or the API replies. |
+| `conversation.status_changed` | An incoming e-mail reopens a closed conversation. |
+| `contact.email_suppressed` | An address bounces or complains after a reply sent from your own domain. |
+
+See [Webhooks](/docs/webhooks).

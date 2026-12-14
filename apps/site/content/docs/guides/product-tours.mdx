@@ -1,0 +1,112 @@
+---
+title: Product tours
+description: Build step-by-step walkthroughs on your own pages, choose who sees them, and start them from your code.
+---
+
+A product tour is a sequence of steps the widget shows on your site: cards pointing at an element of the page, or centered cards. Tours run in the widget, so the page needs the widget installed (see [Quickstart](/docs/quickstart)).
+
+## Create a tour
+
+<Steps>
+<Step>
+In the app, open **Tours** and click **New Tour**. Enter a name and click **Create Tour**.
+</Step>
+<Step>
+In the **Settings** tab, set the **Page URL Pattern** to a real page of your site where the widget runs. The visual editor opens this URL.
+</Step>
+<Step>
+In the **Steps** tab, click **Add Step** for each step, then **Save**.
+</Step>
+<Step>
+Click **Activate**. Only active tours reach visitors.
+</Step>
+</Steps>
+
+### Step options
+
+| Option                 | What it does                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| Step Type              | **Pointer**: a card attached to an element. **Post**: a centered card. **Video**: a card attached to an element, with a video. |
+| Title, Content         | The text of the card. Title is optional.                                                         |
+| Element Selector       | CSS selector of the target element (Pointer and Video). The app grades the selector quality.     |
+| Position, Size         | Where the card sits around the element (Auto, Left, Right, Above, Below) and its size.          |
+| Step Route / URL       | The page this step belongs to, as a path or a full URL, when the tour continues on another page. |
+| Advance On             | **Click Next button**, **Click the highlighted element** or **Fill in the field**.              |
+| Custom Button Text     | Replaces the label of the Next button.                                                           |
+| Media URL              | An image or a video shown in Post and Video steps.                                              |
+
+Prefer stable selectors such as an `id` or a `data-*` attribute. Generated class names change between deploys and break the step.
+
+## Pick elements on your site
+
+Instead of typing selectors, use the visual editor:
+
+1. In the **Steps** tab, click **Edit on Site**, or the **Select element on site** icon of one step.
+2. Your page opens in a new tab with an authoring toolbar. The widget must be installed on that page.
+3. Hover the page, click the element, then **Confirm Selection**. The step's selector is saved.
+4. Use **Previous** and **Next** to move between steps, and **Exit Authoring** when done.
+
+An editing session lasts one hour. Create the steps in the app first: the visual editor sets selectors on existing steps.
+
+## Who sees the tour
+
+A tour starts automatically for a visitor when all of these hold:
+
+- the tour is active and has at least one step,
+- the current page matches the **Page URL Pattern**: a path (`/dashboard`) or a full URL, exact unless you use `*` as a wildcard (`/projects/*`). Leave it empty for every page,
+- the visitor matches the **Audience Targeting** rules, if enabled: user properties (e-mail, name, external user id, browser, country...), custom attributes, or how many times they triggered an event over a period,
+- the **Display Mode** allows it:
+  - **First time only**: the tour starts by itself until the visitor completes, dismisses or snoozes it.
+  - **Until dismissed**: the tour starts again on later visits until the visitor clicks **Don't show again**. A completed tour can start again.
+
+When several tours match, the one with the lowest **Priority** number starts first. One tour runs at a time. While a tour runs, outbound posts and surveys wait for it to end.
+
+Under **Behavior**, you can also show confetti at the end, let visitors snooze the tour for 24 hours (**Remind me later**), and show a restart button after the first step.
+
+If a step's element is not on the page, the widget skips that step and tells the visitor.
+
+## The Tours tab of the messenger
+
+The messenger has a **Tours** tab (enabled by default, configurable in **Settings > Messenger Home**). It lists every active tour whose audience includes the visitor, with the visitor's status (New, In Progress, Completed). A tour without audience rules is listed for every visitor. A tour whose target elements are not on the current page is shown as not available. Visitors can start a listed tour from there, whatever its page rules.
+
+## Start a tour from your code
+
+```ts
+window.AnswelWidget?.startTour("TOUR_ID");
+```
+
+`startTour` starts any active tour for the current visitor, ignoring page targeting, audience and display mode. Use it behind a "Take the tour" button or after an onboarding step. The tour id is in the tour's URL in the app (`/tours/TOUR_ID`) and in `GET /v1/tours`.
+
+```ts
+const tours = window.AnswelWidget?.getAvailableTours() ?? [];
+// [{ id, name, description, status, elementsAvailable }]
+```
+
+`getAvailableTours` returns the same tours as the Tours tab (active tours whose audience includes the visitor):
+
+| Field               | Type      | Description                                               |
+| ------------------- | --------- | --------------------------------------------------------- |
+| `id`                | `string`  | Tour id                                                   |
+| `name`              | `string`  | Tour name                                                 |
+| `description`       | `string?` | Tour description                                          |
+| `status`            | `string`  | `new`, `in_progress` or `completed` for this visitor      |
+| `elementsAvailable` | `boolean` | Whether all target elements are on the current page       |
+
+It is synchronous and returns an empty array until the widget has loaded its tours.
+
+## Results
+
+The **Tours** list shows, for each tour, **Views** (visitors who started it), **Completed** and **Dismissed**. Counting stops at a ceiling to stay fast; a capped number is shown with a `+`.
+
+## API
+
+With an API key, you can read tours and change their status. Creating and editing tours happens in the app.
+
+| Method and path                         | Purpose                                     |
+| --------------------------------------- | ------------------------------------------- |
+| `GET /v1/tours`                         | List tours, filter by `status`              |
+| `GET /v1/tours/{tourId}`                | Get one tour                                |
+| `POST /v1/tours/{tourId}/activate`      | Activate                                    |
+| `POST /v1/tours/{tourId}/deactivate`    | Back to draft                               |
+
+Status changes need a key with read and write access. See the [API reference](/docs/api/reference). Tours emit no webhook events.

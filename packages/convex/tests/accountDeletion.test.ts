@@ -1,0 +1,471 @@
+import { generateKeyPairSync } from "node:crypto";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { convexTest } from "convex-test";
+import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import schema from "../convex/schema";
+import { resolveWorkspaceOutcome } from "../convex/accountDeletion";
+
+/**
+ * Deletion of a member's own account from the apps (#36). The full "nothing left" check of a
+ * workspace deleted with its only member is in dataDeletion.test.ts.
+ */
+
+const sentEmails: Array<{ to: string[]; html: string }> = [];
+vi.mock("resend", () => ({
+  Resend: class {
+    emails = {
+      send: async (message: { to: string[]; html: string }) => {
+        sentEmails.push(message);
+        return { error: null };
+      },
+    };
+  },
+}));
+
+const modules = import.meta.glob("../convex/**/*.ts");
+
+type Role = "owner" | "admin" | "agent" | "viewer";
+
+let t: ReturnType<typeof convexTest>;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  sentEmails.length = 0;
+  t = convexTest(schema, modules);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function signIn(userId: Id<"users">) {
+  return t.withIdentity({ subject: `${userId}|session`, tokenIdentifier: `test|${userId}` });
+}
+
+async function seedWorkspace(name: string) {
+  return await t.run(async (ctx) => ctx.db.insert("workspaces", { name, createdAt: Date.now() }));
+}
+
+async function seedMember(workspaceId: Id<"workspaces">, email: string, role: Role) {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    const userId = await ctx.db.insert("users", {
+      email,
+      name: email.split("@")[0],
+      workspaceId,
+      role: role === "agent" || role === "viewer" ? "agent" : "admin",
+      createdAt: now,
+      emailVerificationTime: now,
+    });
+    const membershipId = await ctx.db.insert("workspaceMembers", {
+      userId,
+      workspaceId,
+      role,
+      createdAt: now,
+    });
+    return { userId, membershipId };
+  });
+}
+
+/** Sign-in method, session, push token and preferences, as a real account has. */
+async function seedAccountData(userId: Id<"users">, workspaceId: Id<"workspaces">, email: string) {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    const accountId = await ctx.db.insert("authAccounts", {
+      userId,
+      provider: "resend-otp",
+      providerAccountId: email,
+    });
+    await ctx.db.insert("authVerificationCodes", {
+      accountId,
+      provider: "resend-otp",
+      code: "hashed",
+      expirationTime: now + 60_000,
+    });
+    await ctx.db.insert("authRateLimits", {
+      identifier: email,
+      lastAttemptTime: now,
+      attemptsLeft: 9,
+    });
+    const sessionId = await ctx.db.insert("authSessions", {
+      userId,
+      expirationTime: now + 60_000,
+    });
+    await ctx.db.insert("authRefreshTokens", { sessionId, expirationTime: now + 60_000 });
+    await ctx.db.insert("pushTokens", {
+      userId,
+      token: `ExponentPushToken[${email}]`,
+      platform: "ios",
+      createdAt: now,
+    });
+    await ctx.db.insert("notificationPreferences", {
+      userId,
+      workspaceId,
+      muted: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("recentContentAccess", {
+      userId,
+      workspaceId,
+      contentType: "article",
+      contentId: "x",
+      accessedAt: now,
+    });
+  });
+}
+
+async function accountRows(userId: Id<"users">, email: string) {
+  return await t.run(async (ctx) => ({
+    user: await ctx.db.get(userId),
+    memberships: await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect(),
+    accounts: await ctx.db
+      .query("authAccounts")
+      .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
+      .collect(),
+    codes: await ctx.db.query("authVerificationCodes").collect(),
+    rateLimits: await ctx.db
+      .query("authRateLimits")
+      .withIndex("identifier", (q) => q.eq("identifier", email))
+      .collect(),
+    sessions: await ctx.db
+      .query("authSessions")
+      .withIndex("userId", (q) => q.eq("userId", userId))
+      .collect(),
+    refreshTokens: await ctx.db.query("authRefreshTokens").collect(),
+    pushTokens: await ctx.db
+      .query("pushTokens")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect(),
+    preferences: await ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect(),
+    recent: await ctx.db
+      .query("recentContentAccess")
+      .withIndex("by_user_workspace", (q) => q.eq("userId", userId))
+      .collect(),
+  }));
+}
+
+describe("resolveWorkspaceOutcome", () => {
+  it("deletes a workspace the member is alone in, whatever the role", () => {
+    expect(resolveWorkspaceOutcome({ role: "agent" }, [])).toBe("delete_workspace");
+    expect(resolveWorkspaceOutcome({ role: "owner" }, [])).toBe("delete_workspace");
+  });
+
+  it("asks the owner to transfer ownership when others remain", () => {
+    expect(resolveWorkspaceOutcome({ role: "owner" }, [{ role: "admin" }])).toBe(
+      "transfer_ownership"
+    );
+  });
+
+  it("asks the last admin of a workspace without owner to promote someone", () => {
+    expect(resolveWorkspaceOutcome({ role: "admin" }, [{ role: "agent" }])).toBe("promote_admin");
+    expect(resolveWorkspaceOutcome({ role: "admin" }, [{ role: "agent" }, { role: "admin" }])).toBe(
+      "leave"
+    );
+    expect(resolveWorkspaceOutcome({ role: "admin" }, [{ role: "owner" }])).toBe("leave");
+  });
+
+  it("lets agents and viewers leave", () => {
+    expect(resolveWorkspaceOutcome({ role: "agent" }, [{ role: "agent" }])).toBe("leave");
+    expect(resolveWorkspaceOutcome({ role: "viewer" }, [{ role: "owner" }])).toBe("leave");
+  });
+});
+
+describe("deleteMyAccount (#36)", () => {
+  it("removes the member from a shared workspace and keeps the workspace and its content", async () => {
+    const workspaceId = await seedWorkspace("Shared");
+    const owner = await seedMember(workspaceId, "owner@example.com", "owner");
+    const leaving = await seedMember(workspaceId, "leaving@example.com", "agent");
+    await seedAccountData(leaving.userId, workspaceId, "leaving@example.com");
+    await seedAccountData(owner.userId, workspaceId, "owner@example.com");
+    const conversationId = await t.run(async (ctx) => {
+      const now = Date.now();
+      const id = await ctx.db.insert("conversations", {
+        workspaceId,
+        status: "open",
+        createdAt: now,
+        updatedAt: now,
+        assignedAgentId: leaving.userId,
+      });
+      await ctx.db.insert("messages", {
+        conversationId: id,
+        workspaceId,
+        senderId: leaving.userId,
+        senderType: "agent",
+        content: "Reply written by the leaving member",
+        createdAt: now,
+      });
+      await ctx.db.insert("workspaceInvitations", {
+        workspaceId,
+        email: "leaving@example.com",
+        role: "agent",
+        invitedBy: owner.userId,
+        status: "accepted",
+        createdAt: now,
+      });
+      return id;
+    });
+
+    const member = signIn(leaving.userId);
+    const plan = await member.query(api.accountDeletion.getDeletionPlan, {});
+    expect(plan.canDelete).toBe(true);
+    expect(plan.workspaces).toEqual([
+      expect.objectContaining({ workspaceId, outcome: "leave", candidates: [] }),
+    ]);
+
+    await member.mutation(api.accountDeletion.deleteMyAccount, {
+      confirmEmail: "leaving@example.com",
+      deleteWorkspaceIds: [],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const gone = await accountRows(leaving.userId, "leaving@example.com");
+    expect(gone.user).toBeNull();
+    expect(gone.memberships).toEqual([]);
+    expect(gone.accounts).toEqual([]);
+    expect(gone.rateLimits).toEqual([]);
+    expect(gone.sessions).toEqual([]);
+    expect(gone.pushTokens).toEqual([]);
+    expect(gone.preferences).toEqual([]);
+    expect(gone.recent).toEqual([]);
+
+    // The other member keeps everything
+    const kept = await accountRows(owner.userId, "owner@example.com");
+    expect(kept.user).not.toBeNull();
+    expect(kept.accounts).toHaveLength(1);
+    expect(kept.codes).toHaveLength(1);
+    expect(kept.refreshTokens).toHaveLength(1);
+    expect(kept.sessions).toHaveLength(1);
+    expect(kept.pushTokens).toHaveLength(1);
+
+    // The workspace and what the member wrote in it stay, the invitation holding the address goes
+    const workspace = await t.run(async (ctx) => ({
+      workspace: await ctx.db.get(workspaceId),
+      conversation: await ctx.db.get(conversationId),
+      messages: await ctx.db
+        .query("messages")
+        .withIndex("by_conversation", (q) => q.eq("conversationId", conversationId))
+        .collect(),
+      invitations: await ctx.db
+        .query("workspaceInvitations")
+        .withIndex("by_email", (q) => q.eq("email", "leaving@example.com"))
+        .collect(),
+      audit: await ctx.db
+        .query("auditLogs")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect(),
+    }));
+    expect(workspace.workspace).not.toBeNull();
+    expect(workspace.conversation).not.toBeNull();
+    expect(workspace.messages).toHaveLength(1);
+    expect(workspace.invitations).toEqual([]);
+    expect(workspace.audit).toEqual([
+      expect.objectContaining({
+        action: "user.removed",
+        metadata: expect.objectContaining({ reason: "account_deleted" }),
+      }),
+    ]);
+  });
+
+  it("refuses the owner of a shared workspace until ownership is transferred", async () => {
+    const workspaceId = await seedWorkspace("Team");
+    const owner = await seedMember(workspaceId, "boss@example.com", "owner");
+    const colleague = await seedMember(workspaceId, "colleague@example.com", "agent");
+    const member = signIn(owner.userId);
+
+    const plan = await member.query(api.accountDeletion.getDeletionPlan, {});
+    expect(plan.canDelete).toBe(false);
+    expect(plan.workspaces[0]).toMatchObject({
+      outcome: "transfer_ownership",
+      candidates: [
+        expect.objectContaining({ userId: colleague.userId, email: "colleague@example.com" }),
+      ],
+    });
+    await expect(
+      member.mutation(api.accountDeletion.deleteMyAccount, {
+        confirmEmail: "boss@example.com",
+        deleteWorkspaceIds: [],
+      })
+    ).rejects.toThrow(/Transfer ownership of Team/);
+
+    await member.mutation(api.workspaceMembers.transferOwnership, {
+      workspaceId,
+      newOwnerId: colleague.userId,
+    });
+    const after = await member.query(api.accountDeletion.getDeletionPlan, {});
+    expect(after.workspaces[0].outcome).toBe("leave");
+    await member.mutation(api.accountDeletion.deleteMyAccount, {
+      confirmEmail: "boss@example.com",
+      deleteWorkspaceIds: [],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const remaining = await t.run(async (ctx) =>
+      ctx.db
+        .query("workspaceMembers")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect()
+    );
+    expect(remaining).toEqual([
+      expect.objectContaining({ userId: colleague.userId, role: "owner" }),
+    ]);
+  });
+
+  it("refuses the last admin of a workspace without owner until another member is admin", async () => {
+    const workspaceId = await seedWorkspace("Signed up");
+    const admin = await seedMember(workspaceId, "admin@example.com", "admin");
+    const agent = await seedMember(workspaceId, "agent@example.com", "agent");
+    const member = signIn(admin.userId);
+
+    await expect(
+      member.mutation(api.accountDeletion.deleteMyAccount, {
+        confirmEmail: "admin@example.com",
+        deleteWorkspaceIds: [],
+      })
+    ).rejects.toThrow(/Make another member of Signed up an admin/);
+
+    await member.mutation(api.workspaceMembers.updateRole, {
+      membershipId: agent.membershipId,
+      role: "admin",
+    });
+    await member.mutation(api.accountDeletion.deleteMyAccount, {
+      confirmEmail: "admin@example.com",
+      deleteWorkspaceIds: [],
+    });
+    expect(await t.run(async (ctx) => ctx.db.get(admin.userId))).toBeNull();
+    expect(await t.run(async (ctx) => ctx.db.get(workspaceId))).not.toBeNull();
+  });
+
+  it("refuses a wrong address, and a list of deleted workspaces that no longer matches", async () => {
+    const alone = await seedWorkspace("Alone");
+    const shared = await seedWorkspace("Shared");
+    const user = await seedMember(alone, "me@example.com", "admin");
+    await t.run(async (ctx) => {
+      await ctx.db.insert("workspaceMembers", {
+        userId: user.userId,
+        workspaceId: shared,
+        role: "agent",
+        createdAt: Date.now(),
+      });
+    });
+    const other = await seedMember(shared, "other@example.com", "owner");
+    const member = signIn(user.userId);
+
+    await expect(
+      member.mutation(api.accountDeletion.deleteMyAccount, {
+        confirmEmail: "someone@example.com",
+        deleteWorkspaceIds: [alone],
+      })
+    ).rejects.toThrow(/does not match/);
+    // The app showed only "Alone" as deleted; then "Shared" lost its other member
+    await t.run(async (ctx) => {
+      await ctx.db.delete(other.membershipId);
+    });
+    await expect(
+      member.mutation(api.accountDeletion.deleteMyAccount, {
+        confirmEmail: "me@example.com",
+        deleteWorkspaceIds: [alone],
+      })
+    ).rejects.toThrow(/changed since/);
+    expect(await t.run(async (ctx) => ctx.db.get(user.userId))).not.toBeNull();
+    expect(await t.run(async (ctx) => ctx.db.get(shared))).not.toBeNull();
+  });
+});
+
+describe("deleting an account signed up with an e-mail code (#36)", () => {
+  const ENV_KEYS = ["JWT_PRIVATE_KEY", "JWKS", "CONVEX_SITE_URL", "SITE_URL"] as const;
+  const previousEnv: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
+
+  beforeAll(() => {
+    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    for (const key of ENV_KEYS) {
+      previousEnv[key] = process.env[key];
+    }
+    process.env.JWT_PRIVATE_KEY = privateKey
+      .export({ type: "pkcs8", format: "pem" })
+      .toString()
+      .trimEnd()
+      .replace(/\n/g, " ");
+    process.env.JWKS = JSON.stringify({
+      keys: [{ use: "sig", alg: "RS256", ...publicKey.export({ format: "jwk" }) }],
+    });
+    process.env.CONVEX_SITE_URL = "https://test.convex.site";
+    process.env.SITE_URL = "https://app.example.com";
+  });
+
+  afterAll(() => {
+    for (const key of ENV_KEYS) {
+      if (previousEnv[key] === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = previousEnv[key];
+      }
+    }
+  });
+
+  async function signUp(email: string) {
+    await t.action(api.auth.signIn, { provider: "resend-otp", params: { email } });
+    const code = sentEmails.at(-1)!.html.match(/>(\d{6})</)![1];
+    const result = (await t.action(api.auth.signIn, {
+      provider: "resend-otp",
+      params: { email, code },
+    })) as { tokens?: { token: string } | null };
+    expect(result.tokens?.token).toEqual(expect.any(String));
+    return await t.run(async (ctx) => {
+      const user = await ctx.db
+        .query("users")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .first();
+      const session = await ctx.db
+        .query("authSessions")
+        .withIndex("userId", (q) => q.eq("userId", user!._id))
+        .first();
+      return { userId: user!._id, sessionId: session!._id, workspaceId: user!.workspaceId! };
+    });
+  }
+
+  it("leaves no sign-in data, and the address can sign up again from scratch", async () => {
+    const email = "fresh@example.com";
+    const first = await signUp(email);
+    const member = t.withIdentity({ subject: `${first.userId}|${first.sessionId}` });
+
+    await member.mutation(api.accountDeletion.deleteMyAccount, {
+      confirmEmail: email,
+      deleteWorkspaceIds: [first.workspaceId],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const leftovers = await t.run(async (ctx) => ({
+      users: await ctx.db.query("users").collect(),
+      accounts: await ctx.db.query("authAccounts").collect(),
+      sessions: await ctx.db.query("authSessions").collect(),
+      refreshTokens: await ctx.db.query("authRefreshTokens").collect(),
+      codes: await ctx.db.query("authVerificationCodes").collect(),
+      workspaces: await ctx.db.query("workspaces").collect(),
+      members: await ctx.db.query("workspaceMembers").collect(),
+    }));
+    expect(leftovers).toEqual({
+      users: [],
+      accounts: [],
+      sessions: [],
+      refreshTokens: [],
+      codes: [],
+      workspaces: [],
+      members: [],
+    });
+    await expect(member.query(api.accountDeletion.getDeletionPlan, {})).rejects.toThrow(
+      /Not authenticated/
+    );
+
+    const second = await signUp(email);
+    expect(second.userId).not.toBe(first.userId);
+    expect(second.workspaceId).not.toBe(first.workspaceId);
+  });
+});

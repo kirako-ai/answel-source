@@ -1,0 +1,45 @@
+{
+  "name": "@answel/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint src --ext .ts,.tsx",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@answel/convex": "workspace:*",
+    "@answel/types": "workspace:*",
+    "@answel/ui": "workspace:*",
+    "@answel/web-shared": "workspace:*",
+    "@convex-dev/auth": "^0.0.99",
+    "@sentry/browser": "^11.25.0",
+    "convex": "1.51.2",
+    "dompurify": "^3.5.1",
+    "fflate": "^0.8.2",
+    "lucide-react": "^0.469.0",
+    "markdown-it": "^14.3.3",
+    "next": "^15.5.29",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^20.10.0",
+    "@types/react": "^19.2.9",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^4.3.0",
+    "autoprefixer": "^10.4.16",
+    "jsdom": "^26.1.0",
+    "postcss": "^8.4.32",
+    "tailwindcss": "^3.3.0",
+    "typescript": "^5.3.0",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,19 @@
+// Pre-launch only: answel.com serves /delete-account and /privacy.
+// At launch, remove this custom domain and publish the full site (#291).
+// Deploy from the repo root: `bash infra/prelaunch-site/deploy.sh`.
+{
+  "name": "answel-prelaunch-site",
+  "main": "index.mjs",
+  "account_id": "fb3f26cfb2a40055aba2ed8e21c4eae9",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "./assets",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": true
+  },
+  "routes": [{ "pattern": "answel.com", "custom_domain": true, "previews_enabled": false }]
+}

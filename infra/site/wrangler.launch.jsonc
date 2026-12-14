@@ -1,0 +1,22 @@
+// Launch day only. `ANSWEL_SITE_LAUNCH=1 bash infra/site/deploy.sh`
+// Attaches answel.com and www.answel.com. That removes them from answel-prelaunch-site.
+{
+  "name": "answel-site",
+  "main": "index.mjs",
+  "account_id": "fb3f26cfb2a40055aba2ed8e21c4eae9",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "../../apps/site/out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  },
+  "routes": [
+    { "pattern": "answel.com", "custom_domain": true, "previews_enabled": false },
+    { "pattern": "www.answel.com", "custom_domain": true, "previews_enabled": false }
+  ]
+}

@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "@answel/ui/globals.css";
+import { ConvexClientProvider } from "@/components/convex-provider";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
+
+// Geist and Geist Mono (SIL Open Font License). next/font downloads them at build time and
+// serves them from the app itself: no request to Google from the browser.
+const geistSans = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-geist-sans" });
+const geistMono = Geist_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-geist-mono" });
+
+export const metadata: Metadata = {
+  title: "answel - Dashboard",
+  description: "Open-source customer messaging platform",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "48x48" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    // data-theme is set before the first paint by THEME_INIT_SCRIPT (dark unless the user picked
+    // light), hence suppressHydrationWarning on this element only.
+    <html
+      lang="en"
+      data-theme="dark"
+      className={`${geistSans.variable} ${geistMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body>
+        <ConvexClientProvider>{children}</ConvexClientProvider>
+      </body>
+    </html>
+  );
+}

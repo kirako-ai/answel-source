@@ -1,0 +1,154 @@
+import { useState, useEffect, useMemo } from "react";
+import type { Id } from "@answel/convex/dataModel";
+import {
+  getDefaultPublicMessengerSettings,
+  normalizePublicMessengerSettings,
+  type PublicMessengerSettings,
+} from "@answel/types";
+import { getThemeRoot } from "../portal";
+import { useWidgetQuery, widgetQueryRef } from "../lib/convex/hooks";
+
+export type MessengerSettings = PublicMessengerSettings;
+
+const DEFAULT_SETTINGS: MessengerSettings = getDefaultPublicMessengerSettings();
+
+const publicMessengerSettingsQueryRef = widgetQueryRef<
+  { workspaceId: Id<"workspaces"> },
+  Partial<PublicMessengerSettings> | null
+>("messengerSettings:getPublicSettings");
+
+// Text color for content drawn on the customer's primary color: white, unless the color is
+// light enough that dark text reads better (a light or neutral palette). Anything that is not a
+// #rgb or #rrggbb color keeps white, the previous behavior.
+function readableTextOnColor(color: string): string {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!match) {
+    return "white";
+  }
+  const hex =
+    match[1].length === 3
+      ? match[1]
+          .split("")
+          .map((digit) => digit + digit)
+          .join("")
+      : match[1];
+  const channels = [0, 2, 4].map((offset) => {
+    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+  });
+  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  const contrastWithWhite = 1.05 / (luminance + 0.05);
+  const contrastWithDark = (luminance + 0.05) / 0.05;
+  return contrastWithDark > contrastWithWhite ? "#0a0a0a" : "white";
+}
+
+function getEffectiveTheme(themeMode: "light" | "dark" | "system"): "light" | "dark" {
+  if (themeMode === "system") {
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  return themeMode;
+}
+
+/** Build a workspace-scoped cache key so different workspaces never collide. */
+function settingsCacheKey(workspaceId: string): string {
+  return `answel_settings_cache_${workspaceId}`;
+}
+
+export function useWidgetSettings(activeWorkspaceId: string | undefined, isValidIdFormat: boolean) {
+  // Messenger customization settings
+  const messengerSettingsData = useWidgetQuery(
+    publicMessengerSettingsQueryRef,
+    isValidIdFormat ? { workspaceId: activeWorkspaceId as Id<"workspaces"> } : "skip"
+  ) as Partial<PublicMessengerSettings> | null | undefined;
+
+  // Merge fetched settings with defaults, cache in localStorage scoped by workspace
+  const messengerSettings = useMemo<MessengerSettings>(() => {
+    if (messengerSettingsData) {
+      const normalizedSettings = normalizePublicMessengerSettings(
+        messengerSettingsData as Partial<PublicMessengerSettings>
+      );
+
+      // Cache settings for faster initial render next time (scoped per workspace)
+      try {
+        if (activeWorkspaceId) {
+          localStorage.setItem(
+            settingsCacheKey(activeWorkspaceId),
+            JSON.stringify(normalizedSettings)
+          );
+        }
+      } catch {
+        // Ignore localStorage errors
+      }
+      return normalizedSettings;
+    }
+    // Try to load cached settings scoped to this workspace
+    try {
+      if (activeWorkspaceId) {
+        const cached = localStorage.getItem(settingsCacheKey(activeWorkspaceId));
+        if (cached) {
+          return normalizePublicMessengerSettings(
+            JSON.parse(cached) as Partial<PublicMessengerSettings>
+          );
+        }
+      }
+    } catch {
+      // Ignore parse errors
+    }
+    return DEFAULT_SETTINGS;
+  }, [messengerSettingsData, activeWorkspaceId]);
+
+  // Determine effective theme (light/dark) based on settings
+  const [effectiveTheme, setEffectiveTheme] = useState<"light" | "dark">(() =>
+    getEffectiveTheme(messengerSettings.themeMode)
+  );
+
+  // Listen for system theme changes when in system mode
+  useEffect(() => {
+    setEffectiveTheme(getEffectiveTheme(messengerSettings.themeMode));
+
+    if (messengerSettings.themeMode === "system") {
+      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      const handler = (e: MediaQueryListEvent) => {
+        setEffectiveTheme(e.matches ? "dark" : "light");
+      };
+      mediaQuery.addEventListener("change", handler);
+      return () => mediaQuery.removeEventListener("change", handler);
+    }
+  }, [messengerSettings.themeMode]);
+
+  // Apply CSS custom properties for theming.
+  // With Shadow DOM the properties go on the shadow host (:host) so they
+  // inherit into the shadow tree. Falls back to document.documentElement
+  // when Shadow DOM is not in use.
+  useEffect(() => {
+    const root = getThemeRoot();
+    root.style.setProperty("--answel-primary-color", messengerSettings.primaryColor);
+    root.style.setProperty(
+      "--answel-text-on-primary",
+      readableTextOnColor(messengerSettings.primaryColor)
+    );
+    root.style.setProperty("--answel-background-color", messengerSettings.backgroundColor);
+    root.style.setProperty(
+      "--answel-launcher-bottom",
+      `${messengerSettings.launcherBottomSpacing}px`
+    );
+
+    if (messengerSettings.launcherPosition === "left") {
+      root.style.setProperty(
+        "--answel-launcher-position-left",
+        `${messengerSettings.launcherSideSpacing}px`
+      );
+      root.style.setProperty("--answel-launcher-position-right", "auto");
+    } else {
+      root.style.setProperty(
+        "--answel-launcher-position-right",
+        `${messengerSettings.launcherSideSpacing}px`
+      );
+      root.style.setProperty("--answel-launcher-position-left", "auto");
+    }
+  }, [messengerSettings]);
+
+  return { messengerSettings, effectiveTheme };
+}
+
+export { DEFAULT_SETTINGS, getEffectiveTheme, readableTextOnColor };

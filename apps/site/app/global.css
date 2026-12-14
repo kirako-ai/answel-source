@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
+@import "./theme.css";
+
+/* Geist for everything, Geist Mono for code and labels (fonts from the geist package, OFL). */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* Titles: medium weight, tight letter spacing (docs/design.md). */
+.prose :where(h1, h2, h3, h4) {
+  font-weight: 500;
+}
+.prose :where(h2) {
+  letter-spacing: -0.02em;
+}
+h1 {
+  letter-spacing: -0.035em;
+}
+
+/* Thin borders rather than shadows. */
+.prose :where(pre, figure) {
+  border-radius: var(--answel-radius-input);
+}
+
+/* Uppercase mono label: "DOCUMENTATION". */
+.answel-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--answel-text-muted);
+}
+
+/* Pill button in the accent color, used rarely. */
+.answel-button {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--answel-accent);
+  color: var(--answel-accent-fg);
+}
+
+/* answel.com pages: brand tokens as Tailwind colors (bg-a-surface, text-a-muted, border-a-line...). */
+@theme inline {
+  --color-a-bg: var(--answel-bg);
+  --color-a-surface: var(--answel-surface);
+  --color-a-surface-2: var(--answel-surface-2);
+  --color-a-line: var(--answel-border);
+  --color-a-strong: var(--answel-border-strong);
+  --color-a-text: var(--answel-text);
+  --color-a-muted: var(--answel-text-muted);
+  --color-a-accent: var(--answel-accent);
+  --color-a-on-accent: var(--answel-accent-fg);
+  --color-a-open: var(--answel-status-open);
+  --color-a-snoozed: var(--answel-status-snoozed);
+}
+
+.site-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+@media (min-width: 640px) {
+  .site-container {
+    padding-inline: 32px;
+  }
+}
+
+/* Primary action: the accent pill, one per screen area. */
+.site-btn-primary,
+.site-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 0 22px;
+  font-size: 15px;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.site-btn-primary {
+  font-weight: 600;
+  background: var(--answel-accent);
+  color: var(--answel-accent-fg);
+}
+.site-btn-primary:hover {
+  background: color-mix(in srgb, var(--answel-accent) 88%, var(--answel-text));
+}
+.site-btn-secondary {
+  font-weight: 500;
+  border: 1px solid var(--answel-border-strong);
+  color: var(--answel-text);
+}
+.site-btn-secondary:hover {
+  border-color: var(--answel-text-muted);
+}
+.site-btn-primary:focus-visible,
+.site-btn-secondary:focus-visible,
+.site-link:focus-visible {
+  outline: 2px solid var(--answel-accent);
+  outline-offset: 2px;
+}
+
+/* Text link in navigation and footers: secondary text, primary on hover. */
+.site-link {
+  color: var(--answel-text-muted);
+  transition: color 150ms ease;
+}
+.site-link:hover,
+.site-link[aria-current="page"] {
+  color: var(--answel-text);
+}
+
+/* Code blocks and product mock-ups on the home page. */
+.site-code {
+  margin: 0;
+  padding: 20px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--answel-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.site-code b {
+  font-weight: 400;
+  color: var(--answel-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-btn-primary,
+  .site-btn-secondary,
+  .site-link {
+    transition: none;
+  }
+}

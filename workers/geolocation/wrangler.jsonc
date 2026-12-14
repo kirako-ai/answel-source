@@ -1,0 +1,10 @@
+// Deployed by hand with Gauthier's approval: `npx wrangler deploy` from this folder.
+{
+  "name": "answel-geolocation",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "geo.answel.com", "custom_domain": true }],
+  // No request logs: they would hold the visitors' IP addresses.
+  "observability": { "enabled": false }
+}

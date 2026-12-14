@@ -1,0 +1,45 @@
+/* answel brand tokens. Dark is the default theme, light is opt-in with [data-theme="light"]. */
+:root {
+  --answel-font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --answel-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --answel-bg: #0a0a0a;
+  --answel-surface: #111111;
+  --answel-surface-2: #171717;
+  --answel-border: #262626;
+  --answel-border-strong: #3d3d3d;
+  --answel-text: #ededed;
+  --answel-text-muted: #a1a1a1;
+
+  --answel-accent: #5ce1e6;
+  --answel-accent-fg: #0a0a0a;
+  --answel-mark: #5ce1e6;
+
+  --answel-status-open: #4ade80;
+  --answel-status-snoozed: #fbbf24;
+  --answel-status-error: #f87171;
+  --answel-status-ai: var(--answel-accent);
+
+  --answel-radius-badge: 6px;
+  --answel-radius-input: 10px;
+  --answel-radius-card: 16px;
+  --answel-radius-button: 999px;
+}
+
+[data-theme="light"] {
+  --answel-bg: #ffffff;
+  --answel-surface: #fafafa;
+  --answel-surface-2: #f4f4f5;
+  --answel-border: #e5e5e5;
+  --answel-border-strong: #d4d4d4;
+  --answel-text: #0a0a0a;
+  --answel-text-muted: #6b6b6b;
+
+  --answel-accent: #077a82;
+  --answel-accent-fg: #ffffff;
+  --answel-mark: #0a0a0a;
+
+  --answel-status-open: #15803d;
+  --answel-status-snoozed: #a16207;
+  --answel-status-error: #dc2626;
+}

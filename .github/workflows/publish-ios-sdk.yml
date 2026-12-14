@@ -1,0 +1,94 @@
+name: Publish iOS SDK
+
+# Publishes packages/ios-sdk to the public repository kirako-ai/answel-ios, which Swift Package
+# Manager and CocoaPods (git source) install from (#38). Manual only: nothing is published until
+# someone runs this workflow with dry_run set to false, after the repository and the deploy key
+# exist (see docs/sdk-ios-publication.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, test and show what would be published, without pushing
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: publish-ios-sdk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      # Required repository secret (only to publish, not for a dry run):
+      # - ANSWEL_IOS_DEPLOY_KEY: private SSH key of a deploy key with write access on
+      #   kirako-ai/answel-ios, and on that repository only
+      DEPLOY_KEY: ${{ secrets.ANSWEL_IOS_DEPLOY_KEY }}
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Read the version
+        id: version
+        working-directory: packages/ios-sdk
+        run: |
+          version=$(sed -n 's/.*sdkVersion = "\(.*\)".*/\1/p' Sources/AnswelSDK/Answel.swift)
+          podspec=$(sed -n "s/.*s.version *= *'\(.*\)'.*/\1/p" AnswelSDK.podspec)
+          if [ -z "$version" ] || [ "$version" != "$podspec" ]; then
+            echo "::error::Answel.sdkVersion ($version) and AnswelSDK.podspec ($podspec) must match."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing answel iOS SDK $version"
+
+      - name: Build and test
+        working-directory: packages/ios-sdk
+        run: |
+          simulator=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
+          echo "Simulator: $simulator"
+          xcodebuild test -scheme AnswelSDK -destination "platform=iOS Simulator,name=$simulator" -quiet
+
+      - name: Clone the public repository
+        if: ${{ !inputs.dry_run }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::ANSWEL_IOS_DEPLOY_KEY is not set."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/answel_ios_key
+          chmod 600 ~/.ssh/answel_ios_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          git config --global user.name "answel iOS SDK"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/answel_ios_key -o IdentitiesOnly=yes"
+          git clone --quiet git@github.com:kirako-ai/answel-ios.git "$RUNNER_TEMP/answel-ios"
+
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/answel_ios_key -o IdentitiesOnly=yes"
+          bash scripts/publish-ios-sdk.sh "$RUNNER_TEMP/answel-ios" "$VERSION"
+          git -C "$RUNNER_TEMP/answel-ios" push --quiet origin main "$VERSION"
+
+      - name: Show what would be published
+        if: ${{ inputs.dry_run }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/answel-ios" && git -C "$RUNNER_TEMP/answel-ios" init -q
+          git config --global user.name "answel iOS SDK"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/publish-ios-sdk.sh "$RUNNER_TEMP/answel-ios" "${{ steps.version.outputs.version }}"
+          git -C "$RUNNER_TEMP/answel-ios" show --stat --format='%s' HEAD
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/answel_ios_key

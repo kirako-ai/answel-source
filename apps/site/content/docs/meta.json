@@ -1,0 +1,16 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "---Get started---",
+    "index",
+    "quickstart",
+    "---Guides---",
+    "...guides",
+    "---Build---",
+    "api",
+    "webhooks",
+    "mcp",
+    "---SDKs---",
+    "...sdks"
+  ]
+}

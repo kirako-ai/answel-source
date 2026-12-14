@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Answel SDK Example",
+    "slug": "answel-sdk-example",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.answel.sdk.example"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.answel.sdk.example"
+    }
+  }
+}

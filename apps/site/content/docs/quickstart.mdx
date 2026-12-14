@@ -1,0 +1,117 @@
+---
+title: Quickstart
+description: Add the answel widget to your site in a few minutes.
+---
+
+You need an answel workspace. Sign up at [app.answel.com](https://app.answel.com), then open **Settings > Installations > Open Onboarding Setup**. The snippet shown there already holds your two values:
+
+- `data-answel-convex-url`: the address of your answel backend.
+- `data-answel-workspace-id`: the id of your workspace.
+
+## Add the script tag
+
+Paste this before the closing `</body>` tag of every page, with your two values:
+
+```html title="index.html"
+<script
+  src="https://cdn.answel.com/widget.js"
+  data-answel-convex-url="YOUR_BACKEND_URL"
+  data-answel-workspace-id="YOUR_WORKSPACE_ID"
+  data-answel-track-page-views="true"
+></script>
+```
+
+Reload the page: the chat launcher appears in the bottom corner. Send a message from it and it shows up in your inbox.
+
+The script is a small loader. It looks up the current widget version on the CDN, then loads it. The widget renders in a shadow DOM, so your page styles do not leak into it and its styles do not leak into your page.
+
+### Script attributes
+
+| Attribute | Required | Description |
+| --- | --- | --- |
+| `data-answel-convex-url` | yes | Your backend address. Without it, the widget does not start on its own. |
+| `data-answel-workspace-id` | yes | Your workspace id. |
+| `data-answel-track-page-views` | no | `true` records a page view on each page and route change. |
+| `data-answel-language` | no | Forces the widget language (`en`, `fr`, `es`, or `de`). |
+
+## In a bundled app (React, Vue, Next.js)
+
+There is no npm package for the web widget: your bundle loads the same script once, at startup. Set `window.answelSettings` first, then add the script:
+
+```ts title="src/main.ts"
+declare global {
+  interface Window {
+    answelSettings?: Record<string, unknown>;
+  }
+}
+
+window.answelSettings = {
+  convexUrl: "YOUR_BACKEND_URL",
+  workspaceId: "YOUR_WORKSPACE_ID",
+  trackPageViews: true,
+};
+
+const script = document.createElement("script");
+script.src = "https://cdn.answel.com/widget.js";
+script.async = true;
+document.head.appendChild(script);
+```
+
+When both `window.answelSettings` and `data-answel-*` attributes are set, `window.answelSettings` wins.
+
+In Next.js, use `next/script` once in the root layout:
+
+```tsx title="app/layout.tsx"
+import Script from "next/script";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <Script
+          id="answel-widget-loader"
+          src="https://cdn.answel.com/widget.js"
+          strategy="afterInteractive"
+          data-answel-convex-url={process.env.NEXT_PUBLIC_ANSWEL_BACKEND_URL}
+          data-answel-workspace-id={process.env.NEXT_PUBLIC_ANSWEL_WORKSPACE_ID}
+          data-answel-track-page-views="true"
+        />
+      </body>
+    </html>
+  );
+}
+```
+
+The widget methods are on `window.AnswelWidget`. Calls to `identify` made while the widget is still loading are queued and replayed once the session is ready; for a user who is already logged in when the page loads, you can also pass them directly in `user` of `window.answelSettings` (see [Identify your users](/docs/guides/identify-contacts)).
+
+## Widget methods
+
+| Method | Description |
+| --- | --- |
+| `AnswelWidget.init(config)` | Starts the widget by hand, with the same fields as `window.answelSettings` (`convexUrl`, `workspaceId`, `trackPageViews`, `language`, `user`). Only needed when you load the script without the settings or attributes above. |
+| `AnswelWidget.identify(user)` | Links the visitor to one of your users. See [Identify your users](/docs/guides/identify-contacts). |
+| `AnswelWidget.trackEvent(name, properties?)` | Records an event, usable to target messages, tours and surveys. |
+| `AnswelWidget.startTour(tourId)` | Starts a product tour. See [Product tours](/docs/guides/product-tours). |
+| `AnswelWidget.getAvailableTours()` | Lists the tours available to the visitor. |
+| `AnswelWidget.destroy()` | Clears the browser session and removes the widget from the page. See [Log out](/docs/guides/identify-contacts#log-out). |
+
+## Before going live
+
+- **Allowed origins**: in **Settings > Allowed Origins**, list the sites that may embed your widget, such as `https://example.com`. With an empty list, any site can. The mobile SDKs send no origin: while the list is not empty, they cannot connect.
+- **Content Security Policy**: if your site sends one, the widget needs:
+  - `script-src https://cdn.answel.com`
+  - `connect-src` with `https://cdn.answel.com`, your backend address over `https://` and `wss://` (for example `https://example-123.convex.cloud` and `wss://example-123.convex.cloud`), the same address ending in `.convex.site`, and `https://geo.answel.com` (visitor location)
+  - `style-src 'unsafe-inline'`, because the widget injects its stylesheet into its shadow DOM
+
+  If something is still blocked, the browser console names the address.
+- **Identity verification**: if your users log in, [verify their identity](/docs/guides/identify-contacts) so nobody can read their conversations by pretending to be them.
+
+## Next steps
+
+<Cards>
+  <Card title="Identify your users" href="/docs/guides/identify-contacts" />
+  <Card title="Set up the AI agent" href="/docs/guides/ai-agent" />
+  <Card title="Mobile apps" href="/docs/sdks/react-native" />
+  <Card title="REST API" href="/docs/api" />
+</Cards>

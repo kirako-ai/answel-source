@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "./lib/typescript",
+    "baseUrl": ".",
+    "paths": {
+      "@answel/convex/dataModel": [
+        "./build-shims/dataModel.d.ts"
+      ],
+      "@answel/sdk-core": [
+        "../sdk-core/src/index.ts"
+      ],
+      "@answel/types": [
+        "../types/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*",
+    "build-shims/**/*"
+  ]
+}

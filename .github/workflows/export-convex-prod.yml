@@ -1,0 +1,121 @@
+name: Export Convex production data
+
+# Nightly copy of the production data outside Convex (#55, docs/production.md, "Export hors de Convex").
+# Exports colorless-pigeon-374 (tables and stored files), encrypts the archive for the public
+# certificate scripts/backup/answel-backup-recipient.pem and uploads it to the private R2 bucket
+# answel-backups (EU jurisdiction). The bucket deletes objects after 6 days. Only Gauthier holds the
+# private key: neither GitHub nor Cloudflare can read the archives.
+on:
+  schedule:
+    - cron: "15 1 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: export-convex-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  export-convex-prod:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROD_DEPLOYMENT: colorless-pigeon-374
+      BUCKET: answel-backups
+      # Required repository secrets:
+      # - CONVEX_DEPLOY_KEY_PROD: production deploy key of colorless-pigeon-374
+      # - R2_BACKUP_API_TOKEN: Cloudflare token limited to object read and write on answel-backups
+      # - CLOUDFLARE_ACCOUNT_ID: already set for the widget deploy
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY_PROD }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.R2_BACKUP_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Setup pnpm
+        # pnpm/action-setup pinned to v4.2.0: https://github.com/pnpm/action-setup/releases/tag/v4.2.0
+        uses: pnpm/action-setup@9fd676a19091d4595eefd76e4bd31c97133911f1
+
+      - name: Setup Node.js
+        # actions/setup-node pinned to v4.4.0: https://github.com/actions/setup-node/releases/tag/v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check secrets
+        run: |
+          missing=""
+          [ -n "$CONVEX_DEPLOY_KEY" ] || missing="$missing CONVEX_DEPLOY_KEY_PROD"
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing R2_BACKUP_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          case "$CONVEX_DEPLOY_KEY" in
+            "prod:$PROD_DEPLOYMENT|"*) ;;
+            *) echo "::error::CONVEX_DEPLOY_KEY_PROD is not a production key of $PROD_DEPLOYMENT"; exit 1 ;;
+          esac
+
+      - name: Export production data
+        working-directory: packages/convex
+        run: |
+          pnpm exec convex export --include-file-storage --path "$RUNNER_TEMP/export.zip"
+          unzip -tq "$RUNNER_TEMP/export.zip"
+          echo "Export size: $(stat -c %s "$RUNNER_TEMP/export.zip") bytes"
+
+      - name: Encrypt
+        run: |
+          openssl cms -encrypt -binary -aes256 -outform DER \
+            -in "$RUNNER_TEMP/export.zip" \
+            -out "$RUNNER_TEMP/export.zip.p7m" \
+            scripts/backup/answel-backup-recipient.pem
+          rm "$RUNNER_TEMP/export.zip"
+
+      # The token is limited to the objects of answel-backups, which only the S3 API of R2
+      # accepts. Its S3 credentials derive from it: access key = token id,
+      # secret = SHA-256 of the token value. aws s3 cp also splits large files.
+      - name: Upload to R2
+        env:
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          token_id="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" \
+            | jq -r '.result.id')"
+          if [ -z "$token_id" ] || [ "$token_id" = "null" ]; then
+            echo "::error::R2_BACKUP_API_TOKEN could not be verified"
+            exit 1
+          fi
+          export AWS_ACCESS_KEY_ID="$token_id"
+          export AWS_SECRET_ACCESS_KEY="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)"
+          echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+          key="$PROD_DEPLOYMENT/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}.zip.p7m"
+          aws s3 cp "$RUNNER_TEMP/export.zip.p7m" "s3://$BUCKET/$key" \
+            --endpoint-url "https://$CLOUDFLARE_ACCOUNT_ID.eu.r2.cloudflarestorage.com" \
+            --content-type application/pkcs7-mime \
+            --only-show-errors
+          echo "Uploaded $key" >> "$GITHUB_STEP_SUMMARY"
+
+      # Better Stack heartbeat "answel : copie de nuit hors de Convex" (id 560658): alerts when
+      # no successful export reports within 27 hours, including when GitHub never starts the run.
+      - name: Report to Better Stack
+        env:
+          HEARTBEAT_URL: ${{ secrets.BETTERSTACK_EXPORT_HEARTBEAT_URL }}
+        run: |
+          if [ -z "$HEARTBEAT_URL" ]; then
+            echo "::warning::BETTERSTACK_EXPORT_HEARTBEAT_URL is not set: no heartbeat sent"
+            exit 0
+          fi
+          curl -fsS --retry 3 -o /dev/null "$HEARTBEAT_URL"

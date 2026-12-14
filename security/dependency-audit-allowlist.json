@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "1243857",
+      "module": "decode-uri-component",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "decode-uri-component 0.2.x is pulled by @expo/cli and by query-string 7 under expo-router (Expo SDK 54). It ships in the agents mobile admin app, not in the widget or customer SDKs. Impact: a crafted deep link can slow the app on the agent's own device. The fix is only in 0.5.x, ESM-only, which query-string 7 cannot load.",
+      "cleanupCriteria": "Remove after upgrading Expo Router to a version whose query-string depends on decode-uri-component >= 0.5.1, then delete this entry."
+    },
+    {
+      "id": "1239765",
+      "module": "image-size",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "image-size 1.x is pulled by @expo/cli, @expo/metro, @expo/devtools and @react-native/community-cli-plugin (Expo SDK 54, React Native 0.81): development and build tools that never ship in the apps or the widget. The fix is only in image-size 2, an incompatible major those tools do not support.",
+      "cleanupCriteria": "Remove after upgrading Expo and React Native to versions that depend on image-size >= 2.0.3, then delete this entry."
+    },
+    {
+      "id": "1239766",
+      "module": "image-size",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "image-size 1.x is pulled by @expo/cli, @expo/metro, @expo/devtools and @react-native/community-cli-plugin (Expo SDK 54, React Native 0.81): development and build tools that never ship in the apps or the widget. The fix is only in image-size 2, an incompatible major those tools do not support.",
+      "cleanupCriteria": "Remove after upgrading Expo and React Native to versions that depend on image-size >= 2.0.3, then delete this entry."
+    },
+    {
+      "id": "1251052",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251100",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251101",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251102",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251785",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251786",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251103",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251104",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251105",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251106",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251107",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251110",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251111",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251112",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251114",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251115",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251116",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251117",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251319",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251320",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    },
+    {
+      "id": "1251643",
+      "module": "tar",
+      "owner": "kirako",
+      "expiresOn": "2027-03-31",
+      "reason": "tar 7.x is pulled by @expo/cli (Expo SDK 54), a development and build tool that never ships in the apps or the widget. These advisories are fixed only in tar 8, which is ESM-only and needs Node 22: @expo/cli 54 cannot load it.",
+      "cleanupCriteria": "Remove after upgrading to an Expo SDK whose CLI depends on tar >= 8, then delete this entry."
+    }
+  ]
+}

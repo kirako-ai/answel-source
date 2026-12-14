@@ -1,0 +1,308 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Bell } from "lucide-react";
+import { Button, Card } from "@answel/ui";
+import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-shared";
+import type { Id } from "@answel/convex/dataModel";
+import {
+  broadcastInboxCuePreferencesUpdated,
+  loadInboxCuePreferences,
+  saveInboxCuePreferences,
+} from "@/lib/inboxNotificationCues";
+import { ErrorFeedbackBanner } from "@/components/ErrorFeedbackBanner";
+import { useNotificationSettingsSectionConvex } from "./hooks/useSettingsSectionsConvex";
+
+interface NotificationSettingsSectionProps {
+  workspaceId?: Id<"workspaces">;
+  isAdmin: boolean;
+}
+
+export function NotificationSettingsSection({
+  workspaceId,
+  isAdmin,
+}: NotificationSettingsSectionProps): React.JSX.Element | null {
+  const { myPreferences, updateMyPreferences, updateWorkspaceDefaults, workspaceDefaults } =
+    useNotificationSettingsSectionConvex(workspaceId, isAdmin);
+
+  const [myEmailEnabled, setMyEmailEnabled] = useState(true);
+  const [myPushEnabled, setMyPushEnabled] = useState(true);
+  const [myMentionEmailEnabled, setMyMentionEmailEnabled] = useState(true);
+  const [myMentionPushEnabled, setMyMentionPushEnabled] = useState(true);
+  const [savingMine, setSavingMine] = useState(false);
+
+  const [defaultEmailEnabled, setDefaultEmailEnabled] = useState(true);
+  const [defaultPushEnabled, setDefaultPushEnabled] = useState(true);
+  const [defaultMentionEmailEnabled, setDefaultMentionEmailEnabled] = useState(true);
+  const [defaultMentionPushEnabled, setDefaultMentionPushEnabled] = useState(true);
+  const [savingDefaults, setSavingDefaults] = useState(false);
+  const [browserNotificationsEnabled, setBrowserNotificationsEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [savingCues, setSavingCues] = useState(false);
+  const [errorFeedback, setErrorFeedback] = useState<ErrorFeedbackMessage | null>(null);
+
+  useEffect(() => {
+    if (myPreferences) {
+      setMyEmailEnabled(myPreferences.effective.newVisitorMessageEmail);
+      setMyPushEnabled(myPreferences.effective.newVisitorMessagePush);
+      setMyMentionEmailEnabled(myPreferences.effective.mentionEmail);
+      setMyMentionPushEnabled(myPreferences.effective.mentionPush);
+    }
+  }, [myPreferences]);
+
+  useEffect(() => {
+    if (workspaceDefaults) {
+      setDefaultEmailEnabled(workspaceDefaults.newVisitorMessageEmail);
+      setDefaultPushEnabled(workspaceDefaults.newVisitorMessagePush);
+      setDefaultMentionEmailEnabled(workspaceDefaults.mentionEmail);
+      setDefaultMentionPushEnabled(workspaceDefaults.mentionPush);
+    }
+  }, [workspaceDefaults]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const cuePreferences = loadInboxCuePreferences(window.localStorage);
+    setBrowserNotificationsEnabled(cuePreferences.browserNotifications);
+    setSoundEnabled(cuePreferences.sound);
+  }, []);
+
+  if (!workspaceId) {
+    return null;
+  }
+
+  const handleSaveMyPreferences = async () => {
+    if (!workspaceId) {
+      return;
+    }
+    setErrorFeedback(null);
+
+    setSavingMine(true);
+    try {
+      await updateMyPreferences({
+        workspaceId,
+        newVisitorMessageEmail: myEmailEnabled,
+        newVisitorMessagePush: myPushEnabled,
+        mentionEmail: myMentionEmailEnabled,
+        mentionPush: myMentionPushEnabled,
+      });
+    } catch (error) {
+      setErrorFeedback(
+        normalizeUnknownError(error, {
+          fallbackMessage: "Failed to save notification preferences",
+          nextAction: "Review preference toggles and try again.",
+        })
+      );
+    } finally {
+      setSavingMine(false);
+    }
+  };
+
+  const handleSaveWorkspaceDefaults = async () => {
+    if (!workspaceId) {
+      return;
+    }
+    setErrorFeedback(null);
+
+    setSavingDefaults(true);
+    try {
+      await updateWorkspaceDefaults({
+        workspaceId,
+        newVisitorMessageEmail: defaultEmailEnabled,
+        newVisitorMessagePush: defaultPushEnabled,
+        mentionEmail: defaultMentionEmailEnabled,
+        mentionPush: defaultMentionPushEnabled,
+      });
+    } catch (error) {
+      setErrorFeedback(
+        normalizeUnknownError(error, {
+          fallbackMessage: "Failed to save workspace notification defaults",
+          nextAction: "Review workspace defaults and try again.",
+        })
+      );
+    } finally {
+      setSavingDefaults(false);
+    }
+  };
+
+  const handleSaveCuePreferences = async () => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    setSavingCues(true);
+    try {
+      if (
+        browserNotificationsEnabled &&
+        "Notification" in window &&
+        Notification.permission === "default"
+      ) {
+        await Notification.requestPermission();
+      }
+
+      saveInboxCuePreferences(
+        {
+          browserNotifications: browserNotificationsEnabled,
+          sound: soundEnabled,
+        },
+        window.localStorage
+      );
+      broadcastInboxCuePreferencesUpdated(window);
+    } finally {
+      setSavingCues(false);
+    }
+  };
+
+  return (
+    <Card className="p-6">
+      <div className="flex items-center gap-2 mb-4">
+        <Bell className="h-5 w-5" />
+        <h2 className="text-base font-medium">Notifications</h2>
+      </div>
+      <p className="text-sm text-muted-foreground mb-4">
+        Configure which message events notify you and which channels are used.
+      </p>
+      {errorFeedback && <ErrorFeedbackBanner feedback={errorFeedback} className="mb-4" />}
+
+      <div className="space-y-3">
+        <h3 className="text-sm font-medium">My Message Notifications</h3>
+
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={myEmailEnabled}
+            onChange={(e) => setMyEmailEnabled(e.target.checked)}
+            className="rounded border-gray-300"
+          />
+          <span className="text-sm">Email me on new visitor messages</span>
+        </label>
+
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={myPushEnabled}
+            onChange={(e) => setMyPushEnabled(e.target.checked)}
+            className="rounded border-gray-300"
+          />
+          <span className="text-sm">Send push on new visitor messages</span>
+        </label>
+
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={myMentionEmailEnabled}
+            onChange={(e) => setMyMentionEmailEnabled(e.target.checked)}
+            className="rounded border-gray-300"
+            data-testid="notification-mention-email"
+          />
+          <span className="text-sm">Email me when a teammate mentions me in a note</span>
+        </label>
+
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={myMentionPushEnabled}
+            onChange={(e) => setMyMentionPushEnabled(e.target.checked)}
+            className="rounded border-gray-300"
+            data-testid="notification-mention-push"
+          />
+          <span className="text-sm">Send push when a teammate mentions me in a note</span>
+        </label>
+
+        <Button onClick={handleSaveMyPreferences} disabled={savingMine}>
+          {savingMine ? "Saving..." : "Save My Preferences"}
+        </Button>
+      </div>
+
+      <div className="mt-6 pt-6 border-t space-y-3">
+        <h3 className="text-sm font-medium">Web Inbox Attention Cues</h3>
+        <p className="text-xs text-muted-foreground">
+          Control optional browser/sound cues for new inbox activity while you are away from the
+          active thread.
+        </p>
+
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={browserNotificationsEnabled}
+            onChange={(e) => setBrowserNotificationsEnabled(e.target.checked)}
+            className="rounded border-gray-300"
+          />
+          <span className="text-sm">Browser notifications</span>
+        </label>
+
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={soundEnabled}
+            onChange={(e) => setSoundEnabled(e.target.checked)}
+            className="rounded border-gray-300"
+          />
+          <span className="text-sm">Play sound cue</span>
+        </label>
+
+        <Button onClick={handleSaveCuePreferences} disabled={savingCues}>
+          {savingCues ? "Saving..." : "Save Web Cue Preferences"}
+        </Button>
+      </div>
+
+      {isAdmin && (
+        <div className="mt-6 pt-6 border-t space-y-3">
+          <h3 className="text-sm font-medium">Workspace Defaults</h3>
+          <p className="text-xs text-muted-foreground">
+            New members use these defaults until they configure their own preferences.
+          </p>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={defaultEmailEnabled}
+              onChange={(e) => setDefaultEmailEnabled(e.target.checked)}
+              className="rounded border-gray-300"
+            />
+            <span className="text-sm">Default: email on new visitor messages</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={defaultPushEnabled}
+              onChange={(e) => setDefaultPushEnabled(e.target.checked)}
+              className="rounded border-gray-300"
+            />
+            <span className="text-sm">Default: push on new visitor messages</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={defaultMentionEmailEnabled}
+              onChange={(e) => setDefaultMentionEmailEnabled(e.target.checked)}
+              className="rounded border-gray-300"
+            />
+            <span className="text-sm">Default: email on mentions in notes</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={defaultMentionPushEnabled}
+              onChange={(e) => setDefaultMentionPushEnabled(e.target.checked)}
+              className="rounded border-gray-300"
+            />
+            <span className="text-sm">Default: push on mentions in notes</span>
+          </label>
+
+          <Button onClick={handleSaveWorkspaceDefaults} disabled={savingDefaults}>
+            {savingDefaults ? "Saving..." : "Save Workspace Defaults"}
+          </Button>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground mt-6">
+        Push delivery also checks per-device token enablement when tokens are registered.
+      </p>
+    </Card>
+  );
+}

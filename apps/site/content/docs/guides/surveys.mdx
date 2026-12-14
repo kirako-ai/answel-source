@@ -1,0 +1,124 @@
+---
+title: Surveys
+description: Ask NPS, rating, choice and text questions in the widget, decide when they appear, and read the results in the app, the API or a webhook.
+---
+
+A survey asks your visitors one question at a time, in the widget, on your own pages. It can be a one-question NPS or a longer form with an intro and a thank-you screen.
+
+## Create a survey
+
+<Steps>
+<Step>
+In the app, open **Surveys** and click **New Survey**. A draft named "New Survey" opens in the editor. Rename it at the top.
+</Step>
+<Step>
+In **Builder**, pick the format and add questions.
+</Step>
+<Step>
+In **Targeting**, choose the trigger, the frequency and optional dates.
+</Step>
+<Step>
+Click **Save**, then **Activate**. A survey without questions cannot be activated. **Pause** stops it without losing responses.
+</Step>
+</Steps>
+
+## Formats
+
+| Format           | In the widget                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| **Small Format** | A floating card that does not block the page. One question per step.                         |
+| **Large Format** | A centered modal. One question per step, with an optional **Intro Step** and progress bar.     |
+
+Both formats accept a **Thank You Step**. **Multiple Choice** questions are only available in Large Format.
+
+## Questions
+
+A survey holds up to 12 questions.
+
+| Type               | Answer                                     |
+| ------------------ | ------------------------------------------ |
+| **NPS**            | 0 to 10, with the NPS score in the results |
+| **Numeric Scale**  | A number in a range you set, with labels   |
+| **Star Rating**    | 1 to 5 stars                               |
+| **Emoji Rating**   | A 3 or 5 emoji scale                       |
+| **Dropdown**       | One option from a list                     |
+| **Short Text**     | Up to 255 characters                       |
+| **Long Text**      | Up to 2,000 characters                     |
+| **Multiple Choice**| One or several options (**Allow multiple selections**) |
+
+Each question can be **Required**. **Store as user attribute** copies the answer to a custom attribute of the contact (for example `nps_score`) when the response is completed. You can then use it in audience rules and segments.
+
+## When the survey appears
+
+In **Targeting**, the **Trigger** decides when an active survey shows on a page:
+
+| Trigger                  | Shows the survey                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| **Show immediately**     | As soon as the widget is ready.                                                               |
+| **On page visit**        | When the page URL matches the **Page URL**: **Contains** (default), **Exact match** (the full URL, query string included) or **Regex**. |
+| **After time on page**   | After **Delay (seconds)** on the page (5 seconds if empty).                                   |
+| **On event**             | When the page tracks an event with this name through `AnswelWidget.trackEvent`.               |
+
+```ts
+// Shows a survey whose trigger is "On event" with the name "export_completed"
+window.AnswelWidget?.trackEvent("export_completed");
+```
+
+Events recorded from your server do not trigger a survey: only events tracked in the current page do.
+
+**Frequency**:
+
+- **Show once**: once a visitor has seen the survey, it never shows again for them, answered or not.
+- **Show until completed**: the survey can show again on later page loads until the visitor completes it.
+
+In both cases a survey shows at most once per page load, and a completed survey never shows again. **Scheduling** limits the survey to a **Start Date** and an **End Date**.
+
+The widget shows one survey at a time. Surveys wait for a running product tour or outbound post to end.
+
+<Callout type="warn">
+  The **Audience** rules of the Targeting tab are saved with the survey, but the widget does not apply them when it picks a survey today. Every visitor who meets the trigger can see it. Restrict a survey with its trigger (page or event) for now.
+</Callout>
+
+In **Settings**: **Show progress bar** (Large Format) and **Show dismiss button**. A dismissed survey is counted as such and follows the frequency rule.
+
+## Results
+
+The **Analytics** tab covers a period of **7 Days**, **30 Days**, **90 Days** or **All Time**, with days in UTC:
+
+- **Shown**, **Started**, **Completed**, **Dismissed**,
+- **Response Rate**: completed responses divided by times shown,
+- **Completion Rate**: completed responses divided by starts,
+- **Question Results**: NPS score with promoters, passives and detractors, averages, distributions, choice counts and text answers,
+- responses per day, or per week beyond 92 days, and the list of responses.
+
+**Export CSV** downloads up to the 5,000 most recent responses of the period. On very busy periods, the counts cover only the most recent part of the period, and the tab says from which date.
+
+## API
+
+With an API key, you can read surveys and their responses, and change their status. Creating and editing surveys happens in the app.
+
+| Method and path                           | Purpose                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `GET /v1/surveys`                         | List surveys, filter by `status` (`draft`, `active`, `paused`, `archived`) |
+| `GET /v1/surveys/{surveyId}`              | Get one survey with its questions                                   |
+| `GET /v1/surveys/{surveyId}/responses`    | List responses, most recent first. Filters: `since` (date), `status` (`completed`, `partial`) |
+| `POST /v1/surveys/{surveyId}/activate`    | Activate                                                            |
+| `POST /v1/surveys/{surveyId}/pause`       | Pause                                                               |
+| `POST /v1/surveys/{surveyId}/archive`     | Archive                                                             |
+
+Status changes need a key with read and write access. A response carries `surveyId`, `contactId`, `status`, `answers` (`questionId` and `value`), `startedAt` and `completedAt`. Match `questionId` with the `questions` of the survey. See the [API reference](/docs/api/reference).
+
+```bash
+curl "https://api.answel.com/v1/surveys/SURVEY_ID/responses?since=2026-12-01&status=completed" \
+  -H "Authorization: Bearer ans_live_..."
+```
+
+## Webhook
+
+`survey.response_completed` fires when a contact completes a survey. Its `data` holds:
+
+- `object`: the survey response, as in the API,
+- `survey`: the survey, with its questions,
+- `contact`: a summary of the contact, or `null`.
+
+Use it to send NPS answers to your own tools as they arrive. See [Webhooks](/docs/webhooks).

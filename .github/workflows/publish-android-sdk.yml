@@ -1,0 +1,221 @@
+name: Publish Android SDK
+
+# Uploads and publishes com.answel:answel-android to Maven Central (#39). Manual only: nothing
+# leaves the repository until someone runs this workflow with dry_run set to false (or passes
+# publish_deployment_id to release an already-validated Central Portal deployment), after the
+# Central Portal namespace, the signing key and the secrets below exist (see
+# docs/sdk-android-publication.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, test and list the artifacts without uploading to Maven Central
+        type: boolean
+        required: false
+        default: true
+      publish_deployment_id:
+        description: Publish an existing VALIDATED Central Portal deployment ("auto" or deployment UUID; skips build/upload)
+        type: string
+        required: false
+        default: ''
+
+concurrency:
+  group: publish-android-sdk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Required repository secrets (upload / publish only):
+    # - MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD: Central Portal user token
+    # - ANDROID_SIGNING_KEY: ASCII-armored private GPG key (public key published on a keyserver)
+    # - ANDROID_SIGNING_KEY_PASSWORD: passphrase of that key
+    defaults:
+      run:
+        working-directory: packages/android-sdk
+    steps:
+      - name: Checkout
+        # actions/checkout pinned to v4.3.1: https://github.com/actions/checkout/releases/tag/v4.3.1
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Publish existing Central Portal deployment
+        if: ${{ inputs.publish_deployment_id != '' }}
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          PUBLISH_DEPLOYMENT_ID: ${{ inputs.publish_deployment_id }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          username = os.environ.get("MAVEN_CENTRAL_USERNAME", "")
+          password = os.environ.get("MAVEN_CENTRAL_PASSWORD", "")
+          requested_id = os.environ.get("PUBLISH_DEPLOYMENT_ID", "").strip()
+
+          if not username or not password:
+              print("::error::MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD are required.", file=sys.stderr)
+              sys.exit(1)
+
+          props = {}
+          with open("gradle.properties", "r", encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if not line or line.startswith("#") or "=" not in line:
+                      continue
+                  k, v = line.split("=", 1)
+                  props[k.strip()] = v.strip()
+
+          group = props.get("GROUP", "com.answel")
+          artifact = props.get("POM_ARTIFACT_ID", "answel-android")
+          version = props.get("VERSION_NAME", "")
+          expected_purl = f"pkg:maven/{group}/{artifact}@{version}"
+
+          token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+          base_url = "https://central.sonatype.com/api/v1/publisher"
+
+          def request(method, path, payload=None):
+              url = f"{base_url}{path}"
+              data = b"" if method == "POST" else None
+              headers = {
+                  "Authorization": f"Bearer {token}",
+                  "Accept": "application/json",
+              }
+              if payload is not None:
+                  data = json.dumps(payload).encode("utf-8")
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      body = resp.read().decode("utf-8", errors="replace")
+                      return resp.status, body
+              except urllib.error.HTTPError as e:
+                  body = e.read().decode("utf-8", errors="replace")
+                  return e.code, body
+
+          deployment_id = requested_id
+          if requested_id == "auto":
+              status, body = request(
+                  "POST",
+                  "/deployments/files",
+                  {"page": 0, "size": 50, "sortField": "createdTimestamp", "sortDirection": "DESC"},
+              )
+              if status != 200:
+                  print(f"::error::Failed to list deployments (HTTP {status}): {body[:500]}", file=sys.stderr)
+                  sys.exit(1)
+              data = json.loads(body)
+              deployments = data.get("deployments", [])
+              print(f"Found {len(deployments)} deployment(s) on Central Portal:")
+              for d in deployments:
+                  print(
+                      f"  - id={d.get('deploymentId')} state={d.get('deploymentState')} "
+                      f"name={d.get('deploymentName')} purls={d.get('purls')}"
+                  )
+              matching_validated = [
+                  d for d in deployments
+                  if d.get("deploymentState") == "VALIDATED"
+                  and (expected_purl in (d.get("purls") or []) or artifact in (d.get("deploymentName") or ""))
+              ]
+              if not matching_validated:
+                  all_validated = [d for d in deployments if d.get("deploymentState") == "VALIDATED"]
+                  if len(all_validated) == 1:
+                      matching_validated = all_validated
+              if not matching_validated:
+                  already = [
+                      d for d in deployments
+                      if d.get("deploymentState") in ("PUBLISHING", "PUBLISHED")
+                      and expected_purl in (d.get("purls") or [])
+                  ]
+                  if already:
+                      d = already[0]
+                      print(f"Deployment {d.get('deploymentId')} for {expected_purl} is already {d.get('deploymentState')}.")
+                      sys.exit(0)
+                  print(f"::error::No VALIDATED deployment found for {expected_purl}.", file=sys.stderr)
+                  sys.exit(1)
+              deployment_id = matching_validated[0].get("deploymentId", "")
+
+          if not re.fullmatch(r"[A-Za-z0-9-]+", deployment_id):
+              print(f"::error::Invalid deployment ID format: {deployment_id!r}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Publishing Central Portal deployment {deployment_id} ({expected_purl})...")
+          status, body = request("POST", f"/deployment/{deployment_id}")
+          if status not in (200, 202, 204):
+              print(f"::error::Publish failed (HTTP {status}): {body[:500]}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Publish request accepted (HTTP {status}).")
+
+          q = urllib.parse.urlencode({"id": deployment_id})
+          st_code, st_body = request("POST", f"/status?{q}")
+          print(f"Deployment status check (HTTP {st_code}): {st_body[:1000]}")
+          PY
+
+      - name: Validate the Gradle wrapper
+        if: ${{ inputs.publish_deployment_id == '' }}
+        # gradle/actions pinned to v6.5.0: https://github.com/gradle/actions/releases/tag/v6.5.0
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+
+      - name: Setup Java
+        if: ${{ inputs.publish_deployment_id == '' }}
+        # actions/setup-java pinned to v6.3.0: https://github.com/actions/setup-java/releases/tag/v6.3.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Check the version is not already on Maven Central
+        if: ${{ inputs.publish_deployment_id == '' }}
+        run: |
+          version=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
+          artifact=$(grep '^POM_ARTIFACT_ID=' gradle.properties | cut -d= -f2)
+          url="https://repo1.maven.org/maven2/com/answel/$artifact/$version/$artifact-$version.pom"
+          if curl -sfI "$url" >/dev/null; then
+            echo "::error::com.answel:$artifact:$version is already on Maven Central. Bump VERSION_NAME in packages/android-sdk/gradle.properties."
+            exit 1
+          fi
+          echo "Publishing com.answel:$artifact:$version"
+
+      - name: Test and build
+        if: ${{ inputs.publish_deployment_id == '' }}
+        run: ./gradlew --no-daemon :sdk:testReleaseUnitTest :sdk:lintRelease :example:assembleRelease
+
+      - name: Artifacts (dry run)
+        if: ${{ inputs.publish_deployment_id == '' }}
+        run: |
+          ./gradlew --no-daemon :sdk:publishToMavenLocal
+          ls -l ~/.m2/repository/com/answel/*/*/
+          cat ~/.m2/repository/com/answel/*/*/*.pom
+
+      - name: Check secrets
+        if: ${{ inputs.publish_deployment_id == '' && !inputs.dry_run }}
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD ANDROID_SIGNING_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is missing (see docs/sdk-android-publication.md)."
+              exit 1
+            fi
+          done
+
+      - name: Upload and publish to Maven Central
+        if: ${{ inputs.publish_deployment_id == '' && !inputs.dry_run }}
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :sdk:publishToMavenCentral

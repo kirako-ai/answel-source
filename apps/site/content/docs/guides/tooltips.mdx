@@ -1,0 +1,66 @@
+---
+title: Tooltips
+description: Attach short hints to elements of your pages, shown on hover, on click or when the element comes into view.
+---
+
+A tooltip is a short text attached to one element of your site, such as a button or a menu entry. The widget finds the element on the page and shows the hint next to it. The page needs the widget installed (see [Quickstart](/docs/quickstart)).
+
+## Create a tooltip
+
+<Steps>
+<Step>
+In the app, open **Tooltips** and click **New Tooltip**.
+</Step>
+<Step>
+Fill in **Name** (shown in the app, and read by screen readers on the beacon), **Element Selector** and **Content**.
+</Step>
+<Step>
+Choose the **Trigger Type**, then click **Create Tooltip**.
+</Step>
+<Step>
+The tooltip is created as a draft. Click the play button on its card (**Activate**) to serve it to visitors. The pause button puts it back to draft.
+</Step>
+</Steps>
+
+A draft tooltip is never sent to the widget, so you can write it in several passes.
+
+### Pick the element visually
+
+Instead of typing a CSS selector, click **Pick Element** next to the selector field:
+
+1. Enter the **Website URL** of a page where the element appears, then click **Open Visual Picker**. The widget must be installed on that page.
+2. The page opens in a new tab. Hover the page, click the element, then **Confirm Selection**.
+3. Back in the app, the selector field fills in by itself. The picker session expires after 30 minutes.
+
+The app grades the selector (good, fair, poor) and warns about fragile ones. Prefer an `id` or a `data-*` attribute over generated class names.
+
+## Trigger types
+
+| Trigger Type             | Behavior in the widget                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| **On Hover**             | Shows while the pointer is over the element, hides when it leaves.                      |
+| **On Click (Beacon)**    | A pulsing beacon appears on the element. Clicking it opens the tooltip, with a close button. |
+| **Auto Show**            | Shows when at least half of the element is visible in the viewport, hides when it is not. |
+
+## Where tooltips appear
+
+An active tooltip is shown to every visitor, on every page where its selector matches an element. If several elements match, the first one in the page gets the tooltip. There is no page or audience setting for tooltips in the app: scope a tooltip with its selector, for example a `data-*` attribute that only exists on the right page.
+
+The widget watches the page for changes, so tooltips also attach to elements rendered later by a single-page app.
+
+The content is plain text.
+
+## API
+
+With an API key, you can read tooltips and change their status. Creating and editing tooltips happens in the app.
+
+| Method and path                            | Purpose         |
+| ------------------------------------------ | --------------- |
+| `GET /v1/tooltips`                         | List tooltips   |
+| `GET /v1/tooltips/{tooltipId}`             | Get one tooltip |
+| `POST /v1/tooltips/{tooltipId}/activate`   | Activate        |
+| `POST /v1/tooltips/{tooltipId}/deactivate` | Back to draft   |
+
+Status changes need a key with read and write access. See the [API reference](/docs/api/reference). Tooltips emit no webhook events and have no statistics.
+
+For multi-step guidance, use [product tours](/docs/guides/product-tours).

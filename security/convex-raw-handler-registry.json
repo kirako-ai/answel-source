@@ -1,0 +1,260 @@
+{
+  "version": 2,
+  "description": "Approved privileged raw Convex handlers protected by explicit trust-boundary guard markers. Module snapshots block unreviewed raw privileged export drift.",
+  "guardMarkers": [
+    "requirePermission",
+    "hasPermission",
+    "getAuthenticatedUserFromSession",
+    "resolveVisitorFromSession",
+    "requireValidOrigin",
+    "assertWebhookInternalAccess"
+  ],
+  "moduleSnapshots": [
+    {
+      "file": "packages/convex/convex/aiAgent.ts",
+      "handlerCount": 1,
+      "digest": "6dcf2a1b40e4786c3c41117da5381620f07014dd44f9206b32125f9d0a7b2810",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/apiKeys.ts",
+      "handlerCount": 2,
+      "digest": "5436d20b3645548eb56ddc8739ccebe801496ba0a0d54bdbf56dad1af3a88778",
+      "rationale": "revoke checks settings.integrations with hasPermission instead of the wrapper's permission option, so that a key can be revoked while the workspace is read-only (#32). list does the same check and returns null to a member without the permission (a non-member is still refused), so that the settings page does not crash for an admin whose custom permissions leave it out (#261)."
+    },
+    {
+      "file": "packages/convex/convex/articles.ts",
+      "handlerCount": 6,
+      "digest": "ab8f651a908d49886fee67268f788ccdd6fe316bea830582f47915785168f88c",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/assignmentRules.ts",
+      "handlerCount": 3,
+      "digest": "de275c7305c61b63e94ee7d040354cd883c2ff07e483be717527cd25260b7b05",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/auditLogs.ts",
+      "handlerCount": 6,
+      "digest": "bd23e0aaf6163d369221612175e81d923f6d7a485f3d518e31fe52187053a333",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/authoringSessions.ts",
+      "handlerCount": 1,
+      "digest": "1498b8149140f935eaa541ecde41767218c5986a2a0c4bde94bc4465f80dc734",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/automationSettings.ts",
+      "handlerCount": 2,
+      "digest": "bdffc8392b0e9557412effef6bb77fb2638840714f35f23e7380787fd820ff67",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/billing/aiPacks.ts",
+      "handlerCount": 1,
+      "digest": "87ca6a3bb6099695ab7f15ebce74fe288ab62488b283497a27fb1259e4414d48",
+      "rationale": "getPackOffer: member-only read of the pack offer; hasPermission only decides whether the buy buttons show. Purchase goes through createAIPackCheckoutSession, guarded by the billing permission (#49)."
+    },
+    {
+      "file": "packages/convex/convex/billing/emailPacks.ts",
+      "handlerCount": 1,
+      "digest": "87ca6a3bb6099695ab7f15ebce74fe288ab62488b283497a27fb1259e4414d48",
+      "rationale": "getPackOffer: member-only read of the e-mail pack offer; hasPermission only decides whether the buy buttons show. Purchase goes through createEmailPackCheckoutSession, guarded by the billing permission (#184)."
+    },
+    {
+      "file": "packages/convex/convex/checklists.ts",
+      "handlerCount": 5,
+      "digest": "beaa75f02e535556d3431bd0e4852b23b9d00af3ea403666deb713ab5844e373",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/collections.ts",
+      "handlerCount": 3,
+      "digest": "c0688e8b570cda6345eb08052adc013ca52b5b034cc1c33d1b56448251593073",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/commonIssueButtons.ts",
+      "handlerCount": 2,
+      "digest": "26eef7eb48fd4950ea122e4ee3101b53af1ce804f2bd0c4ab2f64011a6a379c8",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/conversations.ts",
+      "handlerCount": 11,
+      "digest": "6894c6a1f70156ba02834172a99053a2dca3d059132e4cbd248dfb4285a25fcb",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/discovery.ts",
+      "handlerCount": 1,
+      "digest": "27be268b22bc13a8af22edb5ad0631eec0c572ed59df844bbbbfddbe8376ea56",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/emailChannel.ts",
+      "handlerCount": 5,
+      "digest": "7a22029596f03b4a8a3c5592264487e82627b031df50e338a8cd25f45d5e3248",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/events.ts",
+      "handlerCount": 6,
+      "digest": "4c57709cc762669e89c53397f35beae0add9dc6439e691d1d0df59b1f82a95aa",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/identityVerification.ts",
+      "handlerCount": 2,
+      "digest": "5cf8f40c447e1acea6037d3ae5f1442977fcb1edecd3cd65acd43afee9d9981a",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/inboxSearch.ts",
+      "handlerCount": 1,
+      "digest": "c389d6ca7acf02ce04c0029e6195b482bca9fd801220df0b9a83e981118aa9a6",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/messages.ts",
+      "handlerCount": 2,
+      "digest": "4a99da24e4c118a5dd8c33297a724a90cd23e9ac7b2644b707a93674cc6f9883",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/notificationSettings.ts",
+      "handlerCount": 4,
+      "digest": "f4b6fa53d17d0de8eadf3c200506d70b15eb38bb1550f2a7eaad692bebace1a7",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/officeHours.ts",
+      "handlerCount": 1,
+      "digest": "13dd38fe43b2639be483e3c282b868b49daf0c664c4f6c22789a027788120b0e",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/outboundMessages.ts",
+      "handlerCount": 2,
+      "digest": "d2bc0a54a33cb45608f3dd49ed2e88eec69f02772fbf62dd401151476b1a0436",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/pushCredentials.ts",
+      "handlerCount": 3,
+      "digest": "5a86ef44070f882dff05a22e013fd6334e3122cdb5ff574b9d11296de979ee2b",
+      "rationale": "removeFcm and removeApns check settings.integrations with hasPermission instead of the wrapper's permission option, so stored third-party secrets can be deleted while the workspace is read-only (as apiKeys.revoke does). getStatus does the same check and returns null to a member without the permission (a non-member is still refused), so the settings page does not crash for an admin whose custom permissions leave it out (#311)."
+    },
+    {
+      "file": "packages/convex/convex/pushTokens.ts",
+      "handlerCount": 1,
+      "digest": "8e8a199d8642820e8198ffca2b977d83e55c79c43daaf3a8274f0bff6d6a305c",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/segments.ts",
+      "handlerCount": 4,
+      "digest": "66d08e0d196a7b9d7813eab673d31791f88c03aee5179b4f99b811314d86e27c",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/setup.ts",
+      "handlerCount": 1,
+      "digest": "f8ae29fb8c821085f0e6a58ef8ba48fae5cc9fb154888a29fed11961d0bd94d2",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/surveys/delivery.ts",
+      "handlerCount": 2,
+      "digest": "d30f8b05b2357fb4741df34e100a83668c6366d8641fe5a8e39fe4d0c0db62f5",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/surveys/responses.ts",
+      "handlerCount": 2,
+      "digest": "27a862b71cffa3bb0a3475762ca2f0afd8aa0b6a4720e01c70c21d525ddf8647",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/tags.ts",
+      "handlerCount": 8,
+      "digest": "3605c0dbcee53b3360785adddfe9f1aaf59e3ee557d3fbd94f1d6e80b352ab8b",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/ticketForms.ts",
+      "handlerCount": 6,
+      "digest": "d7e4ba7aa2a213acaa68f6328c71d870d9b8d4bae3d77ee47b4f74b7241814b1",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/tooltipAuthoringSessions.ts",
+      "handlerCount": 1,
+      "digest": "1498b8149140f935eaa541ecde41767218c5986a2a0c4bde94bc4465f80dc734",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/tooltips.ts",
+      "handlerCount": 1,
+      "digest": "dea40721ec64f65e56488eb6600139a8b9ce269cc0460faf3529db6a2f8c9b2f",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/visitorAgent.ts",
+      "handlerCount": 1,
+      "digest": "df5a3bf02f3c01cca2eb5d42432573999c863475d63cb8986c25bb31d34498e2",
+      "rationale": "submitLead is called by the widget: it checks the visitor's session token against the conversation and the widget origin before storing the lead (#252)."
+    },
+    {
+      "file": "packages/convex/convex/visitorPushTokens.ts",
+      "handlerCount": 8,
+      "digest": "a3ef04dea52465d328a85c28c5b21845180faed960021832bc496ad7ec0b7c14",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/visitors/coreQueries.ts",
+      "handlerCount": 4,
+      "digest": "f9e41562b7b9984b374110ab6240bc9de372dd1ae8ec553f88c6a003aae4491c",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/visitors/directoryQueries.ts",
+      "handlerCount": 1,
+      "digest": "8bd2fe35c3ee65c7cd306ea28416078c03e783cc0d93d491d5086ef103109278",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/visitors/mutations.ts",
+      "handlerCount": 4,
+      "digest": "f5ed30773fafa60d9c7dd1839d5efad2a6b468240704792d82960ab2c55c7ff3",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/webhooks/endpoints.ts",
+      "handlerCount": 1,
+      "digest": "ed3582e7a22e6f18641d8bae1b5f8b794061ad18a1ab8c8bf5db72b9055e109c",
+      "rationale": "list checks settings.integrations with hasPermission and returns null to a member without the permission (a non-member is still refused), as apiKeys.list does, so that the settings page does not crash for an admin whose custom permissions leave it out (#34)."
+    },
+    {
+      "file": "packages/convex/convex/widgetSessions.ts",
+      "handlerCount": 4,
+      "digest": "5eae4c3ebd475293a8efb10d32b974353a635f381664beb1934fff851f9e9b61",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/workspaceMembers.ts",
+      "handlerCount": 5,
+      "digest": "b800c9bd6183e84c96353dd05ef3a91983577847ff5cbef434280a297120d4a8",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/workspaces.ts",
+      "handlerCount": 2,
+      "digest": "4de73bf2d08ee73a201b9a919a240720cbeadd10affaf0b98fe87a6702b93f9c",
+      "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    }
+  ]
+}
