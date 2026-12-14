@@ -151,7 +151,7 @@ export function TourOverlay({
   if (!activeTour || !currentStep) return null;
 
   const totalSteps = activeTour.steps.length;
-  const buttonColor = activeTour.tour.buttonColor || "#792cd4";
+  const buttonColor = activeTour.tour.buttonColor || undefined;
   const isPostStep = currentStep.type === "post";
   const buttonText =
     currentStep.customButtonText ||

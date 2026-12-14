@@ -11,6 +11,7 @@ import { useWidgetQuery, widgetQueryRef } from "../lib/convex/hooks";
 import { useT, useWidgetLanguage } from "../i18n";
 import { useRecordArticleSearch } from "../hooks/convex/useArticleStatsConvex";
 import { getDisplayedMessageContent, getDisplayedWelcomeMessage } from "../utils/welcomeMessage";
+import { readableTextOnColor } from "../utils/themeColors";
 
 interface Conversation {
   _id: Id<"conversations">;
@@ -134,7 +135,10 @@ export function Home({
           <div key={card.id} className="answel-home-card answel-home-welcome">
             <div
               className="answel-home-welcome-header"
-              style={{ backgroundColor: settings.backgroundColor }}
+              style={{
+                backgroundColor: settings.backgroundColor,
+                color: readableTextOnColor(settings.backgroundColor),
+              }}
             >
               {settings.logo && <img src={settings.logo} alt="" className="answel-home-logo" />}
               <div className="answel-home-greeting">
@@ -230,7 +234,10 @@ export function Home({
             <button
               onClick={onStartConversation}
               className="answel-home-start-button"
-              style={{ backgroundColor: settings.primaryColor }}
+              style={{
+                backgroundColor: settings.primaryColor,
+                color: readableTextOnColor(settings.primaryColor),
+              }}
             >
               <Send />
               <span>{t("home.sendMessage")}</span>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SurveyQuestion } from "./types";
 import { useT } from "../i18n";
+import { readableTextOnColor } from "../utils/themeColors";
 
 interface SurveyContainerProps {
   children: React.ReactNode;
@@ -47,7 +48,7 @@ interface SurveyQuestionRendererProps {
   question: SurveyQuestion;
   value: unknown;
   onChange: (value: unknown) => void;
-  primaryColor: string;
+  primaryColor?: string;
 }
 
 export function SurveyQuestionRenderer({
@@ -134,9 +135,16 @@ function NPSQuestion({
 }: {
   value: number | undefined;
   onChange: (value: number) => void;
-  primaryColor: string;
+  primaryColor?: string;
 }) {
   const t = useT();
+  const selectedStyle = primaryColor
+    ? {
+        backgroundColor: primaryColor,
+        borderColor: primaryColor,
+        color: readableTextOnColor(primaryColor),
+      }
+    : undefined;
   return (
     <div className="oc-survey-nps">
       <div className="oc-survey-nps-labels">
@@ -149,7 +157,7 @@ function NPSQuestion({
             key={i}
             className={`oc-survey-nps-button ${value === i ? "oc-survey-nps-button-selected" : ""}`}
             onClick={() => onChange(i)}
-            style={value === i ? { backgroundColor: primaryColor, borderColor: primaryColor } : {}}
+            style={value === i ? selectedStyle : undefined}
           >
             {i}
           </button>
@@ -168,11 +176,18 @@ function NumericScaleQuestion({
   value: number | undefined;
   onChange: (value: number) => void;
   options?: SurveyQuestion["options"];
-  primaryColor: string;
+  primaryColor?: string;
 }) {
   const start = options?.scaleStart ?? 1;
   const end = options?.scaleEnd ?? 5;
   const range = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  const selectedStyle = primaryColor
+    ? {
+        backgroundColor: primaryColor,
+        borderColor: primaryColor,
+        color: readableTextOnColor(primaryColor),
+      }
+    : undefined;
 
   return (
     <div className="oc-survey-numeric">
@@ -186,7 +201,7 @@ function NumericScaleQuestion({
             key={n}
             className={`oc-survey-numeric-button ${value === n ? "oc-survey-numeric-button-selected" : ""}`}
             onClick={() => onChange(n)}
-            style={value === n ? { backgroundColor: primaryColor, borderColor: primaryColor } : {}}
+            style={value === n ? selectedStyle : undefined}
           >
             {n}
           </button>
@@ -205,9 +220,10 @@ function StarRatingQuestion({
   value: number | undefined;
   onChange: (value: number) => void;
   options?: SurveyQuestion["options"];
-  primaryColor: string;
+  primaryColor?: string;
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const starAccent = primaryColor || "var(--answel-primary-text)";
 
   return (
     <div className="oc-survey-stars">
@@ -227,9 +243,9 @@ function StarRatingQuestion({
             <svg
               viewBox="0 0 24 24"
               fill={
-                (hovered !== null ? star <= hovered : star <= (value || 0)) ? primaryColor : "none"
+                (hovered !== null ? star <= hovered : star <= (value || 0)) ? starAccent : "none"
               }
-              stroke={primaryColor}
+              stroke={starAccent}
               strokeWidth="2"
               className="oc-survey-star-icon"
             >
@@ -251,7 +267,7 @@ function EmojiRatingQuestion({
   value: number | undefined;
   onChange: (value: number) => void;
   options?: SurveyQuestion["options"];
-  primaryColor: string;
+  primaryColor?: string;
 }) {
   const count = options?.emojiCount ?? 5;
   const emojis5 = ["😠", "😕", "😐", "🙂", "😄"];
@@ -270,7 +286,7 @@ function EmojiRatingQuestion({
             key={index}
             className={`oc-survey-emoji-button ${value === index + 1 ? "oc-survey-emoji-button-selected" : ""}`}
             onClick={() => onChange(index + 1)}
-            style={value === index + 1 ? { borderColor: primaryColor } : {}}
+            style={value === index + 1 && primaryColor ? { borderColor: primaryColor } : undefined}
           >
             {emoji}
           </button>
@@ -359,10 +375,17 @@ function MultipleChoiceQuestion({
   value: string | string[] | undefined;
   onChange: (value: string | string[]) => void;
   options?: SurveyQuestion["options"];
-  primaryColor: string;
+  primaryColor?: string;
 }) {
   const allowMultiple = options?.allowMultiple ?? false;
   const selectedValues = Array.isArray(value) ? value : value ? [value] : [];
+  const indicatorSelectedStyle = primaryColor
+    ? {
+        backgroundColor: primaryColor,
+        borderColor: primaryColor,
+        color: readableTextOnColor(primaryColor),
+      }
+    : undefined;
 
   const handleSelect = (choice: string) => {
     if (allowMultiple) {
@@ -386,12 +409,14 @@ function MultipleChoiceQuestion({
             className={`oc-survey-choice ${isSelected ? "oc-survey-choice-selected" : ""}`}
             onClick={() => handleSelect(choice)}
             style={
-              isSelected ? { borderColor: primaryColor, backgroundColor: `${primaryColor}10` } : {}
+              isSelected && primaryColor
+                ? { borderColor: primaryColor, backgroundColor: `${primaryColor}10` }
+                : undefined
             }
           >
             <span
               className={`oc-survey-choice-indicator ${allowMultiple ? "oc-survey-choice-checkbox" : "oc-survey-choice-radio"}`}
-              style={isSelected ? { backgroundColor: primaryColor, borderColor: primaryColor } : {}}
+              style={isSelected ? indicatorSelectedStyle : undefined}
             >
               {isSelected && (allowMultiple ? "✓" : "●")}
             </span>

@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 import type { ElementPosition, TooltipPosition, TourStep } from "./types";
 
 import { useT } from "../i18n";
+import { readableTextOnColor } from "../utils/themeColors";
 
 type AsyncHandler = () => void | Promise<void>;
 
@@ -43,7 +44,7 @@ interface RecoveryModalProps {
   failureHint: string | null;
   currentStepIndex: number;
   totalSteps: number;
-  buttonColor: string;
+  buttonColor?: string;
   onRetry: () => void;
   onSkipStep: AsyncHandler;
   onDismiss: AsyncHandler;
@@ -88,7 +89,11 @@ export function TourRecoveryModal({
               void onDismiss();
             }}
             className="answel-tour-btn-primary"
-            style={{ backgroundColor: buttonColor }}
+            style={
+              buttonColor
+                ? { backgroundColor: buttonColor, color: readableTextOnColor(buttonColor) }
+                : undefined
+            }
           >
             {t("tour.close")}
           </button>
@@ -151,7 +156,7 @@ export function TourRouteHintModal({
 
 interface PointerBackdropProps {
   elementPosition: ElementPosition;
-  buttonColor: string;
+  buttonColor?: string;
 }
 
 export function TourPointerBackdrop({ elementPosition, buttonColor }: PointerBackdropProps) {
@@ -181,7 +186,7 @@ export function TourPointerBackdrop({ elementPosition, buttonColor }: PointerBac
           left: elementPosition.left,
           width: elementPosition.width,
           height: elementPosition.height,
-          borderColor: buttonColor,
+          ...(buttonColor ? { borderColor: buttonColor } : {}),
         }}
       />
     </div>
@@ -201,7 +206,7 @@ interface PointerStepCardProps {
   hasSecondaryActions: boolean;
   showMoreMenu: boolean;
   moreMenuRef: RefObject<HTMLDivElement | null>;
-  buttonColor: string;
+  buttonColor?: string;
   buttonText: string;
   canUseClickButton: boolean;
   showDontShowAgain: boolean;
@@ -335,7 +340,11 @@ export function TourPointerStepCard({
                 void onNextClick();
               }}
               className="answel-tour-btn-primary"
-              style={{ backgroundColor: buttonColor }}
+              style={
+                buttonColor
+                  ? { backgroundColor: buttonColor, color: readableTextOnColor(buttonColor) }
+                  : undefined
+              }
               data-testid="tour-primary-action"
             >
               {buttonText}
@@ -365,7 +374,7 @@ interface PostStepCardProps {
   hasSecondaryActions: boolean;
   showMoreMenu: boolean;
   moreMenuRef: RefObject<HTMLDivElement | null>;
-  buttonColor: string;
+  buttonColor?: string;
   buttonText: string;
   canUseClickButton: boolean;
   showDontShowAgain: boolean;
@@ -475,7 +484,11 @@ export function TourPostStepCard({
                 void onNextClick();
               }}
               className="answel-tour-btn-primary"
-              style={{ backgroundColor: buttonColor }}
+              style={
+                buttonColor
+                  ? { backgroundColor: buttonColor, color: readableTextOnColor(buttonColor) }
+                  : undefined
+              }
               data-testid="tour-primary-action"
             >
               {buttonText}

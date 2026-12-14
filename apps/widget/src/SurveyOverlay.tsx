@@ -8,6 +8,7 @@ import {
 import type { SurveyOverlayProps } from "./surveyOverlay/types";
 import { useWidgetMutation, widgetMutationRef } from "./lib/convex/hooks";
 import { useT } from "./i18n";
+import { readableTextOnColor } from "./utils/themeColors";
 
 const submitSurveyResponseMutationRef = widgetMutationRef<
   {
@@ -39,9 +40,12 @@ export function SurveyOverlay({
   sessionToken,
   onComplete,
   onDismiss,
-  primaryColor = "#792cd4",
+  primaryColor,
 }: SurveyOverlayProps) {
   const t = useT();
+  const primaryButtonStyle = primaryColor
+    ? { backgroundColor: primaryColor, color: readableTextOnColor(primaryColor) }
+    : undefined;
   const [currentStep, setCurrentStep] = useState(survey.introStep ? -1 : 0);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -170,7 +174,7 @@ export function SurveyOverlay({
           <button
             className="oc-survey-button oc-survey-button-primary"
             onClick={onComplete}
-            style={{ backgroundColor: primaryColor }}
+            style={primaryButtonStyle}
           >
             {survey.thankYouStep.buttonText || t("survey.done")}
           </button>
@@ -186,7 +190,7 @@ export function SurveyOverlay({
           <button
             className="oc-survey-button oc-survey-button-primary"
             onClick={onComplete}
-            style={{ backgroundColor: primaryColor }}
+            style={primaryButtonStyle}
           >
             {survey.thankYouStep.buttonText || t("survey.done")}
           </button>
@@ -203,7 +207,7 @@ export function SurveyOverlay({
             className="oc-survey-progress-bar"
             style={{
               width: `${((currentStep + 1) / totalSteps) * 100}%`,
-              backgroundColor: primaryColor,
+              ...(primaryColor ? { backgroundColor: primaryColor } : {}),
             }}
           />
         </div>
@@ -218,7 +222,7 @@ export function SurveyOverlay({
           <button
             className="oc-survey-button oc-survey-button-primary"
             onClick={handleNext}
-            style={{ backgroundColor: primaryColor }}
+            style={primaryButtonStyle}
           >
             {survey.introStep.buttonText || t("survey.start")}
           </button>
@@ -256,7 +260,7 @@ export function SurveyOverlay({
               className="oc-survey-button oc-survey-button-primary"
               onClick={handleNext}
               disabled={!canProceed || isSubmitting}
-              style={{ backgroundColor: canProceed ? primaryColor : "#9ca3af" }}
+              style={canProceed ? primaryButtonStyle : undefined}
             >
               {isSubmitting
                 ? "..."

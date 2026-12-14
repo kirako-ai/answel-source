@@ -1,0 +1,128 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  WIDGET_DARK_MUTED_BG,
+  WIDGET_DARK_SURFACE_BG,
+  WIDGET_LIGHT_MUTED_BG,
+  WIDGET_LIGHT_SURFACE_BG,
+  accessibleAccentOnBackground,
+  computeHoverAccent,
+  computePrimaryHoverFill,
+  computeWidgetThemeVariables,
+  contrastRatioHex,
+  readableTextOnColor,
+} from "../utils/themeColors";
+
+const PALETTE_CASES = [
+  { name: "dark navy", primary: "#0f172a" },
+  { name: "deep navy", primary: "#1e3a5f" },
+  { name: "bright yellow", primary: "#facc15" },
+  { name: "lemon yellow", primary: "#fde047" },
+  { name: "brand cyan", primary: "#5ce1e6" },
+  { name: "cyan 500", primary: "#06b6d4" },
+  { name: "deep cyan", primary: "#077a82" },
+  { name: "default purple", primary: "#792cd4" },
+  { name: "pure white", primary: "#ffffff" },
+  { name: "pure black", primary: "#000000" },
+  { name: "mid gray", primary: "#9ca3af" },
+  { name: "bright red", primary: "#ef4444" },
+  { name: "bright green", primary: "#22c55e" },
+] as const;
+
+function normalizeTextHex(color: string): string {
+  return color === "white" ? "#ffffff" : color;
+}
+
+describe("widget theme color derivation", () => {
+  it.each(PALETTE_CASES)(
+    "achieves WCAG AA contrast (>= 4.5:1) in light and dark modes for $name ($primary)",
+    ({ primary }) => {
+      const lightVars = computeWidgetThemeVariables(primary, primary, "light");
+      const darkVars = computeWidgetThemeVariables(primary, primary, "dark");
+
+      // Solid primary foreground (AI badge, primary buttons, user message bubbles)
+      const onPrimaryHex = normalizeTextHex(lightVars["--answel-text-on-primary"]);
+      expect(contrastRatioHex(onPrimaryHex, primary)).toBeGreaterThanOrEqual(4.5);
+
+      // Light surfaces: muted AI bubble (#f3f4f6) and main surface / source chip (#ffffff)
+      const lightAccent = lightVars["--answel-primary-text-light"];
+      const lightHover = lightVars["--answel-primary-text-hover-light"];
+      expect(contrastRatioHex(lightAccent, WIDGET_LIGHT_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(lightAccent, WIDGET_LIGHT_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(lightHover, WIDGET_LIGHT_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(lightHover, WIDGET_LIGHT_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(lightHover).not.toBe(lightAccent);
+
+      // Dark surfaces: muted AI bubble (#1f2937) and main surface / source chip (#111827)
+      const darkAccent = darkVars["--answel-primary-text-dark"];
+      const darkHover = darkVars["--answel-primary-text-hover-dark"];
+      expect(contrastRatioHex(darkAccent, WIDGET_DARK_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(darkAccent, WIDGET_DARK_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(darkHover, WIDGET_DARK_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(darkHover, WIDGET_DARK_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(darkHover).not.toBe(darkAccent);
+
+      // Active theme tokens switch cleanly between light and dark
+      expect(lightVars["--answel-primary-text"]).toBe(lightAccent);
+      expect(lightVars["--answel-primary-text-hover"]).toBe(lightHover);
+      expect(darkVars["--answel-primary-text"]).toBe(darkAccent);
+      expect(darkVars["--answel-primary-text-hover"]).toBe(darkHover);
+    }
+  );
+
+  it("keeps the exact brand color when it already meets WCAG AA contrast", () => {
+    // Dark navy already has high contrast on light surfaces
+    expect(accessibleAccentOnBackground("#0f172a", WIDGET_LIGHT_MUTED_BG)).toBe("#0f172a");
+    // Bright yellow already has high contrast on dark surfaces
+    expect(accessibleAccentOnBackground("#facc15", WIDGET_DARK_MUTED_BG)).toBe("#facc15");
+    // Brand cyan already has high contrast on dark surfaces
+    expect(accessibleAccentOnBackground("#5ce1e6", WIDGET_DARK_MUTED_BG)).toBe("#5ce1e6");
+  });
+
+  it("adjusts primary colors that fail contrast on light or dark surfaces", () => {
+    // Bright yellow is darkened on light backgrounds
+    const yellowOnLight = accessibleAccentOnBackground("#facc15", WIDGET_LIGHT_MUTED_BG);
+    expect(yellowOnLight).not.toBe("#facc15");
+    expect(contrastRatioHex(yellowOnLight, WIDGET_LIGHT_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
+
+    // Dark navy is lightened on dark backgrounds
+    const navyOnDark = accessibleAccentOnBackground("#0f172a", WIDGET_DARK_MUTED_BG);
+    expect(navyOnDark).not.toBe("#0f172a");
+    expect(contrastRatioHex(navyOnDark, WIDGET_DARK_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
+
+    // Bright cyan is darkened on light backgrounds
+    const cyanOnLight = accessibleAccentOnBackground("#5ce1e6", WIDGET_LIGHT_MUTED_BG);
+    expect(cyanOnLight).not.toBe("#5ce1e6");
+    expect(contrastRatioHex(cyanOnLight, WIDGET_LIGHT_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("computes independent foregrounds when primaryColor and backgroundColor differ", () => {
+    const vars = computeWidgetThemeVariables("#0f172a", "#facc15", "light");
+    expect(vars["--answel-text-on-primary"]).toBe("white");
+    expect(vars["--answel-text-on-background"]).toBe("#0a0a0a");
+  });
+
+  it("falls back safely for invalid color strings", () => {
+    expect(readableTextOnColor("not-a-color")).toBe("white");
+    expect(accessibleAccentOnBackground("not-a-color", WIDGET_LIGHT_MUTED_BG)).toBe("#1f2937");
+    expect(accessibleAccentOnBackground("not-a-color", WIDGET_DARK_MUTED_BG)).toBe("#f9fafb");
+    expect(computeHoverAccent("not-a-color", WIDGET_LIGHT_MUTED_BG)).toBe("#1f2937");
+    expect(computePrimaryHoverFill("not-a-color")).toBe("not-a-color");
+  });
+
+  it("produces a distinct hover fill even for very dark primary colors", () => {
+    expect(computePrimaryHoverFill("#0f172a")).not.toBe("#0f172a");
+    expect(computePrimaryHoverFill("#facc15")).not.toBe("#facc15");
+    expect(computePrimaryHoverFill("#5ce1e6")).not.toBe("#5ce1e6");
+  });
+
+  it("removes hard-coded violet AI badge and browser-blue link colors from widget styles", () => {
+    const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    expect(css).not.toContain("#8b5cf6");
+    expect(css).not.toContain("#6366f1");
+    expect(css).not.toContain("#2563eb");
+    expect(css).not.toContain("#1d4ed8");
+    expect(css).not.toContain("rgba(121, 44, 212");
+  });
+});

@@ -5,8 +5,9 @@ import {
   normalizePublicMessengerSettings,
   type PublicMessengerSettings,
 } from "@answel/types";
-import { getThemeRoot } from "../portal";
+import { getPortalTarget, getThemeRoot } from "../portal";
 import { useWidgetQuery, widgetQueryRef } from "../lib/convex/hooks";
+import { computeWidgetThemeVariables, readableTextOnColor } from "../utils/themeColors";
 
 export type MessengerSettings = PublicMessengerSettings;
 
@@ -16,31 +17,6 @@ const publicMessengerSettingsQueryRef = widgetQueryRef<
   { workspaceId: Id<"workspaces"> },
   Partial<PublicMessengerSettings> | null
 >("messengerSettings:getPublicSettings");
-
-// Text color for content drawn on the customer's primary color: white, unless the color is
-// light enough that dark text reads better (a light or neutral palette). Anything that is not a
-// #rgb or #rrggbb color keeps white, the previous behavior.
-function readableTextOnColor(color: string): string {
-  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
-  if (!match) {
-    return "white";
-  }
-  const hex =
-    match[1].length === 3
-      ? match[1]
-          .split("")
-          .map((digit) => digit + digit)
-          .join("")
-      : match[1];
-  const channels = [0, 2, 4].map((offset) => {
-    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
-  });
-  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-  const contrastWithWhite = 1.05 / (luminance + 0.05);
-  const contrastWithDark = (luminance + 0.05) / 0.05;
-  return contrastWithDark > contrastWithWhite ? "#0a0a0a" : "white";
-}
 
 function getEffectiveTheme(themeMode: "light" | "dark" | "system"): "light" | "dark" {
   if (themeMode === "system") {
@@ -122,12 +98,14 @@ export function useWidgetSettings(activeWorkspaceId: string | undefined, isValid
   // when Shadow DOM is not in use.
   useEffect(() => {
     const root = getThemeRoot();
-    root.style.setProperty("--answel-primary-color", messengerSettings.primaryColor);
-    root.style.setProperty(
-      "--answel-text-on-primary",
-      readableTextOnColor(messengerSettings.primaryColor)
+    const themeVariables = computeWidgetThemeVariables(
+      messengerSettings.primaryColor,
+      messengerSettings.backgroundColor,
+      effectiveTheme
     );
-    root.style.setProperty("--answel-background-color", messengerSettings.backgroundColor);
+    for (const [property, value] of Object.entries(themeVariables)) {
+      root.style.setProperty(property, value);
+    }
     root.style.setProperty(
       "--answel-launcher-bottom",
       `${messengerSettings.launcherBottomSpacing}px`
@@ -146,7 +124,12 @@ export function useWidgetSettings(activeWorkspaceId: string | undefined, isValid
       );
       root.style.setProperty("--answel-launcher-position-left", "auto");
     }
-  }, [messengerSettings]);
+
+    const portalTarget = getPortalTarget();
+    if (portalTarget !== document.body) {
+      portalTarget.classList.toggle("answel-theme-dark", effectiveTheme === "dark");
+    }
+  }, [messengerSettings, effectiveTheme]);
 
   return { messengerSettings, effectiveTheme };
 }

@@ -3,6 +3,7 @@ import type { Id } from "@answel/convex/dataModel";
 import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-shared";
 import { scoreSelectorQuality } from "@answel/sdk-core";
 import { ErrorFeedbackBanner } from "./components/ErrorFeedbackBanner";
+import { readableTextOnColor } from "./utils/themeColors";
 import {
   useWidgetMutation,
   useWidgetQuery,
@@ -71,10 +72,9 @@ const setAuthoringCurrentStepMutationRef = widgetMutationRef<
   null
 >("authoringSessions:setCurrentStep");
 
-const endAuthoringSessionMutationRef = widgetMutationRef<
-  { token: string },
-  null
->("authoringSessions:end");
+const endAuthoringSessionMutationRef = widgetMutationRef<{ token: string }, null>(
+  "authoringSessions:end"
+);
 
 function generateSelector(element: Element): string {
   // Priority 1: data-tour-target or data-answel-* attributes
@@ -414,7 +414,7 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
     );
   }
 
-  const buttonColor = tour?.buttonColor || "#792cd4";
+  const buttonColor = tour?.buttonColor || undefined;
 
   return (
     <div className="answel-authoring-overlay" ref={overlayRef}>
@@ -536,7 +536,11 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
             <button
               onClick={handleConfirmSelector}
               className="answel-authoring-btn answel-authoring-btn-primary"
-              style={{ backgroundColor: buttonColor }}
+              style={
+                buttonColor
+                  ? { backgroundColor: buttonColor, color: readableTextOnColor(buttonColor) }
+                  : undefined
+              }
             >
               Confirm Selection
             </button>
