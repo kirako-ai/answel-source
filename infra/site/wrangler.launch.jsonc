@@ -1,4 +1,4 @@
-// Launch day only. `ANSWEL_SITE_LAUNCH=1 bash infra/site/deploy.sh`
+// Production site on answel.com. Deploy with `bash infra/site/deploy.sh`.
 // Attaches answel.com and www.answel.com. That removes them from answel-prelaunch-site.
 {
   "name": "answel-site",

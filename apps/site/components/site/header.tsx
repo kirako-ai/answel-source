@@ -12,7 +12,7 @@ const nav = [
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-a-line">
+    <header className="relative z-40 md:sticky md:top-0 border-b border-a-line bg-a-bg/80 backdrop-blur-md backdrop-saturate-150">
       <nav
         aria-label="Main"
         className="site-container flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3"

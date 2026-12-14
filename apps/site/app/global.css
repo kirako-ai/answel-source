@@ -152,3 +152,259 @@ h1 {
     transition: none;
   }
 }
+
+/*
+ * Home page (direction C in dark, decision of 2026-12-14): real product captures framed and
+ * layered, light rather than color, a quiet grain. Motion is CSS only and stays off with
+ * prefers-reduced-motion; scroll effects need animation-timeline and degrade to static.
+ */
+.home-window {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0b0b0b;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 40px 80px -24px rgb(0 0 0 / 0.8),
+    0 24px 48px -32px rgb(92 225 230 / 0.18);
+}
+.home-float {
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.1),
+    0 30px 60px -12px rgb(0 0 0 / 0.75);
+}
+.home-phone {
+  overflow: hidden;
+  border-radius: 34px;
+  background: #000;
+  padding: 6px;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    0 30px 60px -12px rgb(0 0 0 / 0.8);
+}
+.home-phone img {
+  border-radius: 28px;
+}
+
+/* Stage behind the hero captures: a lit panel that fades into the page. */
+.home-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(60% 55% at 50% 0%, rgb(92 225 230 / 0.13), transparent 70%),
+    linear-gradient(180deg, #141617 0%, #0d0e0f 55%, #0a0a0a 100%);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+.home-stage::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 22%;
+  background: linear-gradient(180deg, transparent, var(--answel-bg));
+  pointer-events: none;
+}
+
+/* Soft light behind a section, and a film grain over it. */
+.home-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 38% at 50% 0%, rgb(92 225 230 / 0.09), transparent 70%),
+    radial-gradient(70% 50% at 50% -10%, rgb(255 255 255 / 0.05), transparent 70%);
+}
+.home-grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Headline: white fading to grey, like a lit surface. */
+.home-title-dim {
+  /* Darkest stop stays above 3:1 on the page (large text, WCAG AA). */
+  background: linear-gradient(180deg, #9a9a9a 0%, #6b6b6b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.home-title {
+  background: linear-gradient(180deg, #ffffff 30%, #bdbdbd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Cards: elevated surface with a top highlight. */
+.home-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #131313 0%, #0e0e0e 100%);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+.home-card-media {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(80% 70% at 50% 0%, rgb(255 255 255 / 0.05), transparent 70%),
+    #0b0b0b;
+}
+
+/* Developers panel and its terminal. */
+.home-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(50% 60% at 0% 0%, rgb(92 225 230 / 0.12), transparent 70%),
+    linear-gradient(180deg, #101213 0%, #0b0c0c 100%);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+.home-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(70% 70% at 20% 10%, #000, transparent 80%);
+}
+.home-terminal {
+  overflow: hidden;
+  border-radius: 16px;
+  background: #080808;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.09),
+    0 30px 60px -20px rgb(0 0 0 / 0.8);
+}
+.home-code {
+  margin: 0;
+  padding: 20px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.75;
+  color: #a1a1a1;
+  white-space: pre;
+}
+.home-code b {
+  font-weight: 400;
+  color: #5ce1e6;
+}
+.home-code s {
+  text-decoration: none;
+  color: #e5e5e5;
+}
+.home-code em {
+  font-style: normal;
+  color: #8a8a8a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-rise {
+    animation: home-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .home-rise-2 {
+    animation-delay: 0.08s;
+  }
+  .home-rise-3 {
+    animation-delay: 0.16s;
+  }
+  .home-rise-4 {
+    animation: home-rise 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s both;
+  }
+  .home-card,
+  .home-terminal {
+    transition: box-shadow 200ms ease, transform 200ms ease;
+  }
+  .home-card:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.12),
+      inset 0 1px 0 rgb(255 255 255 / 0.07);
+  }
+  @supports (animation-timeline: view()) {
+    .home-reveal {
+      animation: home-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    .home-tilt {
+      transform-origin: 50% 0%;
+      animation: home-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 45%;
+    }
+    .home-drift {
+      animation: home-drift linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+@keyframes home-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(4px);
+  }
+}
+@keyframes home-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes home-tilt {
+  from {
+    transform: perspective(1600px) rotateX(9deg) scale(0.96);
+  }
+}
+@keyframes home-drift {
+  from {
+    transform: translateY(24px);
+  }
+  to {
+    transform: translateY(-24px);
+  }
+}
+
+/* Light theme, on request only: the captures and the developers panel stay dark. */
+html:not(.dark) .home-title {
+  background-image: linear-gradient(180deg, #0a0a0a 30%, #3d3d3d 100%);
+}
+html:not(.dark) .home-title-dim {
+  background-image: linear-gradient(180deg, #6b6b6b 0%, #8a8a8a 100%);
+}
+html:not(.dark) .home-stage {
+  background:
+    radial-gradient(60% 55% at 50% 0%, rgb(7 122 130 / 0.1), transparent 70%),
+    linear-gradient(180deg, #f1f4f4 0%, #fafafa 55%, #ffffff 100%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+html:not(.dark) .home-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fafafa 100%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+html:not(.dark) .home-card-media {
+  background:
+    radial-gradient(80% 70% at 50% 0%, rgb(255 255 255 / 0.9), transparent 70%),
+    #f1f1f2;
+}

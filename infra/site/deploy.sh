@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 # Build the static site and publish it on answel.com and www.answel.com.
-# This replaces the pre-launch worker. Do not run it before launch day.
+# answel.com is public since the embargo was lifted (docs/decisions/2026-12-14-levee-embargo.md).
 set -euo pipefail
-
-if [[ "${ANSWEL_SITE_LAUNCH:-}" != "1" ]]; then
-  echo "Refusing to deploy. This command switches answel.com. On launch day, run: ANSWEL_SITE_LAUNCH=1 bash infra/site/deploy.sh" >&2
-  exit 1
-fi
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"

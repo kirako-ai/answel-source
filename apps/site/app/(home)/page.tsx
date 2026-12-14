@@ -1,26 +1,19 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { links, siteUrl } from "@/lib/shared";
 import { formatCount, formatPrice, pricing } from "@/lib/pricing";
 import { comparedOn, competitors } from "@/lib/competitors";
-import { Check, Section } from "@/components/site/section";
+import { Check } from "@/components/site/section";
 import { FounderSpots } from "@/components/site/founder-spots";
-import {
-  ChatWidgetVisual,
-  HelpCenterVisual,
-  HeroWorkspaceVisual,
-  MobileAdminVisual,
-  OnboardingVisual,
-  OutboundSeriesVisual,
-  SharedInboxVisual,
-  SurveysVisual,
-  TicketsVisual,
-} from "@/components/site/home-visuals";
-import {
-  AiAgentShowcase,
-  DeveloperCodeCards,
-  MobileSdkTabs,
-} from "@/components/site/home-interactive";
+import { DevCodeTabs, InstallSnippet, MobileSdkTabs } from "@/components/site/home-interactive";
+import { AppWindow, Shot, shots, srcSet } from "@/components/site/home/shots";
+
+/*
+ * Home page, direction C in dark (decision of 2026-12-14, docs/decisions/
+ * 2026-12-14-homepage-direction-c-sombre.md): real captures of the product, layered and lit,
+ * then a grid of product cards. Same content scope as the previous page.
+ */
 
 const pageTitle = "answel: chat, shared inbox, help center, tours and AI agent";
 const pageDescription =
@@ -46,72 +39,6 @@ export const metadata: Metadata = {
     images: ["/og.png"],
   },
 };
-
-const overviewItems = [
-  {
-    href: "#support",
-    label: "01 · WIDGET",
-    title: "Embeddable chat widget",
-    text: "One script tag in a shadow DOM. Takes your colors and speaks 4 languages.",
-    accent: true,
-  },
-  {
-    href: "#support",
-    label: "02 · INBOX",
-    title: "Shared email & chat inbox",
-    text: "Answer chat and support emails together with assignments, internal notes and saved replies.",
-  },
-  {
-    href: "#ai-agent",
-    label: "03 · AI AGENT",
-    title: "AI support & visitor agent",
-    text: "Answers from your help center with source links, captures pre-sales leads and hands off to humans.",
-    accent: true,
-  },
-  {
-    href: "#knowledge-tickets",
-    label: "04 · HELP CENTER",
-    title: "Docs on your custom domain",
-    text: "Articles, collections, multilingual translations, search engine indexing and stats.",
-  },
-  {
-    href: "#knowledge-tickets",
-    label: "05 · TICKETS",
-    title: "Tickets with custom forms",
-    text: "Collect structured details for complex issues and let customers track status in the widget.",
-  },
-  {
-    href: "#onboarding",
-    label: "06 · ONBOARDING",
-    title: "Tours, tooltips & checklists",
-    text: "Point at real elements of your app, explain features in place and track onboarding tasks.",
-  },
-  {
-    href: "#onboarding",
-    label: "07 · SURVEYS",
-    title: "In-app NPS & feedback",
-    text: "Trigger NPS, ratings and text questions on page visits or events, export CSV or stream via webhook.",
-  },
-  {
-    href: "#outbound",
-    label: "08 · OUTBOUND",
-    title: "Campaigns & email series",
-    text: "Send segmented email campaigns, in-app banners and multi-step automated flows from your domain.",
-  },
-  {
-    href: "#mobile",
-    label: "09 · MOBILE",
-    title: "Admin apps & native SDKs",
-    text: "Reply from iOS and Android with push notifications, and embed native Swift, Kotlin and React Native SDKs.",
-  },
-  {
-    href: "#developers",
-    label: "10 · AGENTS",
-    title: "REST API, webhooks & MCP",
-    text: "Drive your workspace from code or connect Claude, ChatGPT and Cursor to mcp.answel.com.",
-    accent: true,
-  },
-];
 
 const mcpTools = [
   "list_conversations",
@@ -175,10 +102,132 @@ const softwareJsonLd = {
   },
 };
 
-export default function HomePage() {
-  const usd = (n: number) => formatPrice(n, "usd");
-  const eur = (n: number) => formatPrice(n, "eur");
+const usd = (n: number) => formatPrice(n, "usd");
+const eur = (n: number) => formatPrice(n, "eur");
 
+/* ---------- small building blocks ---------- */
+
+function Kicker({ children }: { children: ReactNode }) {
+  return <p className="font-mono text-[12px] tracking-[0.14em] text-a-muted uppercase">{children}</p>;
+}
+
+function SectionHead({
+  kicker,
+  title,
+  intro,
+  center = false,
+}: {
+  kicker: string;
+  title: ReactNode;
+  intro?: ReactNode;
+  center?: boolean;
+}) {
+  return (
+    <div
+      className={`home-reveal flex flex-col gap-4 ${center ? "mx-auto max-w-[760px] items-center text-center" : "max-w-[720px]"}`}
+    >
+      <Kicker>{kicker}</Kicker>
+      <h2 className="text-[36px] leading-[1.04] font-medium tracking-[-0.045em] text-balance sm:text-[44px] md:text-[56px]">
+        {title}
+      </h2>
+      {intro && <p className="text-[17px] leading-relaxed text-a-muted md:text-lg">{intro}</p>}
+    </div>
+  );
+}
+
+function TextLink({ href, children }: { href: string; children: ReactNode }) {
+  const className =
+    "inline-flex min-h-8 items-center font-mono text-[12px] text-a-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent";
+  return href.startsWith("http") || href.startsWith("mailto:") ? (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ) : (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+function Chips({ items, active }: { items: string[]; active?: string }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {items.map((item) => (
+        <li
+          key={item}
+          className={`rounded-full border px-2.5 py-1 font-mono text-[11px] ${
+            item === active
+              ? "border-a-accent/50 text-a-accent"
+              : "border-a-line text-a-muted"
+          }`}
+        >
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function FeatureCard({
+  label,
+  title,
+  text,
+  links: cardLinks = [],
+  media,
+  className = "",
+}: {
+  label: string;
+  title: string;
+  text: string;
+  links?: { href: string; label: string }[];
+  media?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <article className={`home-card home-reveal flex flex-col ${className}`}>
+      <div className="flex flex-col gap-2 p-6 pb-5 md:p-7 md:pb-5">
+        <p className="font-mono text-[11px] tracking-[0.12em] text-a-muted uppercase">{label}</p>
+        <h3 className="text-[20px] leading-tight font-medium tracking-[-0.02em]">{title}</h3>
+        <p className="text-[15px] leading-relaxed text-a-muted">{text}</p>
+        {cardLinks.length > 0 && (
+          <div className="flex flex-wrap gap-x-4">
+            {cardLinks.map((l) => (
+              <TextLink key={l.href} href={l.href}>
+                {l.label} →
+              </TextLink>
+            ))}
+          </div>
+        )}
+      </div>
+      {media && <div className="mt-auto">{media}</div>}
+    </article>
+  );
+}
+
+/* A capture that peeks out of the bottom of a card, cropped by the card itself. */
+function Peek({
+  name,
+  alt,
+  className = "",
+  zoom = "w-[150%] md:w-[135%]",
+}: {
+  name: "inbox" | "tickets" | "helpCenter" | "settingsAi";
+  alt: string;
+  className?: string;
+  zoom?: string;
+}) {
+  return (
+    <div className={`home-card-media h-[220px] px-6 pt-6 md:h-[260px] md:px-7 ${className}`}>
+      <div className={`home-window max-w-none ${zoom}`}>
+        <Shot name={name} alt={alt} sizes="(min-width: 1024px) 720px, 90vw" />
+      </div>
+    </div>
+  );
+}
+
+/* ---------- page ---------- */
+
+export default function HomePage() {
   const answelCompare = {
     basis: "Per workspace",
     entry: `${usd(pricing.plan.month)}/month (${pricing.includedSeats} seats). Extra seat: ${usd(pricing.extraSeat.month)}/month.`,
@@ -205,552 +254,604 @@ export default function HomePage() {
       />
 
       {/* HERO */}
-      <section className="site-container flex flex-col items-center gap-5 pt-12 pb-10 text-center md:pt-16 md:pb-12">
-        <p className="rounded-full border border-a-line px-3.5 py-1.5 font-mono text-[11px] tracking-[0.08em] text-a-muted sm:text-xs">
-          CUSTOMER MESSAGING · OPEN SOURCE · BUILT FOR AGENTS
-        </p>
-        <h1 className="max-w-[920px] text-[40px] leading-[1.02] font-medium tracking-[-0.045em] sm:text-[56px] md:text-[68px]">
-          Customer support, onboarding and AI agent in one tool.
-        </h1>
-        <p className="max-w-[700px] text-base text-a-muted sm:text-lg">
-          answel gives developers and solo founders a chat widget, shared email and chat inbox, AI
-          agent, help center, tickets, product tours, surveys and email campaigns, all drivable by
-          REST API and MCP.
-        </p>
-        <div className="mt-1 flex flex-wrap justify-center gap-3">
-          <a href={links.signup} className="site-btn-primary">
-            Start {pricing.trialDays}-day free trial
-          </a>
-          <Link href="/docs" className="site-btn-secondary">
-            Read the docs
+      <section className="relative isolate overflow-hidden">
+        <div className="home-glow" />
+        <div className="home-grain" />
+        <div className="site-container flex flex-col items-center pt-14 text-center md:pt-20">
+          <Link
+            href="/docs/mcp"
+            className="home-rise group inline-flex max-w-full items-center gap-2.5 rounded-full border border-a-line bg-white/[0.03] py-1 pr-3.5 pl-1 text-[13px] text-a-muted transition-colors hover:border-a-strong hover:text-a-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent"
+          >
+            <span className="rounded-full bg-a-accent px-2 py-0.5 font-mono text-[11px] font-medium text-a-on-accent">
+              MCP
+            </span>
+            <span className="truncate">Connect Claude or ChatGPT to your inbox</span>
+            <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
+              →
+            </span>
           </Link>
+
+          <h1 className="home-rise home-rise-2 mt-8 text-[46px] leading-[0.98] text-balance font-medium tracking-[-0.055em] sm:text-[72px] md:text-[96px] lg:text-[108px]">
+            <span className="home-title">Talk to your users.</span>
+            <br />
+            <span className="home-title-dim">Ship the rest.</span>
+          </h1>
+
+          <p className="home-rise home-rise-3 mt-7 max-w-[600px] text-[17px] leading-relaxed text-a-muted md:text-[19px]">
+            answel is customer messaging for developers and solo founders: a chat widget, a shared
+            inbox, a help center and an AI agent that answers first.
+          </p>
+
+          <div className="home-rise home-rise-3 mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <a href={links.signup} className="site-btn-primary !min-h-12 !px-7 !text-base">
+              Start {pricing.trialDays}-day free trial
+            </a>
+            <Link href="/docs" className="site-btn-secondary !min-h-12 !px-7 !text-base">
+              Read the docs
+            </Link>
+          </div>
+
+          <div className="home-rise home-rise-3 mt-6 flex w-full justify-center">
+            <InstallSnippet />
+          </div>
+
+          <p className="home-rise home-rise-3 mt-5 font-mono text-[12px] text-a-muted">
+            No card · {usd(pricing.plan.month)}/month ({eur(pricing.plan.month)} in Europe) ·{" "}
+            {pricing.includedSeats} seats · {formatCount(pricing.includedAiReplies)} AI replies ·
+            Open source
+          </p>
         </div>
-        <p className="font-mono text-[11px] text-a-muted sm:text-xs">
-          NO CARD REQUIRED · {usd(pricing.plan.month)}/MONTH ({eur(pricing.plan.month)} IN EUROPE) ·{" "}
-          {pricing.includedSeats} SEATS · {formatCount(pricing.includedAiReplies)} AI REPLIES ·{" "}
-          {formatCount(pricing.includedCampaignEmails)} CAMPAIGN EMAILS
-        </p>
+
+        {/* Layered captures: inbox, widget on a customer site, admin app on a phone. */}
+        <div className="home-rise home-rise-4 mx-auto mt-14 w-full max-w-[1280px] px-4 sm:px-8 md:mt-16">
+          <div className="home-tilt">
+            <div className="home-stage aspect-[1/1] sm:aspect-[16/11] md:aspect-[16/9.4]">
+              <AppWindow
+                url="app.answel.com/inbox"
+                className="absolute top-[6%] left-[4%] w-[150%] sm:left-[6%] sm:w-[88%]"
+              >
+                <picture>
+                  <source
+                    media="(max-width: 639px)"
+                    srcSet={srcSet("conversation")}
+                    sizes="150vw"
+                    width={shots.conversation.w}
+                    height={shots.conversation.h}
+                  />
+                  <img
+                    src={shots.inbox.large}
+                    srcSet={srcSet("inbox")}
+                    sizes="(min-width: 1280px) 1080px, 88vw"
+                    width={shots.inbox.w}
+                    height={shots.inbox.h}
+                    alt="The answel shared inbox: a conversation answered by the AI agent with two help center sources, a teammate's follow-up and an internal note"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="block h-auto w-full"
+                  />
+                </picture>
+              </AppWindow>
+
+              <div className="home-float home-drift absolute right-[4%] bottom-[6%] w-[46%] sm:right-[3%] sm:bottom-[6%] sm:w-[25%]">
+                <Shot
+                  name="widget"
+                  alt="The answel chat widget on a customer's site, in the customer's colors, with an AI answer and its sources"
+                  sizes="(min-width: 1280px) 320px, (min-width: 640px) 25vw, 52vw"
+                />
+              </div>
+
+              <div className="home-phone absolute bottom-[-4%] left-[1.5%] hidden w-[15.5%] md:block">
+                <Shot
+                  name="mobile"
+                  alt="The same conversation in the answel admin app on a phone"
+                  sizes="200px"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* HERO PRODUCT VISUAL */}
-      <section className="site-container pb-16 md:pb-24">
-        <HeroWorkspaceVisual />
-        <ol
-          aria-label="How answel connects your app, AI agent and team"
-          className="mt-8 flex flex-wrap items-center justify-center gap-y-2 font-mono text-[11px] text-a-muted"
-        >
-          {[
-            "YOUR SITE & APPS",
-            "ANSWEL WIDGET & SDKS",
-            "AI AGENT + HELP CENTER",
-            "INBOX · WEB · IOS · ANDROID · MCP",
-          ].map((step, i) => (
-            <li key={step} className="flex items-center">
-              {i > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="w-5 border-t border-dashed border-a-strong sm:w-8"
+      {/* HOW IT WORKS */}
+      <section id="how" className="site-container pt-28 pb-24 md:pt-44 md:pb-36">
+        <SectionHead
+          center
+          kicker="How it works"
+          title="From script tag to inbox zero."
+          intro="Install once. The AI agent takes the questions your docs already answer. Your team keeps the rest."
+        />
+        <ol className="mt-14 grid gap-4 md:mt-20 md:grid-cols-3">
+          <li className="home-card home-reveal flex flex-col">
+            <div className="home-card-media flex h-[230px] items-center justify-center px-6">
+              <pre className="home-terminal home-code w-full overflow-hidden !p-5 !text-[11.5px]">
+                {"<"}
+                <b>script</b>
+                {"\n  src="}
+                <s>&quot;https://cdn.answel.com/widget.js&quot;</s>
+                {"\n  data-answel-workspace-id="}
+                <s>&quot;…&quot;</s>
+                {"\n></"}
+                <b>script</b>
+                {">"}
+              </pre>
+            </div>
+            <div className="flex flex-col gap-2 p-6 md:p-7">
+              <span className="font-mono text-[12px] text-a-accent">01</span>
+              <h3 className="text-[20px] font-medium tracking-[-0.02em]">Add the widget</h3>
+              <p className="text-[15px] leading-relaxed text-a-muted">
+                One tag on your site, or the iOS, Android and React Native SDKs. It takes your
+                colors.
+              </p>
+            </div>
+          </li>
+          <li className="home-card home-reveal flex flex-col">
+            <div className="home-card-media h-[230px]">
+              <div className="home-float absolute top-6 left-1/2 w-[62%] -translate-x-1/2">
+                <Shot
+                  name="widget"
+                  alt="An AI answer in the widget, with its sources"
+                  sizes="(min-width: 768px) 240px, 62vw"
                 />
-              )}
-              <span
-                className={`rounded-[10px] px-3 py-2 ${
-                  i === 1
-                    ? "border border-a-accent text-a-accent"
-                    : "border border-dashed border-a-strong"
-                }`}
-              >
-                {step}
-              </span>
-            </li>
-          ))}
+              </div>
+            </div>
+            <div className="flex flex-col gap-2 p-6 md:p-7">
+              <span className="font-mono text-[12px] text-a-accent">02</span>
+              <h3 className="text-[20px] font-medium tracking-[-0.02em]">The AI agent answers</h3>
+              <p className="text-[15px] leading-relaxed text-a-muted">
+                From your help center, with sources. It hands over to a human when it should.
+              </p>
+            </div>
+          </li>
+          <li className="home-card home-reveal flex flex-col">
+            <div className="home-card-media h-[230px]">
+              <div className="home-window absolute top-6 left-6 w-[170%] max-w-none">
+                <Shot
+                  name="conversation"
+                  alt="The conversation in the shared inbox, with a teammate's follow-up and an internal note"
+                  sizes="(min-width: 768px) 700px, 170vw"
+                />
+              </div>
+            </div>
+            <div className="flex flex-col gap-2 p-6 md:p-7">
+              <span className="font-mono text-[12px] text-a-accent">03</span>
+              <h3 className="text-[20px] font-medium tracking-[-0.02em]">Your team follows up</h3>
+              <p className="text-[15px] leading-relaxed text-a-muted">
+                Chat and support email in one shared inbox, on the web, iOS and Android.
+              </p>
+            </div>
+          </li>
         </ol>
       </section>
 
-      {/* 01 · PRODUCT OVERVIEW GRID */}
-      <Section
-        id="product"
-        label="01 · What answel does"
-        title="Everything you need to talk to your users, in one product."
-        intro="Replace separate chat, help desk, knowledge base, onboarding tour, survey and email campaign tools with one install and one flat bill. Click any area to jump to it."
-      >
-        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-a-line bg-a-line sm:grid-cols-2 lg:grid-cols-5">
-          {overviewItems.map((item) => (
-            <a
-              key={item.label}
-              href={item.href}
-              className="group flex flex-col gap-2 bg-a-bg p-5 transition-colors hover:bg-a-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-a-accent"
-            >
-              <span
-                className={`font-mono text-[11px] ${
-                  item.accent ? "text-a-accent" : "text-a-muted"
-                }`}
-              >
-                {item.label}
-              </span>
-              <h3 className="text-[15px] font-medium text-a-text group-hover:text-a-accent">
-                {item.title}
-              </h3>
-              <p className="text-xs leading-relaxed text-a-muted">{item.text}</p>
-            </a>
-          ))}
-        </div>
-      </Section>
-
-      {/* 02 · EMBEDDABLE CHAT WIDGET & SHARED INBOX */}
-      <Section
-        id="support"
-        label="02 · Chat widget & shared inbox"
-        title="One widget on your site. Chat and email in one inbox."
-        intro="The widget stays neutral and takes your brand colors in an isolated shadow DOM. On your side, chat messages and forwarded support emails arrive in the same shared inbox."
-      >
-        <div className="grid min-w-0 gap-8 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <p className="font-mono text-xs text-a-accent">EMBEDDABLE CHAT WIDGET</p>
-              <h3 className="text-2xl font-medium tracking-[-0.02em]">
-                Installs with one script tag. Matches your product.
-              </h3>
-              <p className="text-sm text-a-muted">
-                Connects on demand so it does not hold open sockets on idle pages. Speaks English,
-                French, Spanish and German automatically, verifies signed-in users with HMAC-SHA256
-                and enforces your allowed origins.
-              </p>
+      {/* AI AGENT */}
+      <section id="ai-agent" className="relative isolate overflow-hidden border-y border-a-line">
+        <div className="home-glow opacity-70" />
+        <div className="site-container grid items-center gap-14 py-24 md:py-36 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <SectionHead
+              kicker="AI agent"
+              title="Answers from your docs. Hands off when it should."
+              intro="For signed-in users, the AI agent searches your help center, cites the exact source article and escalates to your team on request or on sensitive topics. For visitors who have not signed up yet, the visitor agent answers pre-sales questions, captures the lead, shares your booking link and sends the transcript to your CRM by webhook."
+            />
+            <ol className="home-reveal flex flex-col text-[15px]">
+              {[
+                `${formatCount(pricing.includedAiReplies)} AI replies a month included across both agents, then prepaid packs.`,
+                "Two-way automatic conversation translation included at no extra cost.",
+                "API key supplied by answel. Nothing to configure or bill separately.",
+                "Deterministic handoff to your team, with a conversation.ai_handoff webhook.",
+              ].map((item, i) => (
+                <li key={item} className="flex gap-4 border-t border-a-line py-3.5 last:border-b">
+                  <span className="w-6 shrink-0 font-mono text-[12px] leading-6 text-a-accent">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap gap-x-5">
+              <TextLink href="/docs/guides/ai-agent">AI agent docs →</TextLink>
+              <TextLink href="/docs/guides/visitor-agent">Visitor agent docs →</TextLink>
+              <TextLink href="/docs/guides/translation">Translation →</TextLink>
             </div>
-            <ChatWidgetVisual />
           </div>
 
-          <div className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <p className="font-mono text-xs text-a-muted">SHARED INBOX</p>
-              <h3 className="text-2xl font-medium tracking-[-0.02em]">
-                Email and chat together, built for small teams.
-              </h3>
-              <p className="text-sm text-a-muted">
-                Forward your support address to answel and reply from your verified domain in the
-                same thread. Assign owners, write internal notes with @mentions, insert saved
-                replies, search full history and resolve in bulk.
-              </p>
+          <div className="home-reveal relative min-w-0 sm:pb-16">
+            <AppWindow url="app.answel.com/settings#ai-agent" className="hidden w-[88%] opacity-70 sm:block">
+              <Shot
+                name="settingsAi"
+                alt="AI agent settings: knowledge sources, confidence threshold, personality and handoff"
+                sizes="(min-width: 1024px) 560px, 88vw"
+              />
+            </AppWindow>
+            <AppWindow
+              url="app.answel.com/inbox"
+              className="home-drift w-full sm:absolute sm:right-0 sm:bottom-0 sm:w-[80%]"
+            >
+              <Shot
+                name="conversation"
+                alt="A question answered by the AI agent with two cited help center articles, then a teammate's reply"
+                sizes="(min-width: 1024px) 520px, 80vw"
+              />
+            </AppWindow>
+          </div>
+        </div>
+      </section>
+
+      {/* PRODUCT CARDS */}
+      <section id="product" className="site-container py-24 md:py-36">
+        <SectionHead
+          kicker="One product"
+          title="Seven tools. One bill."
+          intro="Replace separate chat, help desk, knowledge base, onboarding, survey and email campaign tools with one install and one flat price."
+        />
+        <div className="mt-14 grid gap-4 md:mt-20 md:grid-cols-6 lg:grid-cols-12">
+          <FeatureCard
+            className="md:col-span-6 lg:col-span-7"
+            label="Shared inbox"
+            title="Email and chat together, built for small teams."
+            text="Forward your support address and reply from your verified domain in the same thread. Assign owners, write internal notes with @mentions, insert saved replies, snooze, search and resolve in bulk."
+            links={[{ href: "/docs/guides/email-channel", label: "Email channel" }]}
+            media={<Peek name="inbox" alt="The answel shared inbox with open, snoozed and AI-handled conversations" />}
+          />
+          <FeatureCard
+            className="md:col-span-6 lg:col-span-5"
+            label="Help center"
+            title="Docs on your own domain."
+            text="Articles and collections, translations, search engine indexing and view stats, on a domain like help.yourdomain.com. Every published article feeds the AI agent."
+            links={[{ href: "/features", label: "All features" }]}
+            media={<Peek name="helpCenter" alt="A public help center with search and three collections" />}
+          />
+          <FeatureCard
+            className="md:col-span-3 lg:col-span-4"
+            label="Chat widget"
+            title="One script tag. Your colors."
+            text="Renders in a shadow DOM, connects only when needed, speaks four languages, verifies signed-in users with HMAC-SHA256 and enforces your allowed origins."
+            links={[{ href: "/docs/quickstart", label: "Quickstart" }]}
+            media={
+              <div className="flex flex-col gap-5 px-6 pb-6 md:px-7 md:pb-7">
+                <div className="flex items-center gap-3" aria-hidden="true">
+                  {["#111827", "#5ce1e6", "#7c3aed", "#ea580c", "#f5f5f5"].map((color) => (
+                    <span
+                      key={color}
+                      className="flex size-11 items-center justify-center rounded-full shadow-[0_8px_20px_-6px_rgb(0_0_0/0.7)] ring-1 ring-white/10"
+                      style={{ background: color }}
+                    >
+                      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke={color === "#5ce1e6" || color === "#f5f5f5" ? "#0a0a0a" : "#ffffff"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+                      </svg>
+                    </span>
+                  ))}
+                </div>
+                <Chips items={["EN", "FR", "ES", "DE", "HMAC", "Shadow DOM"]} active="HMAC" />
+              </div>
+            }
+          />
+          <FeatureCard
+            className="md:col-span-3 lg:col-span-4"
+            label="Tickets"
+            title="Capture the right fields up front."
+            text="Custom forms for bug reports, billing or domain setup. Turn any chat into a ticket; customers follow its status inside the widget."
+            media={<Peek name="tickets" alt="The ticket list with submitted, in progress, waiting and resolved tickets" zoom="w-[150%] md:w-[210%]" />}
+          />
+          <FeatureCard
+            className="md:col-span-6 lg:col-span-4"
+            label="Onboarding"
+            title="Tours, tooltips and checklists."
+            text="Point at real elements of your app with a visual picker on your live pages, explain features in place and complete checklist tasks on events. No redeploy."
+            links={[
+              { href: "/docs/guides/product-tours", label: "Tours" },
+              { href: "/docs/guides/tooltips", label: "Tooltips" },
+              { href: "/docs/guides/checklists", label: "Checklists" },
+            ]}
+            media={
+              <div className="flex flex-col gap-5 px-6 pb-6 md:px-7 md:pb-7">
+                <div className="relative flex flex-col items-start gap-3 pt-1" aria-hidden="true">
+                  <span className="rounded-lg border border-a-strong px-3 py-1.5 text-[13px] text-a-text ring-2 ring-a-accent/60 ring-offset-2 ring-offset-[#0e0e0e]">
+                    Invite teammates
+                  </span>
+                  <span className="relative w-[230px] rounded-xl border border-a-line bg-a-surface-2 p-3 text-[13px] shadow-[0_16px_32px_-12px_rgb(0_0_0/0.8)]">
+                    <span className="absolute -top-1.5 left-6 size-3 rotate-45 border-t border-l border-a-line bg-a-surface-2" />
+                    <span className="block font-medium text-a-text">Bring your team in</span>
+                    <span className="mt-0.5 block text-a-muted">Step 2 of 4 · Seats are shared.</span>
+                    <span className="mt-2.5 flex items-center justify-between">
+                      <span className="flex gap-1">
+                        <i className="size-1.5 rounded-full bg-a-muted/50" />
+                        <i className="size-1.5 rounded-full bg-a-accent" />
+                        <i className="size-1.5 rounded-full bg-a-muted/50" />
+                        <i className="size-1.5 rounded-full bg-a-muted/50" />
+                      </span>
+                      <span className="rounded-full bg-a-text px-2.5 py-0.5 text-[11px] font-medium text-a-bg">Next</span>
+                    </span>
+                  </span>
+                </div>
+                <Chips items={["Tour", "Tooltip", "Checklist", "Banner"]} active="Tour" />
+              </div>
+            }
+          />
+          <FeatureCard
+            className="md:col-span-3 lg:col-span-6"
+            label="Surveys"
+            title="Ask at the right moment."
+            text="NPS, ratings and text questions triggered by page visits or events. Read scores next to each user, export CSV or stream them by webhook."
+            links={[{ href: "/docs/guides/surveys", label: "Surveys" }]}
+            media={
+              <div className="px-6 pb-6 md:px-7 md:pb-7" aria-hidden="true">
+                <div className="flex gap-1">
+                  {Array.from({ length: 11 }, (_, n) => (
+                    <span
+                      key={n}
+                      className={`flex h-9 flex-1 items-center justify-center rounded-md border font-mono text-[11px] ${
+                        n === 9
+                          ? "border-a-accent bg-a-accent text-a-on-accent"
+                          : "border-a-line text-a-muted"
+                      }`}
+                    >
+                      {n}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            }
+          />
+          <FeatureCard
+            className="md:col-span-3 lg:col-span-6"
+            label="Outbound"
+            title="Campaigns and email series."
+            text="Segmented email campaigns, mobile push, in-app banners and carousels, and multi-step series with waits, rules and goals, sent from your own verified domain."
+            links={[{ href: "/docs/guides/campaigns", label: "Campaigns & series" }]}
+            media={
+              <div className="flex items-baseline gap-2 px-6 pb-6 md:px-7 md:pb-7">
+                <span className="text-[40px] leading-none font-medium tracking-[-0.04em]">
+                  {formatCount(pricing.includedCampaignEmails)}
+                </span>
+                <span className="text-sm text-a-muted">emails a month included</span>
+              </div>
+            }
+          />
+        </div>
+      </section>
+
+      {/* MOBILE */}
+      <section id="mobile" className="relative isolate overflow-hidden border-y border-a-line">
+        <div className="site-container grid items-center gap-14 py-24 md:py-36 lg:grid-cols-[0.8fr_1.2fr]">
+          <div className="home-reveal relative mx-auto w-full max-w-[300px] lg:max-w-[320px]">
+            <div
+              aria-hidden="true"
+              className="absolute inset-[-20%] -z-10 bg-[radial-gradient(closest-side,rgb(92_225_230/0.14),transparent)]"
+            />
+            <div className="home-phone">
+              <Shot
+                name="mobile"
+                alt="The answel admin app on a phone, showing a conversation answered by the AI agent"
+                sizes="320px"
+              />
             </div>
-            <SharedInboxVisual />
-            <ul className="grid gap-2 text-sm text-a-muted sm:grid-cols-2">
+          </div>
+          <div className="flex min-w-0 flex-col gap-8">
+            <SectionHead
+              kicker="Mobile"
+              title="Answer from your phone. Ship native messaging."
+              intro="The answel admin app for iOS and Android keeps support moving, with push notifications sent directly through APNs and FCM. In your own apps, the Swift, Kotlin and React Native SDKs render the messenger, AI agent, tickets and help center natively, identify users with HMAC and track custom events."
+            />
+            <div className="home-reveal min-w-0">
+              <MobileSdkTabs />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* DEVELOPERS AND AGENTS */}
+      <section id="developers" className="site-container py-24 md:py-36">
+        <div className="home-panel dark home-reveal grid items-start gap-12 p-5 text-a-text sm:p-10 lg:grid-cols-[0.95fr_1.05fr] lg:p-14">
+          <div className="flex min-w-0 flex-col gap-6">
+            <Kicker>For developers and agents</Kicker>
+            <h2 className="text-[36px] leading-[1.04] font-medium tracking-[-0.045em] sm:text-[44px] lg:text-[46px] xl:text-[52px]">
+              Your code can drive it.
+              <br />
+              <span className="text-a-muted">So can your agents.</span>
+            </h2>
+            <p className="text-[17px] leading-relaxed text-a-muted">
+              The same objects everywhere: conversations, contacts, tickets, articles. Keys scoped to
+              one workspace, read-only or read and write.
+            </p>
+            <dl className="flex flex-col text-[15px]">
               {[
-                "Inbound and outbound email channel",
-                "Assignment, snooze and bulk actions",
-                "Internal notes with teammate @mentions",
-                "Saved replies and full-text search",
-              ].map((feat) => (
-                <li key={feat} className="flex gap-2">
+                ["REST", "A complete API with an OpenAPI 3.1 spec at api.answel.com/v1"],
+                ["Webhooks", "Signed Standard Webhooks with retries and an event log"],
+                ["MCP", "Claude, ChatGPT and Cursor at mcp.answel.com/mcp, by API key or OAuth"],
+                ["AGPL-3.0", "The code we run is public, and you can host it yourself"],
+              ].map(([k, v]) => (
+                <div key={k} className="flex gap-4 border-t border-white/[0.07] py-3 last:border-b">
+                  <dt className="w-[84px] shrink-0 font-mono text-[12px] leading-6 text-a-accent uppercase">
+                    {k}
+                  </dt>
+                  <dd className="text-a-muted">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            <DevCodeTabs />
+            <div className="flex flex-col gap-3">
+              <p className="flex flex-wrap justify-between gap-2 font-mono text-[11px] text-a-muted">
+                <span className="text-a-accent">MCP tools out of the box</span>
+                <span>600 req/min · idempotency keys · audit logged</span>
+              </p>
+              <ul className="flex flex-wrap gap-1.5">
+                {mcpTools.map((tool) => (
+                  <li key={tool}>
+                    <code className="block rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-a-text">
+                      {tool}
+                    </code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* OPEN SOURCE, HOSTING AND COMPLIANCE */}
+      <section id="open-source" className="site-container pb-24 md:pb-36">
+        <SectionHead
+          kicker="Open source & compliance"
+          title="Public code. Clear data practices."
+          intro="Inspect the exact code that runs in production, host it yourself under AGPL-3.0 or let us run it for you, with transparent legal and GDPR documentation."
+        />
+        <div className="mt-14 grid gap-4 md:grid-cols-2">
+          <article className="home-card home-reveal flex flex-col gap-5 p-7 md:p-9">
+            <p className="font-mono text-[11px] tracking-[0.12em] text-a-accent uppercase">
+              Open source & hosting
+            </p>
+            <h3 className="text-[24px] leading-tight font-medium tracking-[-0.025em]">
+              AGPL-3.0 code on GitHub. Cloud hosted or self-hosted.
+            </h3>
+            <ul className="flex flex-col gap-3 text-[15px] text-a-muted">
+              {[
+                "Every production deployment is published on GitHub under the GNU AGPL-3.0, linked from the app and the widget.",
+                "The managed cloud runs on Convex Cloud, AWS Lightsail and Cloudflare, with live uptime on status.answel.com.",
+                "Prefer full control? Self-host the published code on your own infrastructure, with no feature lock-in.",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
                   <Check />
-                  <span>{feat}</span>
+                  <span>{t}</span>
                 </li>
               ))}
             </ul>
-          </div>
-        </div>
-      </Section>
-
-      {/* 03 · AI SUPPORT AGENT & PRE-SALES VISITOR AGENT */}
-      <Section id="ai-agent" className="!grid items-center gap-10 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4">
-          <p className="answel-label">03 · AI agent</p>
-          <h2 className="text-[32px] leading-[1.1] font-medium tracking-[-0.035em] md:text-[40px]">
-            Answers from your docs. Hands off to a human when it should.
-          </h2>
-          <p className="text-a-muted">
-            For signed-in users, the AI agent searches your help center, cites the exact source
-            article and escalates to your team on request or sensitive topics. For website visitors
-            who have not signed up yet, the visitor agent answers pre-sales questions, captures the
-            lead, shares your booking link and sends the transcript to your CRM by webhook.
-          </p>
-          <ol className="mt-1 flex flex-col text-sm">
-            {[
-              `${formatCount(pricing.includedAiReplies)} AI replies a month included across both agents, then prepaid packs.`,
-              "Two-way automatic conversation translation included at no extra cost.",
-              "API key supplied by answel. Nothing to configure or bill separately.",
-              "Deterministic handoff to your team, with conversation.ai_handoff webhook.",
-            ].map((item, i) => (
-              <li key={item} className="flex gap-3 border-t border-a-line py-3 last:border-b">
-                <span className="w-7 shrink-0 font-mono text-a-muted">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ol>
-          <div className="flex flex-wrap gap-4 pt-1 font-mono text-xs">
-            <Link href="/docs/guides/ai-agent" className="text-a-accent underline underline-offset-2">
-              AI AGENT DOCS →
-            </Link>
-            <Link
-              href="/docs/guides/visitor-agent"
-              className="text-a-muted underline underline-offset-2 hover:text-a-text"
-            >
-              VISITOR AGENT DOCS →
-            </Link>
-          </div>
-        </div>
-        <AiAgentShowcase />
-      </Section>
-
-      {/* 04 · HELP CENTER & TICKETS */}
-      <Section
-        id="knowledge-tickets"
-        label="04 · Help center & tickets"
-        title="Self-serve docs on your domain. Structured tickets when work takes time."
-        intro="Publish a clean, search-indexed help center that powers your AI agent, and convert complex requests into tracked tickets with custom intake forms."
-      >
-        <div className="grid min-w-0 gap-8 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <p className="font-mono text-xs text-a-muted">HELP CENTER</p>
-              <h3 className="text-2xl font-medium tracking-[-0.02em]">
-                Articles, collections and custom domains.
-              </h3>
-              <p className="text-sm text-a-muted">
-                Organize documentation into collections, publish translations in multiple languages
-                on your own domain (like help.yourdomain.com), track views and helpfulness, and feed
-                every published article straight into your AI agent.
-              </p>
+            <div className="mt-auto flex flex-wrap gap-3 pt-2">
+              <a href={links.github} className="site-btn-secondary !text-sm">
+                View source on GitHub
+              </a>
+              <Link href="/security" className="site-btn-secondary !text-sm">
+                Security
+              </Link>
             </div>
-            <HelpCenterVisual />
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <p className="font-mono text-xs text-a-muted">TICKETS & FORMS</p>
-              <h3 className="text-2xl font-medium tracking-[-0.02em]">
-                Capture the right fields up front.
-              </h3>
-              <p className="text-sm text-a-muted">
-                Build custom ticket forms for bug reports, billing requests or domain setup. Turn
-                any chat into a ticket, add internal comments or customer replies, and let users
-                follow ticket status directly inside the widget.
-              </p>
+          </article>
+          <article className="home-card home-reveal flex flex-col gap-5 p-7 md:p-9">
+            <p className="font-mono text-[11px] tracking-[0.12em] text-a-muted uppercase">
+              Data & compliance
+            </p>
+            <h3 className="text-[24px] leading-tight font-medium tracking-[-0.025em]">
+              Built in France, with full data portability.
+            </h3>
+            <ul className="flex flex-col gap-3 text-[15px] text-a-muted">
+              {[
+                "Operated by Kirako SASU (Paris, France), with a published Data Processing Agreement covering international transfers.",
+                "A public sub-processors page with an RSS feed. Error reports are stripped of visitor data and stored in the EU.",
+                "Export any visitor or your whole workspace as JSON, or delete it from the app at any time. No tracking cookies on answel.com.",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <Check />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-auto flex flex-wrap gap-x-5 pt-2">
+              <TextLink href="/dpa">DPA →</TextLink>
+              <TextLink href="/subprocessors">Sub-processors →</TextLink>
+              <TextLink href="/privacy">Privacy →</TextLink>
             </div>
-            <TicketsVisual />
-          </div>
+          </article>
         </div>
-      </Section>
+      </section>
 
-      {/* 05 · PRODUCT TOURS, TOOLTIPS, CHECKLISTS, IN-APP MESSAGES & SURVEYS */}
-      <Section
-        id="onboarding"
-        label="05 · Onboarding & feedback"
-        title="Guide users inside your app and measure what lands."
-        intro="Build product tours, tooltips, checklists, in-app banners and NPS surveys right from answel, using a visual element picker on your live pages. No redeploy required."
-      >
-        <div className="flex flex-col gap-8">
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-[680px]">
-                <p className="font-mono text-xs text-a-accent">
-                  TOURS · TOOLTIPS · CHECKLISTS · IN-APP MESSAGES
+      {/* PRICING */}
+      <section id="pricing" className="relative isolate overflow-hidden border-t border-a-line">
+        <div className="home-glow" />
+        <div className="site-container py-24 md:py-36">
+          <SectionHead
+            center
+            kicker="Pricing"
+            title="One plan. Everything included."
+            intro={`No feature gates, no sales calls, no per-resolution AI fees. Try every feature free for ${pricing.trialDays} days, without a card.`}
+          />
+          <div className="mx-auto mt-14 grid max-w-[980px] gap-4 md:mt-20 md:grid-cols-2">
+            <div className="home-card home-reveal flex flex-col gap-6 p-7 md:p-9">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[11px] tracking-[0.12em] text-a-muted uppercase">
+                  Standard plan
                 </p>
-                <h3 className="mt-1 text-2xl font-medium tracking-[-0.02em]">
-                  Point at real UI elements, auto-complete tasks on events.
-                </h3>
+                <span className="rounded-md border border-a-line px-2 py-0.5 font-mono text-[11px] text-a-muted">
+                  Per workspace
+                </span>
               </div>
-              <div className="flex flex-wrap gap-4 font-mono text-xs">
-                <Link
-                  href="/docs/guides/product-tours"
-                  className="text-a-accent underline underline-offset-2"
-                >
-                  TOURS →
-                </Link>
-                <Link
-                  href="/docs/guides/tooltips"
-                  className="text-a-muted underline underline-offset-2 hover:text-a-text"
-                >
-                  TOOLTIPS →
-                </Link>
-                <Link
-                  href="/docs/guides/checklists"
-                  className="text-a-muted underline underline-offset-2 hover:text-a-text"
-                >
-                  CHECKLISTS →
-                </Link>
-              </div>
-            </div>
-            <OnboardingVisual />
-          </div>
-
-          <div className="flex flex-col gap-4 pt-4">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-[680px]">
-                <p className="font-mono text-xs text-a-muted">SURVEYS & NPS</p>
-                <h3 className="mt-1 text-2xl font-medium tracking-[-0.02em]">
-                  Ask at the exact moment, read scores alongside each user.
-                </h3>
-              </div>
-              <Link
-                href="/docs/guides/surveys"
-                className="font-mono text-xs text-a-accent underline underline-offset-2"
-              >
-                SURVEYS DOCS →
-              </Link>
-            </div>
-            <SurveysVisual />
-          </div>
-        </div>
-      </Section>
-
-      {/* 06 · OUTBOUND CAMPAIGNS & EMAIL SERIES */}
-      <Section
-        id="outbound"
-        label="06 · Outbound & email series"
-        title="Reach the right segment by email, push or in-app post."
-        intro={`Send one-off email announcements or multi-step automated series triggered by user events and attributes. ${formatCount(pricing.includedCampaignEmails)} campaign emails a month are included from your own verified domain.`}
-      >
-        <OutboundSeriesVisual />
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-a-line pt-6 text-sm text-a-muted">
-          <p>
-            Supports email campaigns, mobile push campaigns, visual series with waits, rules and
-            goals, plus web banners and mobile carousels.
-          </p>
-          <Link
-            href="/docs/guides/campaigns"
-            className="shrink-0 font-mono text-xs text-a-accent underline underline-offset-2"
-          >
-            CAMPAIGNS & SERIES DOCS →
-          </Link>
-        </div>
-      </Section>
-
-      {/* 07 · MOBILE ADMIN APP & NATIVE SDKS */}
-      <Section
-        id="mobile"
-        label="07 · Mobile apps & native SDKs"
-        title="Answer from your phone. Ship native messaging in iOS, Android and React Native."
-        intro="Keep support moving with the answel admin app for iOS and Android (with direct APNs and FCM push notifications), and embed our native SDKs in your own mobile apps."
-      >
-        <div className="grid min-w-0 items-center gap-8 lg:grid-cols-[0.85fr_1.15fr]">
-          <div className="flex flex-col gap-4">
-            <MobileAdminVisual />
-            <p className="text-center font-mono text-[11px] text-a-muted">
-              ANSWEL ADMIN APP · IOS &amp; ANDROID · NATIVE PUSH
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <p className="font-mono text-xs text-a-muted">NATIVE MOBILE SDKS</p>
-              <h3 className="text-2xl font-medium tracking-[-0.02em]">
-                Swift, Kotlin and React Native. No webview hacks.
-              </h3>
-              <p className="text-sm text-a-muted">
-                Every SDK renders the messenger, AI agent, tickets and help center natively,
-                identifies users with HMAC verification, tracks custom events and delivers push
-                notifications directly through APNs and FCM.
+              <p className="flex flex-wrap items-baseline gap-2">
+                <span className="text-[56px] leading-none font-medium tracking-[-0.05em] md:text-[64px]">
+                  {usd(pricing.plan.month)}
+                </span>
+                <span className="text-a-muted">
+                  / month excl. tax ({eur(pricing.plan.month)} in Europe)
+                </span>
               </p>
+              <ul className="grid gap-2.5 text-[15px] text-a-muted sm:grid-cols-2">
+                {[
+                  "All features included",
+                  `${pricing.includedSeats} seats (+${usd(pricing.extraSeat.month)} each extra)`,
+                  `${formatCount(pricing.includedAiReplies)} AI replies / month`,
+                  `${formatCount(pricing.includedCampaignEmails)} campaign emails / month`,
+                  "Prepaid AI & email packs",
+                  `Yearly: ${usd(pricing.plan.year)} (2 months free)`,
+                ].map((line) => (
+                  <li key={line} className="flex gap-2.5">
+                    <Check />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-auto flex flex-wrap gap-3 pt-2">
+                <a href={links.signup} className="site-btn-secondary">
+                  Start free trial
+                </a>
+                <Link href="/pricing" className="site-btn-secondary">
+                  Full pricing & packs
+                </Link>
+              </div>
             </div>
-            <MobileSdkTabs />
-          </div>
-        </div>
-      </Section>
 
-      {/* 08 · BUILT FOR AGENTS: REST API, WEBHOOKS & MCP */}
-      <Section
-        id="developers"
-        label="08 · Built for developers & agents"
-        title="Drive answel from your code, or hand it to an AI agent."
-        intro="A complete REST API with an OpenAPI 3.1 spec, signed Standard Webhooks with retries and a remote MCP server at mcp.answel.com. Connect Claude, ChatGPT or Cursor in seconds."
-      >
-        <DeveloperCodeCards />
-
-        <div className="rounded-2xl border border-dashed border-a-strong bg-a-surface p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 font-mono text-xs">
-            <span className="text-a-accent">MCP TOOLS AVAILABLE OUT OF THE BOX</span>
-            <span className="text-a-muted">600 REQ/MIN · IDEMPOTENCY KEYS · AUDIT LOGGED</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {mcpTools.map((tool) => (
-              <code
-                key={tool}
-                className="rounded-[6px] border border-a-line bg-a-bg px-2.5 py-1 font-mono text-xs text-a-text"
-              >
-                {tool}
-              </code>
-            ))}
-          </div>
-        </div>
-      </Section>
-
-      {/* 09 · OPEN SOURCE, CLOUD HOSTING, DATA & COMPLIANCE */}
-      <Section
-        id="open-source"
-        label="09 · Open source, hosting & compliance"
-        title="Public AGPL-3.0 code. Managed cloud or self-hosted. Clear data practices."
-        intro="Inspect the exact code that runs in production, host it yourself under AGPL-3.0 or let us run it for you, with transparent legal and GDPR documentation."
-      >
-        <div className="grid min-w-0 gap-5 md:grid-cols-2">
-          <article className="flex flex-col gap-4 rounded-2xl border border-a-line bg-a-surface p-6 md:p-8">
-            <p className="font-mono text-xs text-a-accent">OPEN SOURCE &amp; HOSTING</p>
-            <h3 className="text-2xl font-medium tracking-[-0.02em]">
-              AGPL-3.0 code on GitHub. Cloud hosted or self-hostable.
-            </h3>
-            <ul className="flex flex-col gap-2.5 text-sm text-a-muted">
-              <li className="flex gap-2.5">
-                <Check />
-                <span>
-                  Every production deployment is published to GitHub under the GNU AGPL-3.0 license,
-                  linked directly from the app and widget.
+            <div className="home-card home-reveal flex flex-col gap-6 p-7 !shadow-[0_0_0_1px_rgb(92_225_230/0.45),0_30px_80px_-30px_rgb(92_225_230/0.35)] md:p-9">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-[11px] tracking-[0.12em] text-a-accent uppercase">
+                  Founder price
+                </p>
+                <FounderSpots />
+              </div>
+              <p className="flex flex-wrap items-baseline gap-2">
+                <span className="text-[56px] leading-none font-medium tracking-[-0.05em] md:text-[64px]">
+                  {usd(pricing.founder.month)}
                 </span>
-              </li>
-              <li className="flex gap-2.5">
-                <Check />
-                <span>
-                  Managed cloud runs on Convex Cloud, AWS Lightsail and Cloudflare CDN, with live
-                  uptime monitoring on status.answel.com.
+                <span className="text-a-muted">
+                  / month excl. tax ({eur(pricing.founder.month)} in Europe)
                 </span>
-              </li>
-              <li className="flex gap-2.5">
-                <Check />
-                <span>
-                  Prefer full control? Self-host the published codebase on your own infrastructure
-                  with zero feature lock-in.
+              </p>
+              <p className="text-[15px] leading-relaxed text-a-muted">
+                For the first {pricing.founder.slots} paying workspaces ({usd(pricing.founder.year)}
+                /year on annual billing). Yours for as long as you stay subscribed. Applies to the
+                base plan; extra seats and prepaid packs stay at standard rates.
+              </p>
+              <div className="mt-auto flex flex-wrap items-center gap-4 pt-2">
+                <a href={links.signup} className="site-btn-primary">
+                  Claim founder price
+                </a>
+                <span className="font-mono text-[12px] text-a-muted">
+                  {pricing.trialDays} days free · no card
                 </span>
-              </li>
-            </ul>
-            <div className="mt-auto flex flex-wrap gap-3 pt-2">
-              <a href={links.github} className="site-btn-secondary font-mono !text-xs">
-                VIEW SOURCE ON GITHUB →
-              </a>
-              <Link href="/security" className="site-btn-secondary font-mono !text-xs">
-                SECURITY
-              </Link>
-            </div>
-          </article>
-
-          <article className="flex flex-col gap-4 rounded-2xl border border-a-line bg-a-surface p-6 md:p-8">
-            <p className="font-mono text-xs text-a-muted">DATA &amp; COMPLIANCE</p>
-            <h3 className="text-2xl font-medium tracking-[-0.02em]">
-              Built in France, EU-friendly documentation and full data portability.
-            </h3>
-            <ul className="flex flex-col gap-2.5 text-sm text-a-muted">
-              <li className="flex gap-2.5">
-                <Check />
-                <span>
-                  Operated by Kirako SASU (Paris, France) with a published Data Processing Agreement
-                  covering international transfer safeguards.
-                </span>
-              </li>
-              <li className="flex gap-2.5">
-                <Check />
-                <span>
-                  Public sub-processors page with an RSS change feed. Error reports are stripped of
-                  visitor PII and stored in the EU.
-                </span>
-              </li>
-              <li className="flex gap-2.5">
-                <Check />
-                <span>
-                  Export any visitor or your entire workspace as JSON, or delete it permanently from
-                  the app at any time. Zero tracking cookies on answel.com.
-                </span>
-              </li>
-            </ul>
-            <div className="mt-auto flex flex-wrap gap-4 pt-2 font-mono text-xs">
-              <Link href="/dpa" className="text-a-accent underline underline-offset-2">
-                DPA →
-              </Link>
-              <Link href="/subprocessors" className="text-a-accent underline underline-offset-2">
-                SUB-PROCESSORS →
-              </Link>
-              <Link href="/privacy" className="text-a-muted underline underline-offset-2 hover:text-a-text">
-                PRIVACY →
-              </Link>
-            </div>
-          </article>
-        </div>
-      </Section>
-
-      {/* 10 · PRICING SUMMARY */}
-      <Section
-        id="pricing"
-        label="10 · Pricing"
-        title="One plan. Everything included."
-        intro={`No feature gates, no sales calls and no surprise per-resolution AI fees. Try every feature free for ${pricing.trialDays} days without a card.`}
-      >
-        <div className="grid min-w-0 gap-5 md:grid-cols-2">
-          <div className="flex flex-col gap-5 rounded-2xl border border-a-line bg-a-surface p-6 md:p-8">
-            <div className="flex items-center justify-between gap-2">
-              <p className="answel-label">STANDARD PLAN</p>
-              <span className="rounded-[6px] border border-a-line px-2 py-0.5 font-mono text-[11px] text-a-muted">
-                PER WORKSPACE
-              </span>
-            </div>
-            <p className="flex flex-wrap items-baseline gap-2">
-              <span className="text-[52px] leading-none font-medium tracking-[-0.04em] sm:text-[60px]">
-                {usd(pricing.plan.month)}
-              </span>
-              <span className="text-a-muted">
-                / month, excl. tax ({eur(pricing.plan.month)} in Europe)
-              </span>
-            </p>
-            <ul className="grid gap-2 text-sm text-a-muted sm:grid-cols-2">
-              {[
-                `All features included`,
-                `${pricing.includedSeats} seats (+${usd(pricing.extraSeat.month)}/extra)`,
-                `${formatCount(pricing.includedAiReplies)} AI replies / month`,
-                `${formatCount(pricing.includedCampaignEmails)} campaign emails / month`,
-                `Prepaid AI & email packs`,
-                `Yearly: ${usd(pricing.plan.year)} (2 months free)`,
-              ].map((line) => (
-                <li key={line} className="flex gap-2">
-                  <Check />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-auto flex flex-wrap gap-3 pt-2">
-              <Link href="/pricing" className="site-btn-secondary">
-                Full pricing &amp; packs
-              </Link>
-              <a href={links.signup} className="site-btn-secondary">
-                Start free trial
-              </a>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-5 rounded-2xl border border-a-accent p-6 md:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="font-mono text-xs tracking-[0.08em] text-a-accent">FOUNDER PRICE</p>
-              <FounderSpots />
-            </div>
-            <p className="flex flex-wrap items-baseline gap-2">
-              <span className="text-[52px] leading-none font-medium tracking-[-0.04em] sm:text-[60px]">
-                {usd(pricing.founder.month)}
-              </span>
-              <span className="text-a-muted">
-                / month, excl. tax ({eur(pricing.founder.month)} in Europe)
-              </span>
-            </p>
-            <p className="text-sm text-a-muted">
-              Available for the first {pricing.founder.slots} paying workspaces ({usd(pricing.founder.year)}
-              /year on annual billing). Yours for as long as you stay subscribed. Applies to the
-              base plan; extra seats and prepaid packs stay at standard rates.
-            </p>
-            <div className="mt-auto flex flex-wrap items-center gap-4 pt-2">
-              <a href={links.signup} className="site-btn-primary">
-                Claim founder price
-              </a>
-              <span className="font-mono text-xs text-a-muted">
-                {pricing.trialDays} DAYS FREE · NO CARD
-              </span>
+              </div>
             </div>
           </div>
         </div>
-      </Section>
+      </section>
 
-      {/* 11 · FACTUAL COMPARISON */}
-      <Section
-        id="compare"
-        label="11 · Compare"
-        title="How answel compares with Intercom, Crisp and Chatwoot."
-        intro={`Every figure below comes directly from each vendor's public pricing page, read on ${comparedOn}, in US dollars excluding tax.`}
-      >
+      {/* COMPARISON */}
+      <section id="compare" className="site-container pb-24 md:pb-36">
+        <SectionHead
+          kicker="Compare"
+          title="answel, Intercom, Crisp and Chatwoot."
+          intro={`Every figure comes from each vendor's public pricing page, read on ${comparedOn}, in US dollars excluding tax.`}
+        />
         <div
-          className="overflow-x-auto rounded-2xl border border-a-line"
+          className="home-card home-reveal mt-12 overflow-x-auto"
           tabIndex={0}
+          role="region"
           aria-label="Pricing and feature comparison between answel, Intercom, Crisp and Chatwoot"
         >
           <table className="w-full min-w-[780px] border-collapse text-left text-sm">
@@ -759,13 +860,10 @@ export default function HomePage() {
             </caption>
             <thead>
               <tr className="border-b border-a-line">
-                <th
-                  scope="col"
-                  className="w-[150px] p-4 font-mono text-[11px] font-medium text-a-muted"
-                >
-                  AS OF {comparedOn.toUpperCase()}
+                <th scope="col" className="w-[150px] p-4 font-mono text-[11px] font-medium text-a-muted uppercase">
+                  As of {comparedOn}
                 </th>
-                <th scope="col" className="bg-a-surface p-4 text-base font-medium text-a-accent">
+                <th scope="col" className="bg-white/[0.03] p-4 text-base font-medium text-a-accent">
                   answel
                 </th>
                 {competitors.map((c) => (
@@ -778,15 +876,10 @@ export default function HomePage() {
             <tbody>
               {compareRows.map((row) => (
                 <tr key={row.key} className="border-b border-a-line last:border-b-0">
-                  <th
-                    scope="row"
-                    className="p-4 align-top font-mono text-[11px] font-medium text-a-muted uppercase"
-                  >
+                  <th scope="row" className="p-4 align-top font-mono text-[11px] font-medium text-a-muted uppercase">
                     {row.label}
                   </th>
-                  <td className="bg-a-surface p-4 align-top text-a-text">
-                    {answelCompare[row.key]}
-                  </td>
+                  <td className="bg-white/[0.03] p-4 align-top text-a-text">{answelCompare[row.key]}</td>
                   {competitors.map((c) => (
                     <td key={c.name} className="p-4 align-top text-a-muted">
                       {c[row.key as keyof typeof c]}
@@ -797,17 +890,12 @@ export default function HomePage() {
             </tbody>
           </table>
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-a-muted">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-xs text-a-muted">
           <p>
             Sources ({comparedOn}):{" "}
             {competitors.map((c, i) => (
               <span key={c.name}>
-                <a
-                  href={c.pricingUrl}
-                  className="text-a-accent underline underline-offset-2"
-                  rel="noopener"
-                >
+                <a href={c.pricingUrl} className="text-a-accent underline underline-offset-2" rel="noopener">
                   {c.name}
                 </a>
                 {i < competitors.length - 1 ? ", " : "."}
@@ -815,68 +903,57 @@ export default function HomePage() {
             ))}{" "}
             Check each vendor&apos;s page for current pricing.
           </p>
-          <Link href="/compare" className="font-mono text-xs text-a-accent underline underline-offset-2">
-            FULL COMPARISON →
-          </Link>
+          <TextLink href="/compare">Full comparison →</TextLink>
         </div>
-      </Section>
+      </section>
 
-      {/* 12 · FAQ */}
-      <Section id="faq" className="!grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
-        <div className="flex flex-col gap-3">
-          <p className="answel-label">12 · FAQ</p>
-          <h2 className="text-[32px] leading-[1.1] font-medium tracking-[-0.035em] md:text-[40px]">
-            Questions, answered.
-          </h2>
-          <p className="text-a-muted">
-            Still have a question? Write to{" "}
-            <a href={links.support} className="text-a-accent underline underline-offset-2">
-              {links.supportEmail}
-            </a>{" "}
-            or read the{" "}
-            <Link href="/docs" className="text-a-accent underline underline-offset-2">
-              documentation
-            </Link>
-            .
-          </p>
-        </div>
-        <dl className="flex flex-col">
-          {faqItems.map((item) => (
-            <div
-              key={item.q}
-              className="flex flex-col gap-1.5 border-t border-a-line py-5 last:border-b"
-            >
-              <dt className="font-medium text-a-text">{item.q}</dt>
-              <dd className="text-sm leading-relaxed text-a-muted">{item.a}</dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
-
-      {/* 13 · FINAL CTA */}
-      <section className="border-t border-a-line">
-        <div className="site-container py-16 md:py-24">
-          <div className="flex flex-col items-start justify-between gap-6 rounded-2xl border border-a-accent bg-a-surface p-7 sm:p-10 md:flex-row md:items-center">
-            <div className="flex max-w-[600px] flex-col gap-2">
-              <p className="font-mono text-xs tracking-[0.08em] text-a-accent">
-                READY IN TWO MINUTES
-              </p>
-              <h2 className="text-[28px] leading-[1.1] font-medium tracking-[-0.035em] sm:text-[36px]">
-                Ship chat, help center, tours and AI support today.
-              </h2>
-              <p className="text-sm text-a-muted sm:text-base">
-                {pricing.trialDays}-day free trial with no credit card. One script tag to install,{" "}
-                {usd(pricing.plan.month)}/month per workspace after.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <a href={links.signup} className="site-btn-primary">
-                Start free trial
-              </a>
-              <Link href="/docs/quickstart" className="site-btn-secondary">
-                Quickstart guide
+      {/* FAQ */}
+      <section id="faq" className="border-t border-a-line">
+        <div className="site-container grid gap-12 py-24 md:py-36 lg:grid-cols-[0.8fr_1.2fr]">
+          <div className="flex flex-col gap-4">
+            <SectionHead kicker="FAQ" title="Questions, answered." />
+            <p className="text-a-muted">
+              Still have a question? Write to{" "}
+              <a href={links.support} className="text-a-accent underline underline-offset-2">
+                {links.supportEmail}
+              </a>{" "}
+              or read the{" "}
+              <Link href="/docs" className="text-a-accent underline underline-offset-2">
+                documentation
               </Link>
-            </div>
+              .
+            </p>
+          </div>
+          <dl className="flex flex-col">
+            {faqItems.map((item) => (
+              <div key={item.q} className="flex flex-col gap-2 border-t border-a-line py-6 last:border-b">
+                <dt className="text-[17px] font-medium text-a-text">{item.q}</dt>
+                <dd className="text-[15px] leading-relaxed text-a-muted">{item.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* FINAL CALL TO ACTION */}
+      <section className="relative isolate overflow-hidden border-t border-a-line">
+        <div className="home-glow" />
+        <div className="home-grain" />
+        <div className="site-container flex flex-col items-center py-28 text-center md:py-44">
+          <h2 className="home-reveal text-[44px] leading-[1] font-medium tracking-[-0.055em] sm:text-[64px] md:text-[88px]">
+            <span className="home-title">Start answering today.</span>
+          </h2>
+          <p className="home-reveal mt-6 max-w-[520px] text-[17px] text-a-muted md:text-lg">
+            {pricing.trialDays} days free, no card. Then {usd(pricing.plan.month)} a month per
+            workspace, everything included.
+          </p>
+          <div className="home-reveal mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <a href={links.signup} className="site-btn-primary !min-h-12 !px-7 !text-base">
+              Start free trial
+            </a>
+            <Link href="/docs/quickstart" className="site-btn-secondary !min-h-12 !px-7 !text-base">
+              Quickstart guide
+            </Link>
           </div>
         </div>
       </section>

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
 
   function handleCopy() {
@@ -26,130 +26,6 @@ function CopyButton({ text, label }: { text: string; label: string }) {
     >
       {copied ? "COPIED" : "COPY"}
     </button>
-  );
-}
-
-/**
- * Interactive switcher between the Customer Support AI Agent and the
- * Pre-sales Visitor Agent.
- */
-export function AiAgentShowcase() {
-  const [mode, setMode] = useState<"support" | "visitor">("support");
-
-  return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-a-line bg-a-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-a-line px-4 py-3">
-        <div role="tablist" aria-label="AI agent modes" className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "support"}
-            onClick={() => setMode("support")}
-            className={`min-h-8 cursor-pointer rounded-full border px-3 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent ${
-              mode === "support"
-                ? "border-a-accent bg-a-bg text-a-accent"
-                : "border-a-line text-a-muted hover:text-a-text"
-            }`}
-          >
-            CUSTOMER AGENT
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "visitor"}
-            onClick={() => setMode("visitor")}
-            className={`min-h-8 cursor-pointer rounded-full border px-3 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent ${
-              mode === "visitor"
-                ? "border-a-accent bg-a-bg text-a-accent"
-                : "border-a-line text-a-muted hover:text-a-text"
-            }`}
-          >
-            VISITOR AGENT
-          </button>
-        </div>
-        <span className="font-mono text-[10px] text-a-muted">
-          {mode === "support" ? "HELP CENTER + HANDOFF" : "PRE-SALES + CRM WEBHOOK"}
-        </span>
-      </div>
-
-      {mode === "support" ? (
-        <div role="tabpanel" className="flex flex-col gap-3 p-5 text-sm">
-          <p className="max-w-[85%] self-end rounded-[14px] bg-a-surface-2 px-3.5 py-2.5">
-            Do you have an API to export conversations?
-          </p>
-
-          <div className="flex max-w-[90%] flex-col gap-2 self-start rounded-[14px] border border-a-line bg-a-bg px-3.5 py-3">
-            <span className="font-mono text-[11px] text-a-accent">● AI AGENT</span>
-            <span>
-              Yes. List conversations with{" "}
-              <code className="font-mono text-xs">GET /v1/conversations</code>, or export a full
-              workspace as JSON from Settings, Data &amp; privacy.
-            </span>
-            <span className="font-mono text-[11px] text-a-muted">
-              SOURCE · Export your workspace data
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-2 self-start">
-            <span className="rounded-full border border-a-line px-3 py-1 text-xs text-a-muted">
-              That helps
-            </span>
-            <span className="rounded-full border border-a-strong bg-a-bg px-3 py-1 text-xs text-a-text">
-              Talk to a human
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-dashed border-a-strong bg-a-bg px-3.5 py-2.5 font-mono text-[11px]">
-            <span className="text-a-open">● HANDED OFF TO TEAM</span>
-            <span className="text-a-muted">WEBHOOK: conversation.ai_handoff</span>
-          </div>
-        </div>
-      ) : (
-        <div role="tabpanel" className="flex flex-col gap-3 p-5 text-sm">
-          <div className="flex flex-wrap gap-1.5">
-            {["Pricing for 4 seats?", "Self-hosting & AGPL", "Book a demo"].map((q) => (
-              <span
-                key={q}
-                className="rounded-full border border-a-line bg-a-bg px-3 py-1 text-xs text-a-muted"
-              >
-                {q}
-              </span>
-            ))}
-          </div>
-
-          <div className="flex max-w-[92%] flex-col gap-2 self-start rounded-[14px] border border-a-line bg-a-bg px-3.5 py-3">
-            <span className="font-mono text-[11px] text-a-accent">● VISITOR AGENT</span>
-            <span>
-              One workspace is $29/month with 3 seats included, and a 4th seat is $9/month. All
-              features are included on the same plan.
-            </span>
-            <span className="font-mono text-[11px] text-a-muted">
-              SOURCE · acme.app/pricing
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-2 rounded-[12px] border border-a-strong bg-a-bg p-3.5 text-xs">
-            <div className="flex items-center justify-between font-mono text-[10px] text-a-muted">
-              <span>LEAD CAPTURED · SENT TO CRM</span>
-              <span className="text-a-accent">lead.captured</span>
-            </div>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              <div className="rounded-[8px] border border-a-line bg-a-surface px-2.5 py-1.5">
-                <span className="font-mono text-[10px] text-a-muted">EMAIL</span>
-                <p className="text-a-text">sam@northstar.dev</p>
-              </div>
-              <div className="rounded-[8px] border border-a-line bg-a-surface px-2.5 py-1.5">
-                <span className="font-mono text-[10px] text-a-muted">BOOKING LINK</span>
-                <p className="truncate text-a-accent">cal.com/acme/demo</p>
-              </div>
-            </div>
-            <p className="text-a-muted">
-              Need: &quot;Team of 4 developers replacing Intercom, interested in MCP.&quot;
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -263,106 +139,154 @@ export function MobileSdkTabs() {
   );
 }
 
-const restCurl = `curl https://api.answel.com/v1/conversations \\
-  -H "Authorization: Bearer $ANSWEL_API_KEY"`;
 
-const mcpConfig = `{
+const widgetSnippet = `<script
+  src="https://cdn.answel.com/widget.js"
+  data-answel-convex-url="YOUR_BACKEND_URL"
+  data-answel-workspace-id="YOUR_WORKSPACE_ID"
+></script>`;
+
+/** The one-line install shown under the hero buttons. Copies the full quickstart snippet. */
+export function InstallSnippet() {
+  return (
+    <div className="flex max-w-full items-center gap-3 rounded-full border border-a-line bg-white/[0.03] py-1.5 pr-1.5 pl-4 font-mono text-[12px] text-a-muted sm:text-[13px]">
+      <code className="truncate">
+        <span className="text-a-accent">&lt;script</span> src=&quot;https://cdn.answel.com/widget.js&quot;
+        <span className="text-a-accent">&gt;</span>
+      </code>
+      <CopyButton text={widgetSnippet} label="Copy the widget install snippet" />
+    </div>
+  );
+}
+
+const devTabs = [
+  {
+    key: "mcp",
+    label: "MCP",
+    file: "mcp.json · Claude Code, Cursor, VS Code",
+    docs: "/docs/mcp",
+    copy: `{
   "mcpServers": {
     "answel": {
       "type": "http",
       "url": "https://mcp.answel.com/mcp",
-      "headers": {
-        "Authorization": "Bearer \${ANSWEL_API_KEY}"
-      }
+      "headers": { "Authorization": "Bearer \${ANSWEL_API_KEY}" }
     }
   }
-}`;
-
-const webhookPayload = `POST https://yourapp.com/webhooks/answel
-webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVN...
-
-{
+}`,
+    body: (
+      <>
+        {"{\n  "}
+        <s>&quot;mcpServers&quot;</s>
+        {": {\n    "}
+        <s>&quot;answel&quot;</s>
+        {": {\n      "}
+        <s>&quot;type&quot;</s>
+        {": "}
+        <s>&quot;http&quot;</s>
+        {",\n      "}
+        <s>&quot;url&quot;</s>
+        {": "}
+        <b>&quot;https://mcp.answel.com/mcp&quot;</b>
+        {",\n      "}
+        <s>&quot;headers&quot;</s>
+        {': { "Authorization": "Bearer $KEY" }\n    }\n  }\n}\n\n'}
+        <em>{"> Answer the open conversations our docs cover."}</em>
+      </>
+    ),
+  },
+  {
+    key: "rest",
+    label: "REST",
+    file: "REST API v1 · OpenAPI 3.1",
+    docs: "/docs/api",
+    copy: `curl https://api.answel.com/v1/conversations?status=open \\
+  -H "Authorization: Bearer $ANSWEL_API_KEY"`,
+    body: (
+      <>
+        {"curl "}
+        <b>https://api.answel.com/v1/conversations</b>
+        <s>?status=open</s>
+        {" \\\n  -H "}
+        <s>&quot;Authorization: Bearer $ANSWEL_API_KEY&quot;</s>
+        {"\n\n"}
+        <em># OpenAPI 3.1 schema, no key needed</em>
+        {"\ncurl "}
+        <b>https://api.answel.com/v1/openapi.json</b>
+      </>
+    ),
+  },
+  {
+    key: "webhook",
+    label: "Webhooks",
+    file: "Standard Webhooks · signed, retried",
+    docs: "/docs/webhooks",
+    copy: `{
   "type": "conversation.created",
   "apiVersion": "v1",
   "data": {
-    "object": {
-      "object": "conversation",
-      "id": "js8d2f5g7h1j4k6l9z3x5c8v",
-      "channel": "chat",
-      "status": "open"
-    }
+    "object": { "object": "conversation", "channel": "chat", "status": "open" }
   }
-}`;
+}`,
+    body: (
+      <>
+        <em>POST https://yourapp.com/webhooks/answel</em>
+        {"\nwebhook-signature: "}
+        <s>v1,K5oZfzN95Z9U…</s>
+        {"\n\n{\n  "}
+        <s>&quot;type&quot;</s>
+        {": "}
+        <b>&quot;conversation.created&quot;</b>
+        {",\n  "}
+        <s>&quot;apiVersion&quot;</s>
+        {': "v1",\n  '}
+        <s>&quot;data&quot;</s>
+        {': { "object": { "channel": "chat", "status": "open" } }\n}'}
+      </>
+    ),
+  },
+] as const;
 
-/**
- * Developer & AI Agents code cards (REST API v1, MCP Server, Standard Webhooks)
- * with copy actions.
- */
-export function DeveloperCodeCards() {
+/** One terminal with MCP, REST and webhook tabs, for the developers and agents panel. */
+export function DevCodeTabs() {
+  const [active, setActive] = useState(0);
+  const tab = devTabs[active];
   return (
-    <div className="grid min-w-0 gap-5 lg:grid-cols-3">
-      {/* REST API v1 */}
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-a-line bg-a-surface">
-        <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-3 font-mono text-xs text-a-muted">
-          <span>REST API · v1</span>
-          <CopyButton text={restCurl} label="Copy REST API curl command" />
+    <div className="home-terminal flex min-w-0 flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2.5">
+        <div role="tablist" aria-label="Developer interfaces" className="flex gap-1">
+          {devTabs.map((t, i) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              id={`dev-tab-${t.key}`}
+              aria-selected={i === active}
+              aria-controls="dev-tab-panel"
+              onClick={() => setActive(i)}
+              className={`min-h-8 cursor-pointer rounded-md px-3 font-mono text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent ${
+                i === active ? "bg-white/[0.08] text-a-text" : "text-a-muted hover:text-a-text"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-        <pre className="site-code flex-1 overflow-x-auto !whitespace-pre !text-xs">
-          {"curl https://api.answel.com/v1/conversations \\\n  -H \"Authorization: Bearer "}
-          <b>$ANSWEL_API_KEY</b>
-          {"\""}
-          {"\n\n"}
-          {"# OpenAPI 3.1 schema (no key)\n"}
-          {"GET https://api.answel.com/v1/openapi.json"}
-        </pre>
-        <div className="flex items-center justify-between gap-2 border-t border-a-line px-4 py-3 font-mono text-[11px] text-a-muted">
-          <span>SCOPED KEYS (read / read_write)</span>
-          <Link href="/docs/api" className="text-a-accent underline underline-offset-2">
-            DOCS →
-          </Link>
-        </div>
+        <CopyButton text={tab.copy} label={`Copy the ${tab.label} example`} />
       </div>
-
-      {/* MCP Server */}
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-a-accent bg-a-surface">
-        <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-3 font-mono text-xs text-a-accent">
-          <span>MCP · CLAUDE, CHATGPT, CURSOR</span>
-          <CopyButton text={mcpConfig} label="Copy MCP server config" />
-        </div>
-        <pre className="site-code flex-1 overflow-x-auto !whitespace-pre !text-xs">
-          {'{\n  "mcpServers": {\n    "answel": {\n      "type": "http",\n      "url": "'}
-          <b>https://mcp.answel.com/mcp</b>
-          {'",\n      "headers": {\n        "Authorization": "Bearer $KEY"\n      }\n    }\n  }\n}'}
-        </pre>
-        <div className="flex items-center justify-between gap-2 border-t border-a-line px-4 py-3 font-mono text-[11px] text-a-muted">
-          <span>API KEY OR OAUTH (CLAUDE.AI / CHATGPT)</span>
-          <Link href="/docs/mcp" className="text-a-accent underline underline-offset-2">
-            DOCS →
-          </Link>
-        </div>
-      </div>
-
-      {/* Webhooks */}
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-a-line bg-a-surface">
-        <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-3 font-mono text-xs text-a-muted">
-          <span>STANDARD WEBHOOKS</span>
-          <CopyButton text={webhookPayload} label="Copy webhook payload example" />
-        </div>
-        <pre className="site-code flex-1 overflow-x-auto !whitespace-pre !text-xs">
-          {"webhook-signature: "}
-          <b>v1,K5oZfzN95Z9U...</b>
-          {"\n\n{\n  \"type\": \""}
-          <b>conversation.created</b>
-          {"\",\n  \"apiVersion\": \"v1\",\n  \"data\": {\n    \"object\": {\n      \"id\": \""}
-          <b>js8d2f5g...</b>
-          {"\",\n      \"status\": \"open\"\n    }\n  }\n}"}
-        </pre>
-        <div className="flex items-center justify-between gap-2 border-t border-a-line px-4 py-3 font-mono text-[11px] text-a-muted">
-          <span>HMAC SIGNED · 8 RETRIES · EVENT LOG</span>
-          <Link href="/docs/webhooks" className="text-a-accent underline underline-offset-2">
-            DOCS →
-          </Link>
-        </div>
+      <pre
+        id="dev-tab-panel"
+        role="tabpanel"
+        aria-labelledby={`dev-tab-${tab.key}`}
+        className="home-code min-h-[248px] flex-1 overflow-x-auto"
+      >
+        {tab.body}
+      </pre>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-3 font-mono text-[11px] text-a-muted">
+        <span>{tab.file}</span>
+        <Link href={tab.docs} className="text-a-accent hover:underline">
+          Docs →
+        </Link>
       </div>
     </div>
   );

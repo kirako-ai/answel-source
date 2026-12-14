@@ -1,5 +1,5 @@
 // Launch site for answel.com (#291).
-// Serves the static export of apps/site. Replaces answel-prelaunch-site on launch day.
+// Serves the static export of apps/site on answel.com (answel-prelaunch-site is the rollback).
 // Do not deploy this onto answel.com before launch. Preview deploys set SITE_PREVIEW=1.
 // Licensed under AGPL-3.0, like the rest of the repository.
 
