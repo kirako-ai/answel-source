@@ -1,6 +1,7 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/site-link";
 import { links } from "@/lib/shared";
 import { Logo } from "./logo";
+import { HeaderMenu } from "./header-menu";
 
 const nav = [
   { href: "/features", label: "Product" },
@@ -10,17 +11,15 @@ const nav = [
   { href: links.github, label: "Source" },
 ];
 
+// One line, 56px, sticky and blurred. The button stays neutral: cyan is kept for the hero CTA.
 export function SiteHeader() {
   return (
-    <header className="relative z-40 md:sticky md:top-0 border-b border-a-line bg-a-bg/80 backdrop-blur-md backdrop-saturate-150">
-      <nav
-        aria-label="Main"
-        className="site-container flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3"
-      >
+    <header className="site-header sticky top-0 z-40">
+      <nav aria-label="Main" className="site-container relative flex h-14 items-center justify-between gap-4">
         <Link href="/" aria-label="answel home" className="flex min-h-11 items-center">
-          <Logo className="h-[22px]" />
+          <Logo className="h-[21px]" />
         </Link>
-        <ul className="order-3 flex w-full flex-wrap gap-x-6 gap-y-1 text-sm md:order-none md:w-auto md:gap-x-7">
+        <ul className="hidden items-center gap-x-7 text-sm md:flex">
           {nav.map((item) => (
             <li key={item.href}>
               <Link href={item.href} className="site-link inline-flex min-h-11 items-center">
@@ -29,13 +28,15 @@ export function SiteHeader() {
             </li>
           ))}
         </ul>
-        <div className="flex items-center gap-4 text-sm">
-          <a href={links.login} className="site-link inline-flex min-h-11 items-center">
+        <div className="flex items-center gap-2 text-sm sm:gap-4">
+          <a href={links.login} className="site-link hidden min-h-11 items-center md:inline-flex">
             Sign in
           </a>
-          <a href={links.signup} className="site-btn-primary !min-h-10 !px-4 !text-sm">
-            Start free trial
+          <a href={links.signup} className="site-btn-neutral">
+            <span className="sm:hidden">Start trial</span>
+            <span className="hidden sm:inline">Start free trial</span>
           </a>
+          <HeaderMenu items={nav} login={links.login} />
         </div>
       </nav>
     </header>

@@ -1,0 +1,27 @@
+/*
+ * Fumadocs styles (layout, search, OpenAPI reference, prose), loaded by the docs layout and the
+ * legal pages only, so the answel.com home page does not ship them (#homepage-improvements).
+ */
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
+@import "../theme.css";
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Titles: medium weight, tight letter spacing (docs/design.md). */
+.prose :where(h1, h2, h3, h4) {
+  font-weight: 500;
+}
+.prose :where(h2) {
+  letter-spacing: -0.02em;
+}
+
+/* Thin borders rather than shadows. */
+.prose :where(pre, figure) {
+  border-radius: var(--answel-radius-input);
+}

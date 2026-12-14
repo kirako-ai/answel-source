@@ -3,6 +3,7 @@ import { Markdown } from "fumadocs-core/content/md";
 import { remarkGfm } from "fumadocs-core/mdx-plugins";
 import { legalDocs, loadLegalDoc, type LegalSlug } from "@/lib/legal";
 import { siteUrl } from "@/lib/shared";
+import "@/app/docs/docs.css";
 
 export function legalMetadata(slug: LegalSlug): Metadata {
   const doc = legalDocs[slug];

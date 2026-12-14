@@ -1,7 +1,7 @@
-import Link from "next/link";
-import { ThemeSwitch } from "fumadocs-ui/layouts/shared/slots/theme-switch";
+import { SiteLink as Link } from "@/components/site/site-link";
 import { links } from "@/lib/shared";
 import { Logo } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
 
 const columns = [
   {
@@ -41,12 +41,14 @@ const columns = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-a-line">
+    <footer className="site-footer">
       <div className="site-container grid grid-cols-2 gap-8 py-14 text-sm md:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
           <Logo className="h-5 self-start" />
           <p className="text-a-muted">Made by Kirako, Paris.</p>
-          <ThemeSwitch className="mt-2 self-start" />
+          <div className="mt-2 self-start">
+            <ThemeToggle />
+          </div>
         </div>
         {columns.map((column) => (
           <div key={column.title} className="flex flex-col gap-1">
