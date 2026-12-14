@@ -70,7 +70,9 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-a-line">
         <p className="site-container py-6 text-xs text-a-muted">
-          © 2026 Kirako SASU. answel is licensed under the GNU AGPL-3.0.
+          © 2026 Kirako SASU. answel is licensed under the GNU AGPL-3.0. Other product names are
+          trademarks of their owners, used only to describe compatibility or to compare; answel is
+          not affiliated with or endorsed by them.
         </p>
       </div>
     </footer>

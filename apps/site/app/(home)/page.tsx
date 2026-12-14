@@ -83,6 +83,27 @@ const mcpTools = [
   "list_saved_replies",
 ];
 
+/*
+ * "Works with": only integrations documented in content/docs, each linked to its page. Names in
+ * text, no brand logos: most of these brands require written permission to show their logo, and
+ * a row mixing the few allowed logos with plain names would be uneven (decision of 2026-12-14).
+ */
+const worksWith = [
+  { name: "Claude", href: "/docs/mcp#claude-code", title: "Claude Code and claude.ai, through the MCP server" },
+  { name: "ChatGPT", href: "/docs/mcp#claudeai-and-chatgpt", title: "ChatGPT, through the MCP server" },
+  { name: "Cursor", href: "/docs/mcp#cursor", title: "Cursor, through the MCP server" },
+  { name: "VS Code", href: "/docs/mcp#vs-code", title: "VS Code, through the MCP server" },
+  { name: "iOS", href: "/docs/sdks/ios", title: "Native iOS SDK in Swift" },
+  { name: "Android", href: "/docs/sdks/android", title: "Native Android SDK in Kotlin" },
+  { name: "React Native", href: "/docs/sdks/react-native", title: "React Native SDK" },
+  { name: "HTML", href: "/docs/quickstart#add-the-script-tag", title: "One script tag on any website" },
+  { name: "React", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a React app" },
+  { name: "Vue", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a Vue app" },
+  { name: "Next.js", href: "/docs/quickstart#in-a-bundled-app-react-vue-nextjs", title: "Widget in a Next.js app" },
+  { name: "OpenAPI 3.1", href: "/docs/api", title: "REST API described in OpenAPI 3.1" },
+  { name: "Standard Webhooks", href: "/docs/webhooks", title: "Webhooks signed with Standard Webhooks" },
+];
+
 const faqItems = [
   {
     q: "What is included in the $29/month plan?",
@@ -410,9 +431,10 @@ export default function HomePage() {
     return i === -1 ? { key: v, detail: "" } : { key: v.slice(0, i + 1), detail: v.slice(i + 2) };
   };
 
+  // OpenAPI and MCP moved to the "Works with" row below, which links each one to its docs.
   const proof = [
     { href: links.github, k: "GNU AGPL-3.0", v: "Exact deployed code on GitHub" },
-    { href: "/docs/api", k: "OpenAPI 3.1 + MCP", v: "Inspect the live schema" },
+    { href: links.status, k: "Live status", v: "App, API, widget and MCP uptime", live: true },
     { href: "/subprocessors", k: "DPA & sub-processors", v: "Published, with an RSS feed" },
     {
       href: "#pricing",
@@ -517,20 +539,44 @@ export default function HomePage() {
         {/* Four facts anyone can check. */}
         <div className="site-container mt-8 md:mt-10">
           <div className="home-proof md:grid-cols-4">
-            {proof.map((p) =>
-              p.href.startsWith("http") ? (
-                <a key={p.k} href={p.href}>
-                  <span className="text-[14px] font-medium text-a-text tabular-nums">{p.k}</span>
+            {proof.map((p) => {
+              const body = (
+                <>
+                  <span className="flex items-center gap-2 text-[14px] font-medium text-a-text tabular-nums">
+                    {"live" in p && (
+                      <i className="size-1.5 rounded-full bg-a-open" aria-hidden="true" />
+                    )}
+                    {p.k}
+                  </span>
                   <span className="text-[13px] text-a-muted">{p.v} →</span>
+                </>
+              );
+              return p.href.startsWith("http") ? (
+                <a key={p.k} href={p.href}>
+                  {body}
                 </a>
               ) : (
                 <Link key={p.k} href={p.href}>
-                  <span className="text-[14px] font-medium text-a-text tabular-nums">{p.k}</span>
-                  <span className="text-[13px] text-a-muted">{p.v} →</span>
+                  {body}
                 </Link>
-              )
-            )}
+              );
+            })}
           </div>
+        </div>
+
+        {/* Works with: names only, each linked to the docs page that proves it (decision of
+            2026-12-14, docs/decisions/2026-12-14-logos-homepage.md). */}
+        <div data-works-with className="site-container mt-8 mb-2 flex flex-col items-center gap-3 md:mt-10">
+          <p className="font-mono text-[11px] tracking-[0.06em] text-a-muted">Works with</p>
+          <ul className="home-works-with" aria-label="Works with">
+            {worksWith.map((w) => (
+              <li key={w.name}>
+                <Link href={w.href} title={w.title}>
+                  {w.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -1118,7 +1164,10 @@ export default function HomePage() {
             ))}{" "}
             Check each vendor&apos;s page for current pricing.
           </p>
-          <TextLink href="/compare">Full comparison →</TextLink>
+          <p className="flex flex-wrap items-center gap-x-2">
+            <span>Switching from Intercom, Crisp or Chatwoot?</span>
+            <TextLink href="/compare">Full comparison →</TextLink>
+          </p>
         </div>
       </section>
 
