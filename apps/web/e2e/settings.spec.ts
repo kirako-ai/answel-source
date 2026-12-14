@@ -17,8 +17,11 @@ async function openSettings(page: import("@playwright/test").Page): Promise<void
   });
 }
 
-function getInviteEmailInput(page: import("@playwright/test").Page) {
-  return page.locator("input[type='email']").first();
+async function openInviteDialog(page: import("@playwright/test").Page): Promise<void> {
+  const trigger = page.getByRole("button", { name: /invite team member/i });
+  await expect(trigger).toBeVisible({ timeout: 15000 });
+  await trigger.click();
+  await expect(page.getByRole("dialog")).toBeVisible({ timeout: 10000 });
 }
 
 async function openTeamMembersSection(page: import("@playwright/test").Page): Promise<void> {
@@ -74,33 +77,28 @@ test.describe("Settings & Team Management", () => {
   test("should show invite team member form", async ({ page }) => {
     await openSettings(page);
     await openTeamMembersSection(page);
-    // Invite form is always visible inline (not behind a button click)
-    // It has "Invite Team Member" text and an email input
-    await expect(page.getByText("Invite Team Member")).toBeVisible({ timeout: 15000 });
-    // Email input is an input[type=email]
-    const emailInput = getInviteEmailInput(page);
-    await expect(emailInput).toBeVisible({ timeout: 5000 });
+    await openInviteDialog(page);
+    await expect(page.getByLabel("Invite emails")).toBeVisible({ timeout: 5000 });
   });
 
   test("should validate email format for invitation", async ({ page }) => {
     await openSettings(page);
     await openTeamMembersSection(page);
-    // The invite email input uses HTML type="email" validation
-    const emailInput = getInviteEmailInput(page);
-    await expect(emailInput).toBeVisible({ timeout: 15000 });
+    await openInviteDialog(page);
+    const emailInput = page.getByLabel("Invite emails");
+    await expect(emailInput).toBeVisible({ timeout: 10000 });
     await emailInput.fill("invalid-email");
-
-    // Validate browser-side email validity for the invitation field
-    const isValid = await emailInput.evaluate((el) => (el as HTMLInputElement).checkValidity());
-    expect(isValid).toBe(false);
+    await page.getByRole("dialog").getByRole("button", { name: /^invite$/i }).click();
+    await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible({ timeout: 10000 });
   });
 
   test("should show role selector for invitations", async ({ page }) => {
     await openSettings(page);
     await openTeamMembersSection(page);
-    // The role selector is a <select> with options Viewer, Agent, Admin
-    const roleSelector = page.locator("select").filter({ hasText: /viewer/i });
-    await expect(roleSelector.first()).toBeVisible({ timeout: 15000 });
+    await openInviteDialog(page);
+    const roleSelector = page.getByLabel("Invite role");
+    await expect(roleSelector).toBeVisible({ timeout: 10000 });
+    await expect(roleSelector).toContainText(/viewer/i);
   });
 
   test("should show authentication settings", async ({ page }) => {

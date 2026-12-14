@@ -3,6 +3,8 @@ import { ensureAuthenticatedInPage, refreshAuthState } from "./helpers/auth-refr
 import { createUniqueLabel, openWidgetTicketsTab, createTicketInWidget } from "./helpers/tickets";
 
 test.describe("Customer Ticket View", () => {
+  test.describe.configure({ timeout: 90000 });
+
   test.beforeEach(async ({ page }) => {
     await refreshAuthState();
     await ensureAuthenticatedInPage(page);

@@ -88,10 +88,21 @@ async function openConversationThread(
 
 type AIFilter = "all" | "ai_handled" | "handoff";
 
+const AI_FILTER_LABELS: Record<AIFilter, string> = {
+  all: "All conversations",
+  ai_handled: "AI handled",
+  handoff: "AI handoff",
+};
+
 async function setAIFilter(page: import("@playwright/test").Page, value: AIFilter): Promise<void> {
-  const select = page.getByTestId("inbox-ai-filter");
-  await select.selectOption(value);
-  await expect(select).toHaveValue(value);
+  const trigger = page.getByTestId("inbox-ai-filter");
+  const label = AI_FILTER_LABELS[value];
+  const current = (await trigger.textContent())?.trim() ?? "";
+  if (current !== label) {
+    await trigger.click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+  }
+  await expect(trigger).toContainText(label);
   await expect(page.getByText("Loading conversations...")).toHaveCount(0, { timeout: 10000 });
 }
 

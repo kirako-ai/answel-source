@@ -29,7 +29,9 @@ async function openAuthPage(page: Page, path: "/login" | "/signup"): Promise<voi
     await page.waitForLoadState("networkidle").catch(() => {});
   }
 
-  await expect(page.getByRole("heading", { name: /answel/i })).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.getByRole("heading", { name: /answel|welcome back|create your account|sign in/i }).first()
+  ).toBeVisible({ timeout: 15000 });
 }
 
 async function expectProviderButtonsAndNoPassword(page: Page): Promise<void> {

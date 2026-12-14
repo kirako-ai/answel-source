@@ -23,8 +23,12 @@ test.describe("Articles Admin", () => {
     expect(ok).toBe(true);
   });
 
-  test("redirects legacy knowledge route to articles", async ({ page }) => {
-    await openArticles(page, "/knowledge");
+  test("opens the unified knowledge hub", async ({ page }) => {
+    await gotoWithAuthRecovery(page, "/knowledge");
+    await expect(page).toHaveURL(/\/knowledge(?:\/|$|\?)/, { timeout: 15000 });
+    await expect(page.getByRole("heading", { name: /knowledge/i }).first()).toBeVisible({
+      timeout: 10000,
+    });
   });
 
   test("shows the current article management surface", async ({ page }) => {

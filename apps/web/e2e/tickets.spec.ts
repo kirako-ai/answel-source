@@ -24,7 +24,9 @@ test.describe("Tickets", () => {
 
   test("should display tickets page", async ({ page }) => {
     await gotoWithAuthRecovery(page, "/tickets");
-    await expect(page.getByRole("heading", { name: /tickets/i })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /tickets/i }).first()).toBeVisible({
+      timeout: 10000,
+    });
   });
 
   test("should show empty state when search has no matches", async ({ page }) => {
@@ -55,10 +57,13 @@ test.describe("Tickets", () => {
 
     const statusFilter = await getStatusFilter(page);
 
-    await statusFilter.selectOption("submitted");
-    await expect(statusFilter).toHaveValue("submitted");
-    await statusFilter.selectOption("all");
-    await expect(statusFilter).toHaveValue("all");
+    await statusFilter.click();
+    await page.getByRole("option", { name: /submitted/i }).click();
+    await expect(statusFilter).toContainText(/submitted/i);
+
+    await statusFilter.click();
+    await page.getByRole("option", { name: /all status/i }).click();
+    await expect(statusFilter).toContainText(/all status/i);
   });
 
   test("should navigate to ticket detail page", async ({ page }) => {
@@ -83,13 +88,11 @@ test.describe("Tickets", () => {
     await createTicketFromModal(page, subject, "Testing status update");
     await openTicketDetailBySubject(page, subject);
 
-    const statusSelect = page
-      .locator("label", { hasText: /^Status$/ })
-      .first()
-      .locator("xpath=..//select");
+    const statusSelect = page.getByTestId("ticket-status-select");
     await expect(statusSelect).toBeVisible({ timeout: 5000 });
-    await statusSelect.selectOption("in_progress");
-    await expect(statusSelect).toHaveValue("in_progress", { timeout: 5000 });
+    await statusSelect.click();
+    await page.getByRole("option", { name: /in progress/i }).click();
+    await expect(statusSelect).toContainText(/in progress/i, { timeout: 5000 });
   });
 
   test("should resolve ticket", async ({ page }) => {
@@ -99,12 +102,10 @@ test.describe("Tickets", () => {
     await createTicketFromModal(page, subject, "Testing ticket resolution");
     await openTicketDetailBySubject(page, subject);
 
-    const statusSelect = page
-      .locator("label", { hasText: /^Status$/ })
-      .first()
-      .locator("xpath=..//select");
+    const statusSelect = page.getByTestId("ticket-status-select");
     await expect(statusSelect).toBeVisible({ timeout: 5000 });
-    await statusSelect.selectOption("resolved");
-    await expect(statusSelect).toHaveValue("resolved", { timeout: 5000 });
+    await statusSelect.click();
+    await page.getByRole("option", { name: /^resolved$/i }).click();
+    await expect(statusSelect).toContainText(/resolved/i, { timeout: 5000 });
   });
 });

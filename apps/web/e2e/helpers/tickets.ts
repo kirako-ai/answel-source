@@ -77,11 +77,10 @@ export async function createTicketFromModal(
   await expect(descriptionInput).toBeVisible({ timeout: 5000 });
   await descriptionInput.fill(description);
 
-  const prioritySelect = page.locator(".fixed select, [role='dialog'] select").first();
-  await expect(prioritySelect).toBeVisible({ timeout: 5000 });
-  await prioritySelect.selectOption({ label: "High" }).catch(async () => {
-    await prioritySelect.selectOption("high");
-  });
+  const priorityTrigger = page.locator("#new-ticket-priority");
+  await expect(priorityTrigger).toBeVisible({ timeout: 5000 });
+  await priorityTrigger.click();
+  await page.getByRole("option", { name: /^high$/i }).click();
 
   const modalHeading = page.getByRole("heading", { name: /create (new )?ticket/i });
   await page.getByRole("button", { name: /create ticket/i }).click();
@@ -132,12 +131,12 @@ export async function openTicketFormEditor(page: Page): Promise<void> {
 }
 
 export async function getStatusFilter(page: Page): Promise<Locator> {
-  let statusFilter = page.locator("select").first();
+  let statusFilter = page.getByTestId("tickets-status-filter");
   let hasStatusFilter = await statusFilter.isVisible({ timeout: 5000 }).catch(() => false);
 
   if (!hasStatusFilter) {
     await ensureTicketsPageReady(page);
-    statusFilter = page.locator("select").first();
+    statusFilter = page.getByTestId("tickets-status-filter");
     hasStatusFilter = await statusFilter.isVisible({ timeout: 10000 }).catch(() => false);
   }
 

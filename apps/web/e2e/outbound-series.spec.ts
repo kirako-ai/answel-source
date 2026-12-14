@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 async function openSeriesTab(page: Page) {
   await gotoWithAuthRecovery(page, "/campaigns");
 
-  const seriesTabButton = page.getByRole("button", { name: /^series\b/i }).first();
+  const seriesTabButton = page.getByRole("tab", { name: /^series\b/i }).first();
   await expect(seriesTabButton).toBeVisible({ timeout: 10000 });
   await seriesTabButton.click();
 

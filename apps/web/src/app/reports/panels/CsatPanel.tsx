@@ -111,6 +111,7 @@ export function CsatPanel({
       <ReportPageHeader
         title="CSAT"
         description="Customer satisfaction scores and response distribution"
+        testId="csat-report-heading"
         period={period}
         onPeriodChange={onPeriodChange}
         actions={

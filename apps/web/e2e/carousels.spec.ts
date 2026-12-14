@@ -41,7 +41,7 @@ async function openCarouselsTab(page: Page): Promise<void> {
       continue;
     }
 
-    const carouselsTab = page.getByRole("button", { name: /^carousels/i }).first();
+    const carouselsTab = page.getByRole("tab", { name: /^carousels/i }).first();
     if (!(await carouselsTab.isVisible({ timeout: 8000 }).catch(() => false))) {
       await page.waitForTimeout(400);
       continue;

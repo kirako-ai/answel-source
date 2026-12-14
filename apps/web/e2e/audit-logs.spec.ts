@@ -49,13 +49,13 @@ async function openAuditLogsTable(page: import("@playwright/test").Page): Promis
     }
 
     const alreadyVisible = await page
-      .locator("tbody tr")
+      .locator("tbody tr[aria-selected]")
       .first()
-      .isVisible({ timeout: 2000 })
+      .isVisible({ timeout: 4000 })
       .catch(() => false);
     if (!alreadyVisible) {
       const viewLogsButton = page.getByRole("button", { name: /view logs|show logs/i }).first();
-      if (await viewLogsButton.isVisible({ timeout: 5000 }).catch(() => false)) {
+      if (await viewLogsButton.isVisible({ timeout: 3000 }).catch(() => false)) {
         await viewLogsButton.click();
       }
     }
@@ -77,7 +77,7 @@ async function openAuditLogsTable(page: import("@playwright/test").Page): Promis
     }
 
     const hasRows = await page
-      .locator("tbody tr")
+      .locator("tbody tr[aria-selected]")
       .first()
       .isVisible({ timeout: 12000 })
       .catch(() => false);
@@ -88,7 +88,7 @@ async function openAuditLogsTable(page: import("@playwright/test").Page): Promis
     await page.waitForTimeout(600);
   }
 
-  await expect(page.locator("tbody tr").first()).toBeVisible({ timeout: 25000 });
+  await expect(page.locator("tbody tr[aria-selected]").first()).toBeVisible({ timeout: 25000 });
 }
 
 test.describe.serial("Web Admin - Audit Logs", () => {
@@ -131,9 +131,11 @@ test.describe.serial("Web Admin - Audit Logs", () => {
 
     await openAuditLogsTable(page);
 
-    const firstDataRow = page.locator("tbody tr").first();
-    await expect(firstDataRow).toBeVisible({ timeout: 15000 });
-    await firstDataRow.click();
+    await page.getByPlaceholder(/resource id/i).fill(marker);
+
+    const matchingRow = page.locator("tbody tr[aria-selected]").first();
+    await expect(matchingRow).toBeVisible({ timeout: 15000 });
+    await matchingRow.click();
 
     await expect(page.getByText(/event details/i)).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(/allowedOrigins/i)).toBeVisible({ timeout: 5000 });

@@ -28,8 +28,8 @@ test.describe("Web Admin - Reports & Analytics", () => {
   test("should allow date range selection", async ({ page }) => {
     await gotoWithAuthRecovery(page, "/reports");
 
-    // Date range buttons: "7 Days", "30 Days", "90 Days"
-    const sevenDays = page.getByRole("button", { name: "7 Days" });
+    // Date range radio buttons: "7 Days", "30 Days", "90 Days"
+    const sevenDays = page.getByRole("radio", { name: /7 days/i });
     await expect(sevenDays).toBeVisible({ timeout: 15000 });
 
     // Click 7 Days

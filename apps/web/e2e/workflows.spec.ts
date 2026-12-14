@@ -7,7 +7,7 @@ import {
 
 async function openSettingsReady(page: import("@playwright/test").Page): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    await gotoWithAuthRecovery(page, "/ai-agent?tab=automation");
+    await gotoWithAuthRecovery(page, "/ai-agent?tab=rules");
 
     const saveButton = page.getByRole("button", { name: /save automation settings/i });
     const ready = await saveButton.isVisible({ timeout: 8000 }).catch(() => false);
