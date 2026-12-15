@@ -161,15 +161,20 @@ export function SurveyOverlay({
     }
   };
 
-  const handleDismiss = async () => {
-    await recordImpression({
-      surveyId: survey._id,
-      visitorId,
-      sessionId,
-      sessionToken,
-      action: "dismissed",
-    });
+  const handleDismiss = () => {
+    // Close first: a slow, hanging or failing mutation must never keep a dismissed survey on screen (#411)
     onDismiss();
+    void Promise.resolve(
+      recordImpression({
+        surveyId: survey._id,
+        visitorId,
+        sessionId,
+        sessionToken,
+        action: "dismissed",
+      })
+    ).catch((error) => {
+      console.error("Failed to record survey dismissal:", error);
+    });
   };
 
   const canProceed = !currentQuestion?.required || answers[currentQuestion.id] !== undefined;
