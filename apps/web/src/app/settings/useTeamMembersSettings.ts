@@ -71,6 +71,15 @@ export function paidSeatWarning(billing: BillingStatus | undefined): string | nu
   if (members + pendingInvitations < included) return null;
   const price = seatPrice(billing.currency);
   const subscribed = billing.status === "active" || billing.status === "past_due";
+  if (subscribed && billing.subscriptionTrialing) {
+    // Seats added during the Stripe trial are not prorated (proration_behavior "none"): they are
+    // billed in full with the first payment, at the end of the trial
+    const firstPayment =
+      billing.currentPeriodEnd !== null
+        ? `on ${new Date(billing.currentPeriodEnd).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`
+        : "when the trial ends";
+    return `Your plan includes ${included} seats and they are all taken. When this person joins, a seat is added to your subscription at ${price}, excluding taxes. Your subscription is still in its free trial: nothing is charged now, and the seat is billed with the first payment ${firstPayment}. Removing the member before then removes the seat at no cost.`;
+  }
   return subscribed
     ? `Your plan includes ${included} seats and they are all taken. When this person joins, a seat is added to your subscription at ${price}, excluding taxes. The rest of the current period is charged right away, prorated. Removing a member later removes the seat, without refund for the current period.`
     : `Your plan includes ${included} seats and they are all taken. When you subscribe, each member beyond ${included} is billed ${price}, excluding taxes.`;

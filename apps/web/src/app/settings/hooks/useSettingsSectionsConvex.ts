@@ -330,6 +330,8 @@ export type BillingStatus = {
   billingInterval: BillingInterval | null;
   currency: string | null;
   currentPeriodEnd: number | null;
+  // Paid subscription still in the free days kept from the trial: first charge at currentPeriodEnd
+  subscriptionTrialing: boolean;
   cancelAtPeriodEnd: boolean;
   hasBillingAccount: boolean;
   readOnlySince: number | null;

@@ -13,6 +13,7 @@ function billing(overrides: Partial<BillingStatus>): BillingStatus {
     billingInterval: "month",
     currency: "eur",
     currentPeriodEnd: null,
+    subscriptionTrialing: false,
     cancelAtPeriodEnd: false,
     hasBillingAccount: true,
     readOnlySince: null,
@@ -36,6 +37,19 @@ describe("paidSeatWarning", () => {
     );
     expect(warning).toContain("9 € per month");
     expect(warning).toContain("prorated");
+  });
+
+  it("announces no charge before the end of a subscription's trial", () => {
+    const warning = paidSeatWarning(
+      billing({
+        subscriptionTrialing: true,
+        currentPeriodEnd: Date.UTC(2026, 11, 23, 12),
+        seats: { members: 3, pendingInvitations: 0, included: 3, paid: 0 },
+      })
+    );
+    expect(warning).toContain("nothing is charged now");
+    expect(warning).toContain("first payment on December 23, 2026");
+    expect(warning).not.toContain("prorated");
   });
 
   it("explains the seat is billed at subscription during the trial", () => {

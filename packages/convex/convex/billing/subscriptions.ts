@@ -45,6 +45,9 @@ export type BillingStatus = {
   billingInterval: BillingInterval | null;
   currency: string | null;
   currentPeriodEnd: number | null;
+  // The paid subscription is still in the free days kept from the trial (Stripe `trialing`):
+  // nothing is charged before `currentPeriodEnd`, the end of that trial
+  subscriptionTrialing: boolean;
   cancelAtPeriodEnd: boolean;
   hasBillingAccount: boolean;
   readOnlySince: number | null;
@@ -96,6 +99,8 @@ export const getBillingStatus = authQuery({
       billingInterval: subscription?.billingInterval ?? null,
       currency: subscription?.currency ?? null,
       currentPeriodEnd: subscription?.currentPeriodEnd ?? null,
+      subscriptionTrialing:
+        subscription?.status === "active" && subscription.stripeSubscriptionStatus === "trialing",
       cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
       hasBillingAccount: Boolean(subscription?.stripeCustomerId),
       readOnlySince: subscription?.readOnlySince ?? null,
