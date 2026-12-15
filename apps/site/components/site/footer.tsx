@@ -47,7 +47,7 @@ export function SiteFooter() {
       <div className="site-container flex flex-col gap-12 py-14 text-sm md:flex-row md:items-start md:justify-between md:gap-16">
         <div className="flex max-w-xs flex-col gap-3">
           <Logo className="h-5 self-start" />
-          <p className="text-a-muted">Kirako SASU, Paris.</p>
+          <p className="text-a-muted">Kirako, Paris.</p>
           <div className="mt-2 self-start">
             <ThemeToggle />
           </div>
@@ -71,7 +71,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-a-line">
         <p className="site-container py-6 text-xs text-a-muted">
-          © 2026 Kirako SASU. answel is licensed under the GNU AGPL-3.0. Other product names and
+          © 2026 Kirako. answel is licensed under the GNU AGPL-3.0. Other product names and
           logos are trademarks of their owners, used only to describe compatibility or to compare; answel is
           not affiliated with or endorsed by them.
         </p>

@@ -154,7 +154,7 @@ export default function SecurityPage() {
           <TrustCard id="privacy" label="03 · Privacy" title="Privacy and GDPR">
             <Facts
               items={[
-                "answel is made by Kirako SASU, in Paris, France.",
+                "answel is made by Kirako, in Paris, France.",
                 "Export a visitor's data, or your whole workspace, as JSON from the app. Delete a visitor, or your whole workspace, at any time.",
                 "Without a subscription, a workspace becomes read-only and is deleted 90 days later.",
                 "The service is hosted in the United States. Transfers of personal data are covered by the data processing agreement.",

@@ -42,7 +42,6 @@ export type EmailBlock =
 export type RenderedEmail = { subject: string; html: string; text: string };
 
 const MARK_URL = "https://answel.com/email/mark.png";
-const LEGAL_LINE = "Kirako SASU, 47 rue Vivienne, 75002 Paris, France";
 
 const SANS =
   "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -308,7 +307,7 @@ export function renderMemberEmail(email: MemberEmail): RenderedEmail {
   };
   const footerLines = [
     ...email.footer,
-    [{ link: "answel.com", href: "https://answel.com" }, ` · ${LEGAL_LINE}`] as Inline[],
+    [{ link: "answel.com", href: "https://answel.com" }] as Inline[],
   ]
     .map(
       (line, index, all) =>
@@ -359,7 +358,7 @@ ${preheaderHtml(email.preheader)}
     "",
     "--",
     ...email.footer.map(richText),
-    `answel.com · ${LEGAL_LINE}`,
+    "answel.com",
   ].join("\n");
 
   return { subject: email.subject, html, text };

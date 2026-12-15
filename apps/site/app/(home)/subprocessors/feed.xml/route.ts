@@ -53,7 +53,7 @@ export function GET() {
     <title>answel Sub-processors</title>
     <link>${escapeXml(pageUrl)}</link>
     <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />
-    <description>Updates to the list of sub-processors used by answel (Kirako SASU).</description>
+    <description>Updates to the list of sub-processors used by answel (Kirako).</description>
     <language>en</language>
     <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>
 ${items}

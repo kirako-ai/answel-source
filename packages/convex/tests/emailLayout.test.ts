@@ -70,7 +70,8 @@ describe("member layout (direction A)", () => {
     expect(email.text).toContain("Price: 19 (instead of 29)");
     expect(email.text).toContain("Open: https://app.example.com/x?a=1&b=2");
     expect(email.text).toContain("Settings (https://app.example.com/settings)");
-    expect(email.text).toContain("Kirako SASU");
+    expect(email.text).toContain("answel.com");
+    expect(email.text).not.toContain("rue Vivienne");
     expect(email.text).not.toContain("<td");
   });
 
@@ -173,7 +174,7 @@ describe("every member e-mail uses the layout and has a text version", () => {
   it.each(Object.entries(emails))("%s", (_name, email) => {
     expect(email.subject.length).toBeGreaterThan(0);
     expect(email.html).toContain('bgcolor="#050506"');
-    expect(email.html).toContain("Kirako SASU");
+    expect(email.html).not.toContain("rue Vivienne");
     // The old copied layout is gone
     expect(email.html).not.toContain("max-width: 480px");
     expect(email.text.length).toBeGreaterThan(40);

@@ -124,7 +124,7 @@ const faqItems = [
   },
   {
     q: "Where is data hosted and how is GDPR handled?",
-    a: "answel is built and operated by Kirako SASU in Paris, France. We publish a Data Processing Agreement with international transfer safeguards, a public sub-processors list with an RSS feed, and self-service JSON export and deletion for any visitor or workspace. Filtered error reports are stored in the European Union.",
+    a: "answel is built and operated by Kirako in Paris, France. We publish a Data Processing Agreement with international transfer safeguards, a public sub-processors list with an RSS feed, and self-service JSON export and deletion for any visitor or workspace. Filtered error reports are stored in the European Union.",
   },
 ];
 
@@ -140,7 +140,7 @@ const softwareJsonLd = {
   license: "https://www.gnu.org/licenses/agpl-3.0.html",
   publisher: {
     "@type": "Organization",
-    name: "Kirako SASU",
+    name: "Kirako",
     url: siteUrl,
   },
   offers: {
@@ -740,7 +740,7 @@ export default function HomePage() {
         <div className="home-reveal mt-10 grid gap-x-10 gap-y-3 text-[14px] text-a-muted md:grid-cols-2 lg:grid-cols-3">
           {[
             "Every production deployment is published on GitHub under the GNU AGPL-3.0, linked from the app and the widget.",
-            "Operated by Kirako SASU (Paris, France), with a published Data Processing Agreement covering international transfers.",
+            "Operated by Kirako (Paris, France), with a published Data Processing Agreement covering international transfers.",
             "Managed cloud infrastructure with live uptime monitoring on status.answel.com and full transparency on /subprocessors.",
             "A public sub-processors page with an RSS feed. Error reports are stripped of visitor data and stored in the EU.",
             "Prefer full control? Self-host the published code on your own infrastructure, with no feature lock-in.",
