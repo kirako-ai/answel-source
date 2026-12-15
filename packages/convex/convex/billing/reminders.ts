@@ -162,7 +162,7 @@ export const sendAIUsageAlert = internalAction({
       args.kind,
       context.workspaceName,
       AI_LOW_CREDIT_THRESHOLD,
-      `${baseUrl}/settings?section=ai-agent`
+      `${baseUrl}/ai-agent?tab=support`
     );
     let sent = 0;
     for (const recipient of context.recipients) {

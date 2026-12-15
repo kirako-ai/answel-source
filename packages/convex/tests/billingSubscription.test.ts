@@ -1035,6 +1035,8 @@ describe("prepaid packs of AI replies (#49)", () => {
     expect(body.get("currency")).toBe("usd");
     expect(body.get("line_items[0][price]")).toBe("price_pack_5000");
     expect(body.get("metadata[answelAIPack]")).toBe("5000");
+    // Back to the AI Agent hub, where the pack offer and its confirmation are shown
+    expect(body.get("success_url")).toContain("/ai-agent?tab=support&pack=success");
   });
 
   it("refuses an agent without the billing permission", async () => {

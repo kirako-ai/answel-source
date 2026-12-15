@@ -278,7 +278,8 @@ export const createAIPackCheckoutSession = authAction({
       priceId,
       metadataKey: STRIPE_AI_PACK_METADATA_KEY,
       packKey: pack.key,
-      returnUrl: (checkout) => `${baseUrl}/settings?section=ai-agent&pack=${checkout}`,
+      // The pack offer lives in the AI Agent hub, Support agent tab, since the Terminal 2.0 redesign
+      returnUrl: (checkout) => `${baseUrl}/ai-agent?tab=support&pack=${checkout}`,
     });
   },
 });
