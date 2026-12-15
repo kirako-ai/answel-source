@@ -19,7 +19,7 @@ const included = [
   "AI agent for users and visitors",
   "Automatic translation",
   "REST API, webhooks, MCP",
-  "iOS and Android apps",
+  "iOS and Android apps (coming soon)",
 ];
 
 const replaces = [

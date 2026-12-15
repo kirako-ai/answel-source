@@ -35,7 +35,7 @@ export const productAreas: ProductArea[] = [
       "Assign conversations, snooze them, close them in bulk.",
       "Internal notes and @mentions between teammates.",
       "Search across every conversation.",
-      "Web app, plus iOS and Android apps with push notifications.",
+      "Web app today, iOS and Android apps with push notifications coming soon.",
     ],
   },
   {

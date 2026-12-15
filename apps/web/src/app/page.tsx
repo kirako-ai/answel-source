@@ -88,7 +88,7 @@ export default function Home() {
             <CardHeader>
               <Users className="h-8 w-8 text-primary mb-2" />
               <CardTitle>Mobile Apps</CardTitle>
-              <CardDescription>iOS and Android support</CardDescription>
+              <CardDescription>iOS and Android, coming soon</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">

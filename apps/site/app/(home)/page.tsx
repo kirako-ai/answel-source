@@ -103,7 +103,7 @@ const worksWith: { name: string; href: string; title: string; mark: BrandMark }[
 const faqItems = [
   {
     q: "What is included in the plan?",
-    a: `Everything answel builds: chat widget, shared email and chat inbox, AI support and visitor agent, help center on your custom domain, tickets, product tours, tooltips, checklists, surveys, in-app messages, email campaigns and series, iOS and Android admin apps, native mobile SDKs, REST API, webhooks and the MCP server. Each workspace includes ${pricing.includedSeats} seats, ${formatCount(pricing.includedAiReplies)} AI replies a month and ${formatCount(pricing.includedCampaignEmails)} campaign emails a month. Founder price is $${pricing.founder.month}/month (instead of $${pricing.plan.month}) until ${pricing.founder.endsAtLabel}.`,
+    a: `Everything answel builds: chat widget, shared email and chat inbox, AI support and visitor agent, help center on your custom domain, tickets, product tours, tooltips, checklists, surveys, in-app messages, email campaigns and series, native mobile SDKs, and soon the iOS and Android admin apps, REST API, webhooks and the MCP server. Each workspace includes ${pricing.includedSeats} seats, ${formatCount(pricing.includedAiReplies)} AI replies a month and ${formatCount(pricing.includedCampaignEmails)} campaign emails a month. Founder price is $${pricing.founder.month}/month (instead of $${pricing.plan.month}) until ${pricing.founder.endsAtLabel}.`,
   },
   {
     q: "How does the 14-day free trial work?",
@@ -395,7 +395,7 @@ export default function HomePage() {
               {
                 n: "03",
                 title: "One inbox for chat, email & tickets",
-                text: "Connect support@yourdomain.com and handle live chats, emails and bug tickets together from your browser or mobile app.",
+                text: "Connect support@yourdomain.com and handle live chats, emails and bug tickets together from your browser.",
               },
               {
                 n: "04",
@@ -661,7 +661,7 @@ export default function HomePage() {
           <div className="flex min-w-0 flex-col gap-8">
             <SectionHead
               title="Answer from your phone. Ship native messaging."
-              intro="The answel admin app for iOS and Android keeps support moving, with push notifications sent directly through APNs and FCM. In your own apps, the Swift, Kotlin and React Native SDKs render the messenger, AI agent, tickets and help center natively, identify users with HMAC and track custom events."
+              intro="The answel admin app for iOS and Android is coming soon to the App Store and Google Play, with push notifications sent directly through APNs and FCM. In your own apps, available today, the Swift, Kotlin and React Native SDKs render the messenger, AI agent, tickets and help center natively, identify users with HMAC and track custom events."
             />
             <div className="home-reveal min-w-0">
               <CodeTabs

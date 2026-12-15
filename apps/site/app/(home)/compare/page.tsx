@@ -186,10 +186,10 @@ export default function ComparePage() {
           label="Feature-by-feature"
           title={
             <>
-              56 features. All included at <PromoPrice suffix="/month" />.
+              56 features in one plan at <PromoPrice suffix="/month" />.
             </>
           }
-          intro="Filter by category, search any capability, or toggle only the differences where answel includes what others gate behind higher tiers, add-ons, or leave out."
+          intro="Filter by category, search any capability, or toggle only the differences where answel includes what others gate behind higher tiers, add-ons, or leave out. The iOS and Android admin apps are coming soon."
         />
         <CompareMatrix />
       </section>
