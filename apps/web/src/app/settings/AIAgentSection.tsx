@@ -34,7 +34,7 @@ import { getErrorMessage } from "@answel/web-shared";
 import { DEFAULT_WIDGET_LANGUAGE, WIDGET_LANGUAGES, type WidgetLanguage } from "@answel/types";
 import { AgentMasterCard } from "@/app/ai-agent/AgentMasterCard";
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
-import { formatShortDate } from "@/lib/formatDate";
+import { formatMediumDate, formatShortDate } from "@/lib/formatDate";
 import { countryOptions } from "./BillingSettingsSection";
 import { useAIAgentSectionConvex, type AIReplyPackOffer } from "./hooks/useSettingsSectionsConvex";
 
@@ -339,7 +339,7 @@ export function AIAgentSection({
             <p className="text-[13px] leading-5 text-muted-foreground">
               Resets on {formatUsageDate(aiUsage.periodEnd)}.
               {aiUsage.packCredits > 0 && aiUsage.packCreditsExpireAt !== null
-                ? ` ${aiUsage.packCredits.toLocaleString("en-US")} prepaid replies left, the first ones expire on ${formatUsageDate(aiUsage.packCreditsExpireAt)}.`
+                ? ` ${aiUsage.packCredits.toLocaleString("en-US")} prepaid replies left, the first ones expire on ${formatMediumDate(aiUsage.packCreditsExpireAt)}.`
                 : aiUsage.available === null
                   ? ""
                   : ` Beyond ${aiUsage.included}, new conversations go to your team unless you buy a pack of replies.`}
