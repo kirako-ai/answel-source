@@ -1142,19 +1142,7 @@ html:not(.dark) .home-faq details:last-child {
   }
 }
 
-/* Founder offer design directions (#406, /preview/founder only). */
-.founder-a-term {
-  background-image: linear-gradient(180deg, color-mix(in srgb, var(--answel-surface-2) 70%, transparent), var(--answel-surface));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-}
-.founder-a-cursor {
-  animation: founder-blink 1.1s steps(1) infinite;
-}
-@keyframes founder-blink {
-  50% {
-    opacity: 0;
-  }
-}
+/* Founder offer, direction B "Big clock" (#406, /founder). */
 .founder-b-hero {
   background:
     radial-gradient(60% 55% at 50% 0%, color-mix(in srgb, var(--answel-accent) 22%, transparent), transparent 70%),
@@ -1180,9 +1168,4 @@ html:not(.dark) .home-faq details:last-child {
 }
 .founder-b-cta {
   box-shadow: 0 0 32px -6px color-mix(in srgb, var(--answel-accent) 70%, transparent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .founder-a-cursor {
-    animation: none;
-  }
 }

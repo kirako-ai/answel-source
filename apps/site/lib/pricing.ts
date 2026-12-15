@@ -41,8 +41,21 @@ export function formatCount(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-export const FOUNDER_OFFER_ENDS_AT_MS = Date.parse(`${pricing.founder.endsAt}T23:59:59Z`);
+/*
+ * End of the founder offer, exclusive: open while now < 2027-01-01T00:00:00Z, the same instant as
+ * FOUNDER_OFFER_ENDS_AT in packages/convex/convex/billing/config.ts. Every countdown, strip and
+ * bar of the site targets it and disappears once it is reached.
+ */
+export const FOUNDER_OFFER_DEADLINE_MS = Date.parse(`${pricing.founder.endsAt}T00:00:00Z`) + 86_400_000;
 
 export function isFounderOfferOpen(now: number = Date.now()): boolean {
-  return now <= FOUNDER_OFFER_ENDS_AT_MS;
+  return now < FOUNDER_OFFER_DEADLINE_MS;
 }
+
+/*
+ * How the regular price is shown next to the founder price (#406). $29 has never been charged, so
+ * by default it reads as the price from January 1 ("$29 from Jan 1") rather than a struck-through
+ * former price. Set to "strike" to go back to a small struck-through $29 everywhere.
+ */
+export const REFERENCE_PRICE_STYLE: "from-date" | "strike" = "from-date";
+export const REFERENCE_PRICE_FROM = "Jan 1";

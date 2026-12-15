@@ -6,6 +6,7 @@ import { links } from "@/lib/shared";
 import { Check } from "./section";
 import { FounderSpots, useFounderOffer } from "./founder-spots";
 import { PromoPrice } from "./promo-price";
+import { ReferenceNote } from "./reference-price";
 
 const included = [
   `${pricing.includedSeats} seats included`,
@@ -237,12 +238,23 @@ export function PricingPlans() {
             <span className="text-a-muted">/ {per}, excl. tax</span>
           </p>
           {founderOpen && (
+            <ReferenceNote
+              amount={pricing.plan[period]}
+              founderAmount={pricing.founder[period]}
+              currency={currency}
+              per={`/${perShort}`}
+            />
+          )}
+          {founderOpen && (
             <p className="text-sm leading-relaxed text-a-muted">
               Start your {pricing.trialDays}-day free trial with no card. Subscribe on or before{" "}
               {pricing.founder.endsAtLabel} to lock {fmt(pricing.founder[period])}/{per} instead of{" "}
               {fmt(pricing.plan[period])}/{per} — {fmt(0)} is charged until your trial ends, and
               you keep the Founder rate for as long as your subscription stays active. Applies to
-              the plan, not to add-ons.
+              the plan, not to add-ons.{" "}
+              <Link href="/founder" className="site-link text-a-accent underline underline-offset-2">
+                See the founder offer
+              </Link>
             </p>
           )}
           <div className="flex flex-col gap-3">

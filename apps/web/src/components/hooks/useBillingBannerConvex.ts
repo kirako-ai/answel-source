@@ -15,6 +15,8 @@ export type BillingBannerStatus = {
   canManage?: boolean;
   readOnlySince: number | null;
   dataDeletionAt: number | null;
+  trialEndsAt?: number | null;
+  currency?: string | null;
   founder?: {
     current: boolean;
     atCheckout: boolean;

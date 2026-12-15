@@ -1,18 +1,10 @@
 # Offre fondateur : deux directions de conversion (#406)
 
-Phase 1 de l'issue #406 : propositions à valider par Gauthier avant toute mise en ligne. Rien n'est visible des visiteurs ni des clients : le site n'a qu'une route d'aperçu non liée, et l'app une page d'aperçu réservée aux propriétaires et administrateurs.
+Phase 2, en ligne : Gauthier a retenu la direction B "Big clock" partout, avec "$29 from Jan 1" au lieu du prix barré (`docs/decisions/2026-12-15-offre-fondateur-big-clock.md`). Les routes d'aperçu et la direction A ont été retirées du code. Captures de la version en ligne, figées au 15/12/2026 12:00 UTC : [`live/`](live/).
+
+Ce qui suit est la proposition de la phase 1, gardée pour l'historique.
 
 Rappel de l'offre (décisions du 2026-12-14 et du 2026-12-15) : 19 au lieu de 29 par mois (190 au lieu de 290 par an), même montant en euros et en dollars hors taxes, conservé tant que l'abonnement reste actif, ouvert à toute souscription jusqu'au 31/12/2026 23:59 UTC. Pendant l'essai, s'abonner verrouille le prix sans débit avant la fin de l'essai (s'il reste plus de 48 h).
-
-## Où regarder
-
-Une fois la PR fusionnée et le site redéployé :
-
-- Site, direction A : https://answel.com/preview/founder?v=a
-- Site, direction B : https://answel.com/preview/founder?v=b
-- App (connecté comme propriétaire ou admin) : https://app.answel.com/design-preview/founder-offer?v=a et `?v=b`, avec les boutons pour ouvrir l'écran aux trois moments clés.
-
-Paramètres utiles : `now=2026-12-30T22:00:00Z` fige l'horloge, `now=2027-01-01T00:00:00Z` montre l'état après la date limite (bandeau, barre et fenêtre disparaissent, la page passe à un bouton neutre). Dans l'app, `modal=daily|first_reply|trial_3_days` ouvre l'écran.
 
 Les captures ci-dessous sont figées au 15/12/2026 12:00 UTC (16 j 12 h restants).
 

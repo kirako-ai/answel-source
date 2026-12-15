@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { FOUNDER_OFFER_DEADLINE_MS as FOUNDER_ENDS_AT_UTC } from "@/lib/pricing";
 
 /*
  * Founder offer status, read in the browser from the public Convex query
@@ -11,7 +12,6 @@ interface FounderOffer {
   endsAt: number;
 }
 
-const FOUNDER_ENDS_AT_UTC = Date.UTC(2027, 0, 1);
 const convexUrl = process.env.NEXT_PUBLIC_ANSWEL_CONVEX_URL;
 
 export function useFounderOffer(): FounderOffer | null {

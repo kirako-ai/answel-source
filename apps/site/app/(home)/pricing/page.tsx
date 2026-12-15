@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/site-link";
 import { HomeEffects } from "@/components/site/home-interactive";
 import { PricingPlans } from "@/components/site/pricing-plans";
+import { FounderBar } from "@/components/site/founder/founder-bar";
 import { Check } from "@/components/site/section";
 import { formatCount, pricing } from "@/lib/pricing";
 import { links } from "@/lib/shared";
@@ -128,6 +129,7 @@ export default function PricingPage() {
           </div>
         </div>
       </section>
+      <FounderBar />
     </div>
   );
 }

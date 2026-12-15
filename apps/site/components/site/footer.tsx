@@ -1,5 +1,6 @@
 import { SiteLink as Link } from "@/components/site/site-link";
 import { links } from "@/lib/shared";
+import { isFounderOfferOpen } from "@/lib/pricing";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -9,6 +10,8 @@ const columns = [
     items: [
       { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },
+      // Listed while the founder offer is open at build time (#406)
+      ...(isFounderOfferOpen() ? [{ href: "/founder", label: "Founder price" }] : []),
       { href: "/compare", label: "Compare" },
       { href: "/docs/mcp", label: "MCP Server" },
       { href: "/docs/api", label: "REST API" },

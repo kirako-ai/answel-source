@@ -6,6 +6,10 @@ import type { BillingBannerStatus } from "../hooks/useBillingBannerConvex";
 
 const billingRef: { current: BillingBannerStatus | undefined } = { current: undefined };
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 vi.mock("../hooks/useBillingBannerConvex", () => ({
   useBillingBannerConvex: () => billingRef.current,
 }));
@@ -99,43 +103,16 @@ describe("getBillingBannerContent", () => {
     ).toBeNull();
   });
 
-  it("reminds trialing admins about the Founder price deadline while open", () => {
-    const endsAt = Date.UTC(2027, 0, 1, 0, 0, 0);
-    const content = getBillingBannerContent(
-      status({
-        status: "trialing",
-        access: "full",
-        canManage: true,
-        founder: { current: false, atCheckout: true, endsAt },
-      }),
-      NOW
-    );
-    expect(content?.kind).toBe("trial_founder_promo");
-    expect(content?.message).toContain("December 31, 2026");
-    expect(content?.message).toContain("$0 charged until your free trial ends");
-    expect(content?.linkLabel).toBe("Lock Founder price");
-
-    // Hidden for non-admins or after deadline
-    expect(
-      getBillingBannerContent(
-        status({
-          status: "trialing",
-          access: "full",
-          canManage: false,
-          founder: { current: false, atCheckout: true, endsAt },
-        }),
-        NOW
-      )
-    ).toBeNull();
+  it("leaves the founder offer to its own banner", () => {
     expect(
       getBillingBannerContent(
         status({
           status: "trialing",
           access: "full",
           canManage: true,
-          founder: { current: false, atCheckout: true, endsAt },
+          founder: { current: false, atCheckout: true, endsAt: Date.UTC(2027, 0, 1) },
         }),
-        endsAt
+        NOW
       )
     ).toBeNull();
   });
@@ -146,7 +123,7 @@ describe("BillingBanner", () => {
     billingRef.current = undefined;
   });
 
-  it("renders the Founder price promo banner for trialing admins", () => {
+  it("renders the founder offer banner for trialing admins", () => {
     billingRef.current = status({
       status: "trialing",
       access: "full",
@@ -155,13 +132,20 @@ describe("BillingBanner", () => {
     });
     render(<BillingBanner workspaceId={WORKSPACE_ID} />);
 
-    const banner = screen.getByTestId("billing-banner");
-    expect(banner).toHaveAttribute("role", "status");
-    expect(banner).toHaveAttribute("data-kind", "trial_founder_promo");
-    expect(screen.getByRole("link", { name: "Lock Founder price" })).toHaveAttribute(
-      "href",
-      BILLING_SETTINGS_HREF
-    );
+    expect(screen.getByTestId("founder-banner")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("button", { name: "Lock my price →" })).toBeInTheDocument();
+    expect(screen.queryByTestId("billing-banner")).not.toBeInTheDocument();
+  });
+
+  it("hides the founder offer from agents", () => {
+    billingRef.current = status({
+      status: "trialing",
+      access: "full",
+      canManage: false,
+      founder: { current: false, atCheckout: true, endsAt: Date.now() + 10 * DAY_MS },
+    });
+    render(<BillingBanner workspaceId={WORKSPACE_ID} />);
+    expect(screen.queryByTestId("founder-banner")).not.toBeInTheDocument();
   });
 
   it("renders the read-only banner with a link to billing settings", () => {

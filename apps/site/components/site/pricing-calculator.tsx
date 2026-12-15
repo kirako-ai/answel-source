@@ -2,7 +2,13 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { BrandLogo, type BrandMark } from "@/components/site/home/brand-logo";
 import { comparedOn, competitors } from "@/lib/competitors";
-import { formatCount, pricing, type Currency, type Period } from "@/lib/pricing";
+import {
+  formatCount,
+  pricing,
+  REFERENCE_PRICE_STYLE,
+  type Currency,
+  type Period,
+} from "@/lib/pricing";
 
 /*
  * Monthly and yearly cost of answel next to Intercom, Crisp and Chatwoot for a given team.
@@ -374,7 +380,8 @@ export function PricingCalculator({ variant = "full" }: { variant?: "full" | "co
               const isAnswel = r.name === "answel";
               const shown = period === "year" ? r.year : r.year / 12;
               const width = maxYear > 0 ? Math.max(3, (r.year / maxYear) * 100) : 3;
-              const showStruck = isAnswel && plan === "founder" && founderOpen;
+              const showStruck =
+                isAnswel && plan === "founder" && founderOpen && REFERENCE_PRICE_STYLE === "strike";
               const stdRow = showStruck
                 ? compute({ seats, ai, tours, founder: false, currency, period })[0]
                 : null;

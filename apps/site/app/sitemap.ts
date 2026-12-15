@@ -2,10 +2,20 @@ import type { MetadataRoute } from "next";
 import { source } from "@/lib/source";
 import { legalDocs } from "@/lib/legal";
 import { siteUrl } from "@/lib/shared";
+import { isFounderOfferOpen } from "@/lib/pricing";
 
 export const dynamic = "force-static";
 
-const pages = ["/", "/features", "/pricing", "/compare", "/security", "/delete-account"];
+// /founder is listed while the founder offer is open at build time (#406).
+const pages = [
+  "/",
+  "/features",
+  "/pricing",
+  ...(isFounderOfferOpen() ? ["/founder"] : []),
+  "/compare",
+  "/security",
+  "/delete-account",
+];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

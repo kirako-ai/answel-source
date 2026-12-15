@@ -1,71 +1,17 @@
 "use client";
 
+import { SiteLink as Link } from "@/components/site/site-link";
 import { links } from "@/lib/shared";
 import { Check } from "@/components/site/section";
-import { compact, offer, pad, type Remaining } from "./countdown";
+import { ReferencePrice } from "@/components/site/reference-price";
+import { offer, pad, useCountdown, type Remaining } from "./countdown";
+import { FounderBar } from "./founder-bar";
 
 /*
- * Direction B, "Big clock": the energy of AI product launches (huge digits, a filled cyan
- * strip, bold offer cards, a CTA bar that follows the scroll), kept inside the answel tokens.
- * Loud, but every number on screen is true.
+ * The /founder page (#406, direction B "Big clock"): huge digits, bold offer cards and a CTA bar
+ * that follows the scroll, kept inside the answel tokens. Loud, but every number on screen is true:
+ * the clock targets the real deadline and the page turns neutral once it is reached.
  */
-
-function Chip({ v, label, tone = "dark" }: { v: string; label: string; tone?: "dark" | "accent" }) {
-  return (
-    <span
-      className={
-        tone === "accent"
-          ? "inline-flex items-baseline gap-0.5 rounded-md bg-a-on-accent px-1.5 py-0.5 font-mono text-[12px] font-semibold text-a-accent tabular-nums"
-          : "inline-flex items-baseline gap-0.5 rounded-md border border-a-strong bg-a-surface-2 px-1.5 py-0.5 font-mono text-[12px] text-a-text tabular-nums"
-      }
-      suppressHydrationWarning
-    >
-      {v}
-      <span className="text-[10px] opacity-70">{label}</span>
-    </span>
-  );
-}
-
-export function StripB({ r }: { r: Remaining | null }) {
-  if (r?.done) return null;
-  const parts = r
-    ? [
-        [String(r.days), "d"],
-        [pad(r.hours), "h"],
-        [pad(r.minutes), "m"],
-        [pad(r.seconds), "s"],
-      ]
-    : [
-        ["--", "d"],
-        ["--", "h"],
-        ["--", "m"],
-        ["--", "s"],
-      ];
-  return (
-    <a
-      href={links.signup}
-      className="block bg-a-accent text-a-on-accent transition-[filter] hover:brightness-110"
-    >
-      <span className="site-container flex min-h-10 flex-wrap items-center justify-center gap-x-3 gap-y-1 py-1.5 text-[13px] font-semibold">
-        <span className="hidden font-mono text-[11px] tracking-[0.1em] uppercase sm:inline">
-          Founder price ends in
-        </span>
-        <span className="flex gap-1">
-          {parts.map(([v, l]) => (
-            <Chip key={l} v={v} label={l} tone="accent" />
-          ))}
-        </span>
-        <span>
-          ${offer.founderMonth}/mo instead of ${offer.regularMonth}
-          <span className="hidden md:inline">, kept while subscribed</span>
-        </span>
-        <span className="rounded-full bg-a-on-accent px-2.5 py-0.5 text-[12px] text-a-accent">
-          Lock it →
-        </span>
-      </span>
-    </a>
-  );
-}
 
 function BigClock({ r }: { r: Remaining | null }) {
   const cells: [string, string][] = r
@@ -103,8 +49,32 @@ function BigClock({ r }: { r: Remaining | null }) {
   );
 }
 
-export function PageB({ r }: { r: Remaining | null }) {
-  const closed = r?.done;
+function Ended() {
+  return (
+    <section className="site-container flex flex-col items-center gap-6 py-24 text-center md:py-32">
+      <h1 className="text-[34px] leading-[1.1] font-medium tracking-[-0.035em] md:text-[48px]">
+        The founder offer has ended
+      </h1>
+      <p className="max-w-[560px] text-a-muted">
+        It closed on {offer.deadlineLabel}. Workspaces that subscribed before then keep $
+        {offer.founderMonth}/month for as long as they stay subscribed. answel is now $
+        {offer.regularMonth}/month, with the same {offer.trialDays}-day free trial.
+      </p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <a href={links.signup} className="site-btn-primary">
+          Start free trial
+        </a>
+        <Link href="/pricing" className="site-btn-secondary">
+          See pricing
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+export function FounderPage() {
+  const r = useCountdown();
+  if (r?.done) return <Ended />;
   return (
     <>
       <section className="founder-b-hero relative overflow-hidden">
@@ -114,9 +84,6 @@ export function PageB({ r }: { r: Remaining | null }) {
           </span>
           <h1 className="flex flex-col items-center gap-2">
             <span className="flex items-start gap-3">
-              <s className="mt-4 text-[28px] font-medium text-a-muted decoration-2 md:mt-8 md:text-[44px]">
-                ${offer.regularMonth}
-              </s>
               <span className="founder-b-price text-[112px] leading-[0.9] font-semibold tracking-[-0.06em] md:text-[184px]">
                 ${offer.founderMonth}
               </span>
@@ -124,20 +91,19 @@ export function PageB({ r }: { r: Remaining | null }) {
                 /mo
               </span>
             </span>
+            <ReferencePrice
+              amount={offer.regularMonth}
+              per="/mo"
+              className="font-mono text-[13px] tracking-[0.06em] text-a-muted uppercase"
+            />
             <span className="text-[28px] leading-[1.1] font-medium tracking-[-0.035em] md:text-[40px]">
               Every feature. Locked while you stay.
             </span>
           </h1>
           <BigClock r={r} />
-          {closed ? (
-            <a href={links.signup} className="site-btn-secondary">
-              The founder offer has ended. Start free trial
-            </a>
-          ) : (
-            <a href={links.signup} className="site-btn-primary founder-b-cta !min-h-14 !px-8 !text-[17px]">
-              Start free and lock ${offer.founderMonth}/mo →
-            </a>
-          )}
+          <a href={links.signup} className="site-btn-primary founder-b-cta !min-h-14 !px-8 !text-[17px]">
+            Start free and lock ${offer.founderMonth}/mo →
+          </a>
           <p className="text-sm text-a-muted">
             {offer.trialDays}-day trial, no card · $0 until the trial ends · cancel in one click
           </p>
@@ -181,7 +147,7 @@ export function PageB({ r }: { r: Remaining | null }) {
                   ${p.price}
                 </span>
                 <span className="text-a-muted">{p.per}</span>
-                <s className="ml-2 text-xl text-a-muted">${p.was}</s>
+                <ReferencePrice amount={p.was} per={p.per} className="ml-2 text-base text-a-muted" />
               </p>
               <p className="text-a-muted">{p.note}</p>
               <a href={links.signup} className={p.hero ? "site-btn-primary" : "site-btn-secondary"}>
@@ -213,7 +179,7 @@ export function PageB({ r }: { r: Remaining | null }) {
       </section>
 
       <section className="border-t border-a-line">
-        <div className="site-container grid gap-10 py-16 pb-32 md:grid-cols-[1fr_1.4fr] md:py-24 md:pb-36">
+        <div className="site-container grid gap-10 py-16 md:grid-cols-[1fr_1.4fr] md:py-24">
           <h2 className="text-[32px] leading-[1.1] font-medium tracking-[-0.035em]">
             Straight answers
           </h2>
@@ -231,23 +197,7 @@ export function PageB({ r }: { r: Remaining | null }) {
         </div>
       </section>
 
-      {!closed && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-a-strong bg-a-bg/85 backdrop-blur-md">
-          <div className="site-container flex min-h-16 items-center justify-between gap-3 py-2">
-            <div className="flex flex-col">
-              <span className="text-[15px] font-semibold">
-                ${offer.founderMonth}/mo <s className="font-normal text-a-muted">${offer.regularMonth}</s>
-              </span>
-              <span className="font-mono text-[12px] text-a-accent tabular-nums" suppressHydrationWarning>
-                ends in {compact(r)}
-              </span>
-            </div>
-            <a href={links.signup} className="site-btn-primary">
-              Lock my price →
-            </a>
-          </div>
-        </div>
-      )}
+      <FounderBar />
     </>
   );
 }

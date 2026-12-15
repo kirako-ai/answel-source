@@ -10,6 +10,7 @@ import { PricingCalculator } from "@/components/site/pricing-calculator";
 import { CompareScoreboardSummary } from "@/components/site/compare-matrix";
 import { McpShowcase } from "@/components/site/mcp-showcase";
 import { PromoPrice } from "@/components/site/promo-price";
+import { ReferenceNote } from "@/components/site/reference-price";
 import {
   HeroProductStage,
   HelpCenterMiniPreview,
@@ -315,7 +316,7 @@ export default function HomePage() {
         <div className="home-grain" aria-hidden="true" />
         <div className="site-container flex flex-col items-center pt-9 text-center md:pt-12">
           <Link
-            href="#pricing"
+            href="/founder"
             className="home-rise group inline-flex max-w-full items-center gap-2.5 rounded-full bg-white/[0.04] py-1 pr-3.5 pl-1.5 text-[13px] text-a-muted shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)] transition-colors hover:text-a-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent"
           >
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5ce1e6]/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-a-accent">
@@ -788,11 +789,15 @@ export default function HomePage() {
                   / month excl. tax (<PromoPrice currency="eur" accent /> in Europe)
                 </span>
               </p>
+              <ReferenceNote amount={pricing.plan.month} founderAmount={pricing.founder.month} />
               <p className="text-[14.5px] leading-relaxed text-a-muted">
                 Start your {pricing.trialDays}-day free trial with no card. Subscribe on or before{" "}
                 {pricing.founder.endsAtLabel} to lock {usd(pricing.founder.month)}/mo (
                 {usd(pricing.founder.year)}/year) — $0 is charged until your trial ends, and you
-                keep it as long as your subscription stays active.
+                keep it as long as your subscription stays active.{" "}
+                <Link href="/founder" className="site-link text-a-accent underline underline-offset-2">
+                  See the founder offer
+                </Link>
               </p>
               <ul className="grid gap-2.5 border-t border-white/[0.07] pt-5 text-[14.5px] text-a-muted sm:grid-cols-2">
                 {[

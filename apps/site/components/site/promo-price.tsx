@@ -5,14 +5,17 @@ import {
   formatPrice,
   isFounderOfferOpen,
   pricing,
+  REFERENCE_PRICE_STYLE,
   type Currency,
   type Period,
 } from "@/lib/pricing";
+import { ReferencePrice } from "./reference-price";
 
 /**
- * Displays the struck-through standard price alongside the Founder promo price
- * while the Founder offer is open (until December 31, 2026), and automatically
- * reverts to the standard price after that date.
+ * The Founder price while the offer is open (until December 31, 2026), then the standard price.
+ * In the "strike" style (REFERENCE_PRICE_STYLE, lib/pricing.ts) the regular price shows struck
+ * through next to it; in the "from-date" style it is left to the surrounding text and to
+ * <ReferenceNote /> ("$29/mo from Jan 1") under the large price displays.
  */
 export function PromoPrice({
   currency = "usd",
@@ -49,18 +52,25 @@ export function PromoPrice({
     );
   }
 
-  return (
-    <span className={`inline-flex items-baseline gap-1.5 tabular-nums ${className}`}>
-      <s
-        aria-label={`Standard price ${regular}`}
-        className={`font-normal text-a-muted/75 decoration-current/70 ${strikeClassName || "text-[0.82em]"}`}
-      >
-        {regular}
-      </s>
-      <span className={accent ? "text-a-accent" : ""}>
-        {founder}
-        {suffix}
-      </span>
+  const founderPrice = (
+    <span className={accent ? "text-a-accent" : ""}>
+      {founder}
+      {suffix}
     </span>
   );
+
+  if (REFERENCE_PRICE_STYLE === "strike") {
+    return (
+      <span className={`inline-flex items-baseline gap-1.5 tabular-nums ${className}`}>
+        <ReferencePrice
+          amount={pricing.plan[period]}
+          currency={currency}
+          className={`font-normal text-a-muted/75 ${strikeClassName || "text-[0.82em]"}`}
+        />
+        {founderPrice}
+      </span>
+    );
+  }
+
+  return <span className={`tabular-nums ${className}`}>{founderPrice}</span>;
 }

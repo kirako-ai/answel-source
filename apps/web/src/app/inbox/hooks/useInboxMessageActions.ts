@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { Id } from "@answel/convex/dataModel";
 import type { StagedSupportAttachment } from "@answel/web-shared";
+import { notifyConversationReplied } from "@/components/founder-offer/offer";
 import type { InboxMessage } from "../inboxRenderTypes";
 
 type ConversationStatus = "open" | "closed" | "snoozed";
@@ -185,6 +186,7 @@ export function useInboxMessageActions({
         attachmentIds,
       });
       state.setPendingAttachments([]);
+      notifyConversationReplied();
     } catch (error) {
       console.error("Failed to send message:", error);
       state.setInputValue(content);

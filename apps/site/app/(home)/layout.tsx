@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { SupportWidget } from "@/components/site/support-widget";
+import { FounderStrip } from "@/components/site/founder/founder-strip";
 
 // answel.com pages (#52). The docs, under /docs, keep the Fumadocs layout.
 export default function Layout({ children }: { children: ReactNode }) {
@@ -13,6 +14,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
+      <FounderStrip />
       <SiteHeader />
       <main id="main" className="flex-1">
         {children}
