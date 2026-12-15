@@ -115,7 +115,7 @@ test.describe.serial("Widget reliability: outbounds + tour recovery", () => {
           title: "Broken Step",
           content: "This step has an invalid selector and must not trap the visitor.",
           elementSelector: "[data-testid='invalid-selector'",
-          routePath: `/widget-demo?workspaceId=${workspaceId}&fixture=${fixture}`,
+          routePath: widgetDemoUrl(workspaceId, fixture),
           advanceOn: "elementClick",
         },
       ],
