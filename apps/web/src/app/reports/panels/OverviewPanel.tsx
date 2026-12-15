@@ -200,13 +200,19 @@ export function OverviewPanel({ period }: { period: ReportPeriod }) {
             </CardHeader>
             <div className="grid gap-4 px-6 pb-6 sm:grid-cols-3">
               <MetricCard
-                label="AI responses"
-                value={aiMetrics?.totalResponses ?? 0}
+                label="AI replies"
+                value={aiMetrics?.aiReplies ?? aiMetrics?.resolvedByAI ?? 0}
+                hint="Counted in quota"
                 glowTone="ai"
               />
               <MetricCard
-                label="Handoff rate"
-                value={aiMetrics ? `${(aiMetrics.handoffRate * 100).toFixed(1)}%` : "-"}
+                label="Human handoffs"
+                value={aiMetrics?.handedOff ?? 0}
+                hint={
+                  aiMetrics
+                    ? `${(aiMetrics.handoffRate * 100).toFixed(1)}% handoff rate`
+                    : undefined
+                }
                 glowTone="amber"
               />
               <MetricCard

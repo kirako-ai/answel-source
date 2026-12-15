@@ -27,6 +27,29 @@ export const splitUsedSources = (
   return { text: rawText.replace(USED_SOURCES_MARKER, "").trim(), usedNumbers };
 };
 
+// Inline parenthetical/bracketed citations like "(Source : Guide)" or "[Source: Reset]"
+const INLINE_PAREN_SOURCE_CITATION =
+  /[ \t]*(?:\*\*|\*|_)?\(\s*(?:sources?|fuentes?|quellen?)\s*:\s*[^)\n]+\)(?:\*\*|\*|_)?/gi;
+const INLINE_BRACKET_SOURCE_CITATION =
+  /[ \t]*(?:\*\*|\*|_)?\[\s*(?:sources?|fuentes?|quellen?)\s*:\s*[^\]\n]+\](?:\*\*|\*|_)?/gi;
+// Standalone line such as "Source : Guide" or "*Source: Guide*"
+const STANDALONE_SOURCE_LINE =
+  /^[ \t]*(?:[-*—–•][ \t]*)?(?:\*\*|\*|_)?(?:sources?|fuentes?|quellen?)\s*:\s*[^\n]*$/gim;
+
+/**
+ * Removes inline "(Source : <title>)" / "Source: <title>" citations from the AI answer text,
+ * since the widget already renders the structured Sources list below the message (#400).
+ */
+export const stripInlineSourceCitations = (text: string): string => {
+  const cleaned = text
+    .replace(INLINE_PAREN_SOURCE_CITATION, "")
+    .replace(INLINE_BRACKET_SOURCE_CITATION, "")
+    .replace(STANDALONE_SOURCE_LINE, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return cleaned.length > 0 ? cleaned : text.trim();
+};
+
 /**
  * The sources an answer used: the ones the model listed, or when it did not list any (it forgot
  * the last line), the ones whose title the answer mentions. None when the answer says it does

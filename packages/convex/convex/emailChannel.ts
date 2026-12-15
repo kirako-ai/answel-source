@@ -687,6 +687,7 @@ export const sendEmailReply = mutation({
     await ctx.db.patch(args.conversationId, {
       lastMessageAt: now,
       updatedAt: now,
+      ...(conversation.firstResponseAt ? {} : { firstResponseAt: now }),
       unreadByVisitor: (conversation.unreadByVisitor || 0) + 1,
     });
     await assignOnAgentReply(ctx, conversation, user._id);

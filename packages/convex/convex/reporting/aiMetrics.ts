@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
+import { isExplicitHumanRequest, isSensitiveTopic } from "../lib/humanRequest";
 import {
   DEFAULT_AI_RESPONSES_PER_CONVERSATION_LIMIT,
   DEFAULT_GAPS_LIMIT,
@@ -12,6 +13,36 @@ import {
   getPeriodKey,
   requireReportingReadAccess,
 } from "./helpers";
+
+const NON_KNOWLEDGE_GAP_HANDOFF_REASONS = new Set([
+  "customer requested human agent",
+  "sensitive topic detected",
+  "visitor clicked talk to human button",
+  "ai response quota reached for this period",
+  "workspace is read-only",
+  "ai agent is disabled",
+  "ai generation failed",
+  "ai returned an empty response",
+  "ai returned an empty response and retry failed",
+]);
+
+/**
+ * Explicit human requests, sensitive topics (refunds, billing, legal…) and operational handoffs
+ * are intentional escalations rather than missing help-center content (#400).
+ */
+export function isNonKnowledgeGapResponse(response: {
+  handedOff: boolean;
+  handoffReason?: string;
+  query: string;
+}): boolean {
+  if (isExplicitHumanRequest(response.query) || isSensitiveTopic(response.query)) {
+    return true;
+  }
+  const normalizedReason = response.handoffReason?.trim().toLowerCase();
+  return Boolean(normalizedReason && NON_KNOWLEDGE_GAP_HANDOFF_REASONS.has(normalizedReason));
+}
+
+const FIRST_HUMAN_MESSAGE_SCAN_LIMIT = 50;
 
 export const getAiAgentMetrics = query({
   args: {
@@ -74,6 +105,8 @@ export const getAiAgentMetrics = query({
     if (filtered.length === 0) {
       return {
         totalResponses: 0,
+        aiReplies: 0,
+        totalAttempts: 0,
         resolvedByAI: 0,
         handedOff: 0,
         resolutionRate: 0,
@@ -87,34 +120,41 @@ export const getAiAgentMetrics = query({
       };
     }
 
-    const totalResponses = filtered.length;
+    const totalAttempts = filtered.length;
     const handedOff = filtered.filter((response) => response.handedOff).length;
-    const resolvedByAI = totalResponses - handedOff;
-    // Satisfaction counts the answers of the AI, not the handoff messages (#304)
+    // Real AI replies sent to visitors (counted toward workspace quota); handoffs are separate (#400)
     const answers = filtered.filter((response) => !response.handedOff);
+    const aiReplies = answers.length;
+    const resolvedByAI = aiReplies;
+    const totalResponses = totalAttempts;
+    // Satisfaction counts the answers of the AI, not the handoff messages (#304)
     const helpfulFeedback = answers.filter((response) => response.feedback === "helpful").length;
     const notHelpfulFeedback = answers.filter((response) => response.feedback === "not_helpful").length;
     const totalFeedback = helpfulFeedback + notHelpfulFeedback;
 
+    const timingSource = answers.length > 0 ? answers : filtered;
     const avgResponseTime =
-      filtered.reduce((sum, response) => sum + response.generationTimeMs, 0) / filtered.length;
+      timingSource.reduce((sum, response) => sum + response.generationTimeMs, 0) /
+      timingSource.length;
     const avgConfidence =
-      filtered.reduce((sum, response) => sum + response.confidence, 0) / filtered.length;
+      timingSource.reduce((sum, response) => sum + response.confidence, 0) / timingSource.length;
     const totalTokensUsed =
       filtered.reduce((sum, response) => sum + (response.tokensUsed ?? 0), 0);
 
     const byPeriod: Record<
       string,
-      { total: number; handedOff: number; helpful: number; feedbackCount: number }
+      { total: number; aiReplies: number; handedOff: number; helpful: number; feedbackCount: number }
     > = {};
     for (const response of filtered) {
       const key = getPeriodKey(response.createdAt, granularity);
       if (!byPeriod[key]) {
-        byPeriod[key] = { total: 0, handedOff: 0, helpful: 0, feedbackCount: 0 };
+        byPeriod[key] = { total: 0, aiReplies: 0, handedOff: 0, helpful: 0, feedbackCount: 0 };
       }
       byPeriod[key].total++;
       if (response.handedOff) {
         byPeriod[key].handedOff++;
+      } else {
+        byPeriod[key].aiReplies++;
       }
       if (response.feedback && !response.handedOff) {
         byPeriod[key].feedbackCount++;
@@ -128,17 +168,21 @@ export const getAiAgentMetrics = query({
       .map(([period, data]) => ({
         period,
         totalResponses: data.total,
-        resolutionRate: data.total > 0 ? (data.total - data.handedOff) / data.total : 0,
+        aiReplies: data.aiReplies,
+        handedOff: data.handedOff,
+        resolutionRate: data.total > 0 ? data.aiReplies / data.total : 0,
         satisfactionRate: data.feedbackCount > 0 ? data.helpful / data.feedbackCount : 0,
       }))
       .sort((a, b) => a.period.localeCompare(b.period));
 
     return {
       totalResponses,
+      aiReplies,
+      totalAttempts,
       resolvedByAI,
       handedOff,
-      resolutionRate: totalResponses > 0 ? resolvedByAI / totalResponses : 0,
-      handoffRate: totalResponses > 0 ? handedOff / totalResponses : 0,
+      resolutionRate: totalAttempts > 0 ? aiReplies / totalAttempts : 0,
+      handoffRate: totalAttempts > 0 ? handedOff / totalAttempts : 0,
       avgResponseTimeMs: avgResponseTime,
       avgConfidence,
       satisfactionRate: totalFeedback > 0 ? helpfulFeedback / totalFeedback : 0,
@@ -181,25 +225,48 @@ export const getAiVsHumanComparison = query({
       (conversation) => conversation.createdAt >= args.startDate && conversation.createdAt <= args.endDate
     );
 
-    const aiResponsesByConversation: Record<string, boolean> = {};
-    // How long the AI takes to answer: the generation time of its answers, as on the AI
-    // metrics card. `firstResponseAt` is set by the team, never by the AI (#305).
+    const aiAnsweredByConversation: Record<string, boolean> = {};
+    // How long the AI takes to answer: the generation time of its real replies, as on the AI
+    // metrics card. `firstResponseAt` is set by the team, never by the AI (#305, #400).
     const aiGenerationTimes: number[] = [];
     for (const conversation of filtered) {
       const responses = await ctx.db
         .query("aiResponses")
         .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
         .take(DEFAULT_AI_RESPONSES_PER_CONVERSATION_LIMIT);
-      aiResponsesByConversation[conversation._id] = responses.length > 0;
-      aiGenerationTimes.push(...responses.map((response) => response.generationTimeMs));
+      const realReplies = responses.filter((response) => !response.handedOff);
+      aiAnsweredByConversation[conversation._id] = realReplies.length > 0;
+      aiGenerationTimes.push(...realReplies.map((response) => response.generationTimeMs));
     }
 
-    const aiHandled = filtered.filter((conversation) => aiResponsesByConversation[conversation._id]);
-    const humanOnly = filtered.filter((conversation) => !aiResponsesByConversation[conversation._id]);
+    const aiHandled = filtered.filter((conversation) => aiAnsweredByConversation[conversation._id]);
+    const humanHandled = filtered.filter(
+      (conversation) => !aiAnsweredByConversation[conversation._id]
+    );
 
-    const humanResponseTimes = humanOnly
-      .filter((conversation) => conversation.firstResponseAt)
-      .map((conversation) => conversation.firstResponseAt! - conversation.createdAt);
+    // Resolve the true first human reply time for each team-handled conversation (#400):
+    // use `firstResponseAt` when present, falling back to the earliest agent/user message so
+    // conversations created before `firstResponseAt` was recorded still report real timings.
+    const humanResponseTimes: number[] = [];
+    for (const conversation of humanHandled) {
+      let firstHumanResponseAt = conversation.firstResponseAt;
+      if (firstHumanResponseAt === undefined) {
+        const messages = await ctx.db
+          .query("messages")
+          .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
+          .order("asc")
+          .take(FIRST_HUMAN_MESSAGE_SCAN_LIMIT);
+        const firstAgentMessage = messages.find(
+          (message) => message.senderType === "agent" || message.senderType === "user"
+        );
+        if (firstAgentMessage) {
+          firstHumanResponseAt = firstAgentMessage.createdAt;
+        }
+      }
+      if (firstHumanResponseAt !== undefined) {
+        humanResponseTimes.push(Math.max(0, firstHumanResponseAt - conversation.createdAt));
+      }
+    }
 
     const avgAiResponseTime =
       aiGenerationTimes.length > 0
@@ -211,7 +278,7 @@ export const getAiVsHumanComparison = query({
         : 0;
 
     const aiConversationIds = new Set(aiHandled.map((conversation) => conversation._id));
-    const humanConversationIds = new Set(humanOnly.map((conversation) => conversation._id));
+    const humanConversationIds = new Set(humanHandled.map((conversation) => conversation._id));
 
     const csatResponses = await ctx.db
       .query("csatResponses")
@@ -230,12 +297,14 @@ export const getAiVsHumanComparison = query({
     return {
       ai: {
         conversationCount: aiHandled.length,
+        respondedConversationCount: aiHandled.length,
         avgResponseTimeMs: avgAiResponseTime,
         avgCsatRating: avgAiCsat,
         csatResponseCount: aiCsat.length,
       },
       human: {
-        conversationCount: humanOnly.length,
+        conversationCount: humanHandled.length,
+        respondedConversationCount: humanResponseTimes.length,
         avgResponseTimeMs: avgHumanResponseTime,
         avgCsatRating: avgHumanCsat,
         csatResponseCount: humanCsat.length,
@@ -287,6 +356,7 @@ export const getKnowledgeGaps = query({
         if (
           response.createdAt >= args.startDate &&
           response.createdAt <= args.endDate &&
+          !isNonKnowledgeGapResponse(response) &&
           (response.handedOff || response.confidence < 0.5 || response.feedback === "not_helpful")
         ) {
           const normalizedQuery = response.query.toLowerCase().trim();

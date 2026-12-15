@@ -53,13 +53,18 @@ export function AiPanel({
     if (!aiMetrics) return;
     downloadCsv(
       `ai-agent-report-${period}.csv`,
-      ["Period", "Total Responses", "Resolution Rate", "Satisfaction Rate"],
-      aiMetrics.trendByPeriod.map((item) => [
-        item.period,
-        item.totalResponses,
-        `${(item.resolutionRate * 100).toFixed(1)}%`,
-        `${(item.satisfactionRate * 100).toFixed(1)}%`,
-      ])
+      ["Period", "AI Replies", "Human Handoffs", "Resolution Rate", "Satisfaction Rate"],
+      aiMetrics.trendByPeriod.map((item) => {
+        const replies = item.aiReplies ?? Math.round(item.totalResponses * item.resolutionRate);
+        const handoffs = item.handedOff ?? Math.max(0, item.totalResponses - replies);
+        return [
+          item.period,
+          replies,
+          handoffs,
+          `${(item.resolutionRate * 100).toFixed(1)}%`,
+          `${(item.satisfactionRate * 100).toFixed(1)}%`,
+        ];
+      })
     );
   };
 
@@ -117,27 +122,37 @@ export function AiPanel({
     <div className="space-y-6">
       {toolbar}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <MetricCard
-          label="Total AI Responses"
-          value={aiMetrics?.totalResponses ?? 0}
-          hint={`${aiMetrics?.resolvedByAI ?? 0} resolved, ${aiMetrics?.handedOff ?? 0} handed off`}
+          label="AI Replies"
+          value={aiMetrics?.aiReplies ?? aiMetrics?.resolvedByAI ?? 0}
+          hint="Answered by AI · counted in quota"
           glowTone="ai"
+        />
+        <MetricCard
+          label="Human Handoffs"
+          value={aiMetrics?.handedOff ?? 0}
+          hint="Escalated to team · not in quota"
+          glowTone="amber"
         />
         <MetricCard
           label="Resolution Rate"
           value={aiMetrics ? `${(aiMetrics.resolutionRate * 100).toFixed(1)}%` : "-"}
           delta={resolutionDelta}
           deltaLabel={resolutionDelta === undefined ? undefined : "vs earlier"}
-          hint="Resolved without human handoff"
+          hint={`Of ${aiMetrics?.totalAttempts ?? aiMetrics?.totalResponses ?? 0} AI interactions`}
           sparklineData={trend.length > 1 ? trend : undefined}
           sparklineTone="accent"
           glowTone="ai"
         />
         <MetricCard
           label="Avg Response Time"
-          value={aiMetrics ? formatDuration(aiMetrics.avgResponseTimeMs) : "-"}
-          hint="AI generation time"
+          value={
+            aiMetrics && (aiMetrics.aiReplies ?? aiMetrics.resolvedByAI) > 0
+              ? formatDuration(aiMetrics.avgResponseTimeMs)
+              : "-"
+          }
+          hint="AI reply generation time"
           glowTone="amber"
         />
         <MetricCard
@@ -153,7 +168,7 @@ export function AiPanel({
           <Card>
             <CardHeader>
               <CardTitle>AI agent</CardTitle>
-              <CardDescription>Conversations handled by the agent</CardDescription>
+              <CardDescription>Conversations answered by the agent</CardDescription>
             </CardHeader>
             <dl className="space-y-3 px-6 pb-6 text-sm">
               <div className="flex justify-between gap-4">
@@ -163,7 +178,9 @@ export function AiPanel({
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Avg response time</dt>
                 <dd className="font-mono tabular-nums">
-                  {formatDuration(comparison.ai.avgResponseTimeMs)}
+                  {(comparison.ai.respondedConversationCount ?? comparison.ai.conversationCount) > 0
+                    ? formatDuration(comparison.ai.avgResponseTimeMs)
+                    : "-"}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
@@ -189,7 +206,10 @@ export function AiPanel({
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Avg response time</dt>
                 <dd className="font-mono tabular-nums">
-                  {formatDuration(comparison.human.avgResponseTimeMs)}
+                  {(comparison.human.respondedConversationCount ??
+                    (comparison.human.avgResponseTimeMs > 0 ? 1 : 0)) > 0
+                    ? formatDuration(comparison.human.avgResponseTimeMs)
+                    : "-"}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">

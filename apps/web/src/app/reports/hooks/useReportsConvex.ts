@@ -48,6 +48,8 @@ const AI_AGENT_METRICS_QUERY_REF = webQueryRef<
   GranularDateRangeArgs,
   {
     totalResponses: number;
+    aiReplies?: number;
+    totalAttempts?: number;
     resolvedByAI: number;
     handedOff: number;
     resolutionRate: number;
@@ -59,6 +61,8 @@ const AI_AGENT_METRICS_QUERY_REF = webQueryRef<
     trendByPeriod: Array<{
       period: string;
       totalResponses: number;
+      aiReplies?: number;
+      handedOff?: number;
       resolutionRate: number;
       satisfactionRate: number;
     }>;
@@ -86,12 +90,14 @@ const AI_VS_HUMAN_COMPARISON_QUERY_REF = webQueryRef<
   {
     ai: {
       conversationCount: number;
+      respondedConversationCount?: number;
       avgResponseTimeMs: number;
       csatResponseCount: number;
       avgCsatRating: number;
     };
     human: {
       conversationCount: number;
+      respondedConversationCount?: number;
       avgResponseTimeMs: number;
       csatResponseCount: number;
       avgCsatRating: number;

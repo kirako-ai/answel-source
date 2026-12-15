@@ -475,4 +475,180 @@ describe("AI vs human comparison (#305)", () => {
     expect(comparison.ai.avgResponseTimeMs).toBe(2_000);
     expect(comparison.human.avgResponseTimeMs).toBe(0);
   });
+
+  it("computes real human first-response time from firstResponseAt and from existing agent messages (#400)", async () => {
+    const s = await seed();
+    const baseTime = Date.now();
+    const range = { startDate: baseTime - 3_600_000, endDate: baseTime + 3_600_000 };
+
+    // Conversation 1: agent replies via messages.send -> sets firstResponseAt (30s after creation)
+    const conv1 = await t.run(async (ctx) =>
+      ctx.db.insert("conversations", {
+        workspaceId: s.workspaceId,
+        visitorId: s.visitorId,
+        status: "open",
+        createdAt: baseTime,
+        updatedAt: baseTime,
+        lastMessageAt: baseTime,
+      })
+    );
+    vi.setSystemTime(baseTime + 30_000);
+    await asMember(s).mutation(api.messages.send, {
+      conversationId: conv1,
+      senderId: String(s.userId),
+      senderType: "agent",
+      content: "Bonjour, je m'en occupe !",
+    });
+    const conv1After = await t.run(async (ctx) => await ctx.db.get(conv1));
+    expect(conv1After?.firstResponseAt).toBe(baseTime + 30_000);
+
+    // Second reply 20s later must keep the original firstResponseAt
+    vi.setSystemTime(baseTime + 50_000);
+    await asMember(s).mutation(api.messages.send, {
+      conversationId: conv1,
+      senderId: String(s.userId),
+      senderType: "agent",
+      content: "Voici la suite.",
+    });
+    const conv1AfterSecond = await t.run(async (ctx) => await ctx.db.get(conv1));
+    expect(conv1AfterSecond?.firstResponseAt).toBe(baseTime + 30_000);
+
+    // Conversation 2: legacy conversation handed off by AI (no real AI reply, no firstResponseAt),
+    // human replied 90s after creation directly in messages
+    await t.run(async (ctx) => {
+      const conv2 = await ctx.db.insert("conversations", {
+        workspaceId: s.workspaceId,
+        visitorId: s.visitorId,
+        status: "open",
+        createdAt: baseTime,
+        updatedAt: baseTime,
+        lastMessageAt: baseTime,
+      });
+      await ctx.db.insert("aiResponses", {
+        conversationId: conv2,
+        query: "je veux parler à un humain",
+        response: "Un membre de l'équipe prend le relais.",
+        sources: [],
+        confidence: 0.4,
+        handedOff: true,
+        handoffReason: "Customer requested human agent",
+        generationTimeMs: 500,
+        model: "claude-haiku-5-5",
+        provider: "anthropic",
+        createdAt: baseTime + 1_000,
+      });
+      await ctx.db.insert("messages", {
+        conversationId: conv2,
+        workspaceId: s.workspaceId,
+        senderId: String(s.userId),
+        senderType: "agent",
+        content: "Je suis là pour vous aider.",
+        createdAt: baseTime + 90_000,
+      });
+    });
+
+    // Seed conversation gets a real AI reply (2s generation time)
+    await t.run(async (ctx) => {
+      await ctx.db.insert("aiResponses", {
+        conversationId: s.conversationId,
+        query: "Comment installer ?",
+        response: "Suivez le guide.",
+        sources: [],
+        confidence: 0.9,
+        handedOff: false,
+        generationTimeMs: 2_000,
+        model: "claude-haiku-5-5",
+        provider: "anthropic",
+        createdAt: baseTime + 2_000,
+      });
+    });
+
+    const comparison = await asMember(s).query(api.reporting.getAiVsHumanComparison, {
+      workspaceId: s.workspaceId,
+      ...range,
+    });
+
+    expect(comparison.ai.conversationCount).toBe(1);
+    expect(comparison.ai.avgResponseTimeMs).toBe(2_000);
+    expect(comparison.human.conversationCount).toBe(2);
+    expect(comparison.human.respondedConversationCount).toBe(2);
+    // Average of 30s and 90s = 60s
+    expect(comparison.human.avgResponseTimeMs).toBe(60_000);
+  });
+});
+
+describe("AI report totals and knowledge gaps (#400)", () => {
+  it("separates real AI replies from handoffs and excludes explicit human/sensitive handoffs from knowledge gaps", async () => {
+    const s = await seed();
+    const now = Date.now();
+    const range = { startDate: now - 3_600_000, endDate: now + 3_600_000 };
+
+    await t.run(async (ctx) => {
+      const insertResp = (overrides: {
+        query: string;
+        handedOff: boolean;
+        handoffReason?: string;
+        confidence: number;
+        generationTimeMs?: number;
+      }) =>
+        ctx.db.insert("aiResponses", {
+          conversationId: s.conversationId,
+          query: overrides.query,
+          response: overrides.handedOff ? "Un humain arrive." : "Réponse IA.",
+          sources: [],
+          confidence: overrides.confidence,
+          handedOff: overrides.handedOff,
+          handoffReason: overrides.handoffReason,
+          generationTimeMs: overrides.generationTimeMs ?? 1_000,
+          model: "claude-haiku-5-5",
+          provider: "anthropic",
+          createdAt: now,
+        });
+
+      // 2 real AI replies (quota counts 2)
+      await insertResp({ query: "Comment créer un compte ?", handedOff: false, confidence: 0.9, generationTimeMs: 1_200 });
+      await insertResp({ query: "Quels sont vos tarifs ?", handedOff: false, confidence: 0.85, generationTimeMs: 1_800 });
+
+      // 3 handoffs: explicit human request, sensitive topic (even with legacy Low confidence reason), and real knowledge gap
+      await insertResp({
+        query: "je veux parler à un humain",
+        handedOff: true,
+        handoffReason: "Low confidence response",
+        confidence: 0.3,
+      });
+      await insertResp({
+        query: "Je demande un remboursement",
+        handedOff: true,
+        handoffReason: "Sensitive topic detected",
+        confidence: 0.3,
+      });
+      await insertResp({
+        query: "Comment exporter mes factures en CSV ?",
+        handedOff: true,
+        handoffReason: "Low confidence response",
+        confidence: 0.3,
+      });
+    });
+
+    const metrics = await asMember(s).query(api.reporting.getAiAgentMetrics, {
+      workspaceId: s.workspaceId,
+      ...range,
+    });
+    expect(metrics.aiReplies).toBe(2);
+    expect(metrics.resolvedByAI).toBe(2);
+    expect(metrics.handedOff).toBe(3);
+    expect(metrics.totalAttempts).toBe(5);
+    expect(metrics.avgResponseTimeMs).toBe(1_500);
+    expect(metrics.trendByPeriod[0]).toMatchObject({
+      aiReplies: 2,
+      handedOff: 3,
+      totalResponses: 5,
+    });
+
+    const gaps = await asMember(s).query(api.reporting.getKnowledgeGaps, {
+      workspaceId: s.workspaceId,
+      ...range,
+    });
+    expect(gaps.map((g) => g.query)).toEqual(["comment exporter mes factures en csv ?"]);
+  });
 });

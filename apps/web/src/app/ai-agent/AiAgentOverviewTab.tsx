@@ -405,7 +405,7 @@ export function AiAgentOverviewTab({
           hint={analytics ? undefined : adminOnlyHint}
           footerLeft={
             analytics
-              ? `${analytics.resolvedByAI} of ${analytics.totalResponses} replies · 30 days`
+              ? `${analytics.resolvedByAI} AI replies · ${analytics.handedOff} handoffs · 30 days`
               : undefined
           }
           footerRight={

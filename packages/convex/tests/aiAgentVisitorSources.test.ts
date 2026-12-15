@@ -30,7 +30,8 @@ vi.mock("../convex/widgetSessions", () => ({
 import { getAuthenticatedUserFromSession } from "../convex/auth";
 import { resolveVisitorFromSession } from "../convex/widgetSessions";
 import { getConversationResponses as getConversationResponsesDefinition } from "../convex/aiAgent";
-import { generateResponse as generateResponseDefinition } from "../convex/aiAgentActions";
+import { generateResponse as generateResponseDefinition, shouldHandoff } from "../convex/aiAgentActions";
+import { stripInlineSourceCitations } from "../convex/lib/aiResponseSources";
 
 /** Internal articles never show up as sources for a visitor (#288). */
 
@@ -276,6 +277,58 @@ describe("generateResponse sources", () => {
     });
 
     expect(result.sources.map((source: { id: string }) => source.id)).toEqual(["article_1"]);
+  });
+
+  it("strips inline (Source : <title>) citations from the answer while keeping structured sources (#400)", async () => {
+    expect(
+      stripInlineSourceCitations(
+        "Allez dans Réglages > Sécurité !\n\n(Source : Reset password)"
+      )
+    ).toBe("Allez dans Réglages > Sécurité !");
+    expect(
+      stripInlineSourceCitations(
+        "Go to Settings > Security (Source: Reset password)."
+      )
+    ).toBe("Go to Settings > Security.");
+    expect(
+      stripInlineSourceCitations(
+        "Go to Settings > Security.\nSource : Reset password"
+      )
+    ).toBe("Go to Settings > Security.");
+    expect(
+      stripInlineSourceCitations(
+        "The source of the issue is a timeout."
+      )
+    ).toBe("The source of the issue is a timeout.");
+
+    modelSays(
+      "Allez dans Réglages > Sécurité.\n\n(Source : Reset password)\n[[used_sources: 1]]"
+    );
+    const ctx = makeCtx(false);
+
+    const result = await generateResponse._handler(ctx, {
+      workspaceId,
+      conversationId,
+      query: "Comment réinitialiser mon mot de passe ?",
+    });
+
+    expect(result.response).toBe("Allez dans Réglages > Sécurité.");
+    expect(result.sources.map((source: { id: string }) => source.id)).toEqual(["article_1"]);
+    const sent = ctx.runMutation.mock.calls.find(([, args]) => "senderId" in args && "content" in args);
+    expect((sent?.[1] as { content: string }).content).toBe("Allez dans Réglages > Sécurité.");
+    const system = mockCreate.mock.calls[0]?.[0]?.system as string;
+    expect(system).toContain("Do not add inline source citations");
+  });
+
+  it("records explicit human requests and sensitive topics ahead of low confidence (#400)", () => {
+    expect(shouldHandoff("I don't know.", 0.2, 0.6, "Je veux parler à un humain", false)).toEqual({
+      handoff: true,
+      reason: "Customer requested human agent",
+    });
+    expect(shouldHandoff("I don't know.", 0.2, 0.6, "Je demande un remboursement", false)).toEqual({
+      handoff: true,
+      reason: "Sensitive topic detected",
+    });
   });
 
   it.each([

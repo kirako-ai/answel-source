@@ -18,6 +18,7 @@ import {
   isVisitorVisibleSource,
   selectUsedSources,
   splitUsedSources,
+  stripInlineSourceCitations,
 } from "./lib/aiResponseSources";
 import {
   answerIsUncertain,
@@ -353,7 +354,7 @@ IMPORTANT GUIDELINES:
 3. Be concise but thorough in your responses
 4. Always be polite and professional
 5. If the customer seems frustrated or asks to speak to a human, acknowledge their request
-6. Cite your sources when possible by mentioning the article or document title, except sources marked "internal note": use their content but never quote their title or mention that they exist
+6. Do not add inline source citations such as "(Source: ...)" or "Source: ..." in your answer text: the widget displays the sources listed in [[used_sources: ...]] separately. For sources marked "internal note", use their content but never quote their title or mention that they exist
 7. Never make up information that isn't in the knowledge context
 8. Respond in plain text with at least one complete sentence
 9. Never return an empty or whitespace-only response
@@ -400,7 +401,7 @@ IMPORTANT GUIDELINES:
 5. When you use a website page, you may mention its address
 6. Always answer in the language of the visitor's last message
 7. Never ask for an email address or a phone number in the chat: the contact form does it
-8. Respond in plain text with at least one complete sentence. No images. Only link to pages given in the knowledge context
+8. Respond in plain text with at least one complete sentence. No images. Only link to pages given in the knowledge context. Do not add inline source citations such as "(Source: ...)" or "Source: ..." in your answer text: sources are displayed separately
 ${
   nextSteps.length > 0
     ? `
@@ -448,12 +449,8 @@ export const shouldHandoff = (
   query: string,
   presales = false
 ): { handoff: boolean; reason: string | null } => {
-  // Check confidence threshold
-  if (confidence < threshold) {
-    return { handoff: true, reason: "Low confidence response" };
-  }
-
-  // Explicit request for a human, in the languages of the widget (#289)
+  // Explicit request for a human, in the languages of the widget (#289, #400): checked before
+  // confidence so explicit requests are recorded as such rather than as knowledge gaps.
   if (isExplicitHumanRequest(query)) {
     return { handoff: true, reason: "Customer requested human agent" };
   }
@@ -461,6 +458,11 @@ export const shouldHandoff = (
   // Sensitive topics. Pre-sales (#18): billing is what prospects ask about.
   if (isSensitiveTopic(query, presales)) {
     return { handoff: true, reason: "Sensitive topic detected" };
+  }
+
+  // Check confidence threshold
+  if (confidence < threshold) {
+    return { handoff: true, reason: "Low confidence response" };
   }
 
   // Check if AI response indicates it can't help
@@ -902,7 +904,8 @@ export const generateResponse = action({
       visitorAgent !== null
     );
 
-    // Prepare sources: the ones the answer used, none when it does not know (#305)
+    // Prepare sources: the ones the answer used, none when it does not know (#305).
+    // Evaluated before stripping inline source labels so fallback title matching still works.
     const sources = selectUsedSources(
       knowledgeResults,
       usedSourceNumbers,
@@ -917,6 +920,9 @@ export const generateResponse = action({
         ...(r.url ? { url: r.url } : {}),
       })
     );
+
+    // Strip redundant inline "(Source : ...)" citations since the widget lists sources (#400).
+    responseText = stripInlineSourceCitations(responseText);
 
     if (handoff) {
       // Preserve both generated and delivered contexts while keeping one visitor-facing handoff message.
@@ -1117,9 +1123,11 @@ async function requestPlaygroundModelAnswer(args: {
       messages,
       output_config: { effort: "low" },
     });
-    return splitUsedSources(
-      result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("")
-    ).text;
+    return stripInlineSourceCitations(
+      splitUsedSources(
+        result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("")
+      ).text
+    );
   };
 
   try {

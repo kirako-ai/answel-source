@@ -243,6 +243,7 @@ async function deliverMessage(ctx: MutationCtx, input: DeliverMessageInput): Pro
   const updateData: {
     updatedAt: number;
     lastMessageAt: number;
+    firstResponseAt?: number;
     unreadByAgent?: number;
     unreadByVisitor?: number;
   } = {
@@ -252,8 +253,13 @@ async function deliverMessage(ctx: MutationCtx, input: DeliverMessageInput): Pro
 
   if (input.senderType === "visitor") {
     updateData.unreadByAgent = (conversation.unreadByAgent || 0) + 1;
-  } else if (input.senderType === "agent" && !outgoingTranslation) {
-    updateData.unreadByVisitor = (conversation.unreadByVisitor || 0) + 1;
+  } else if (input.senderType === "agent" || input.senderType === "user") {
+    if (!conversation.firstResponseAt) {
+      updateData.firstResponseAt = now;
+    }
+    if (input.senderType === "agent" && !outgoingTranslation) {
+      updateData.unreadByVisitor = (conversation.unreadByVisitor || 0) + 1;
+    }
   }
 
   await ctx.db.patch(conversation._id, updateData);
