@@ -2,12 +2,37 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { appConfirm } from "@/lib/appConfirm";
 import { AppLayout } from "@/components/AppLayout";
 import { PermissionGate } from "@/components/PermissionGate";
-import { Alert, AlertDescription, Badge, Button, Input, Textarea } from "@answel/ui";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from "@answel/ui";
 import { ArrowLeft, Save, Send, Eye, BarChart3, Pause, Play } from "lucide-react";
 import { getErrorMessage } from "@answel/web-shared";
+import {
+  EMAIL_CAMPAIGN_LANGUAGES,
+  EMAIL_LANGUAGE_LABELS,
+  detectEmailLanguage,
+  getEmailFooterCopy,
+  resolveEmailLanguage,
+  type EmailCampaignLanguage,
+} from "@answel/types";
 import Link from "next/link";
 import type { Id } from "@answel/convex/dataModel";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,11 +45,27 @@ import {
   useNow,
 } from "../../emailCampaignPreparation";
 
+function formatNumber(value: number): string {
+  return value.toLocaleString("en-US");
+}
+
 function EmailCampaignEditor() {
   const params = useParams();
   const router = useRouter();
   const campaignId = params.id as Id<"emailCampaigns">;
   const { activeWorkspace } = useAuth();
+  const [name, setName] = useState("");
+  const [subject, setSubject] = useState("");
+  const [previewText, setPreviewText] = useState("");
+  const [content, setContent] = useState("");
+  const [language, setLanguage] = useState<EmailCampaignLanguage | "auto">("auto");
+  const [showPreview, setShowPreview] = useState(false);
+  const [showSendDialog, setShowSendDialog] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [audienceRules, setAudienceRules] = useState<AudienceRule | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const {
     campaign,
     eventNames,
@@ -32,23 +73,20 @@ function EmailCampaignEditor() {
     pauseCampaign,
     resumeCampaign,
     emailSettings,
+    sendPreview,
     stats,
     updateCampaign,
-  } = useEmailCampaignEditorConvex(campaignId, activeWorkspace?._id);
-  const [actionError, setActionError] = useState<string | null>(null);
+  } = useEmailCampaignEditorConvex(campaignId, activeWorkspace?._id, {
+    enabled: showSendDialog,
+    targeting: audienceRules,
+  });
+
   const now = useNow(campaign?.status === "draft" && Boolean(campaign.audienceBuild));
   const preparation = getEmailCampaignPreparation(campaign, now);
-  // While the audience is built, the server refuses edits and a second send: no action to offer,
-  // except to take up a build that stopped
-  const locked = preparation !== null;
-
-  const [name, setName] = useState("");
-  const [subject, setSubject] = useState("");
-  const [previewText, setPreviewText] = useState("");
-  const [content, setContent] = useState("");
-  const [showPreview, setShowPreview] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [audienceRules, setAudienceRules] = useState<AudienceRule | null>(null);
+  const isSent = campaign?.status === "sent";
+  const isAudienceReadOnly = campaign !== null && campaign !== undefined && campaign.status !== "draft";
+  // While the audience is built, or once sent, the server refuses edits
+  const locked = preparation !== null || isSent;
 
   useEffect(() => {
     if (campaign) {
@@ -56,9 +94,18 @@ function EmailCampaignEditor() {
       setSubject(campaign.subject);
       setPreviewText(campaign.previewText || "");
       setContent(campaign.content);
+      setLanguage(campaign.language ?? "auto");
       setAudienceRules((campaign.audienceRules ?? campaign.targeting) as AudienceRule | null);
     }
   }, [campaign]);
+
+  const detectedLanguage = detectEmailLanguage(subject, content);
+  const effectiveLanguage = resolveEmailLanguage(
+    language === "auto" ? undefined : language,
+    subject,
+    content
+  );
+  const footerCopy = getEmailFooterCopy(effectiveLanguage);
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -69,6 +116,7 @@ function EmailCampaignEditor() {
         subject,
         previewText: previewText || undefined,
         content,
+        language: language === "auto" ? null : language,
         targeting: audienceRules ?? undefined,
       });
     } finally {
@@ -76,16 +124,25 @@ function EmailCampaignEditor() {
     }
   };
 
-  const handleSend = async () => {
-    if (!(await appConfirm("Are you sure you want to send this campaign?"))) return;
+  const handleOpenSendDialog = () => {
+    setActionError(null);
+    setShowSendDialog(true);
+  };
+
+  const handleConfirmSend = async () => {
+    setIsSending(true);
     setActionError(null);
     try {
       // Send what is on screen (a build to take up again has nothing left to save)
       if (!preparation) await handleSave();
       await sendCampaign({ id: campaignId });
+      setShowSendDialog(false);
       router.push("/campaigns");
     } catch (error) {
+      setShowSendDialog(false);
       setActionError(getErrorMessage(error, "The campaign could not be sent."));
+    } finally {
+      setIsSending(false);
     }
   };
 
@@ -102,7 +159,7 @@ function EmailCampaignEditor() {
     }
   };
 
-  const sender = emailSettings?.sender ?? null;
+  const sender = sendPreview?.sender ?? emailSettings?.sender ?? null;
 
   if (!campaign) {
     return (
@@ -114,6 +171,11 @@ function EmailCampaignEditor() {
       </div>
     );
   }
+
+  const recipientCount = sendPreview?.recipientCount ?? 0;
+  const creditsRemaining = sendPreview?.credits.remaining ?? 0;
+  const creditsAfterSend = Math.max(0, creditsRemaining - recipientCount);
+  const exceedsCredits = Boolean(sendPreview && recipientCount > creditsRemaining);
 
   return (
     <div className="h-full flex flex-col">
@@ -155,10 +217,12 @@ function EmailCampaignEditor() {
             <Eye className="h-4 w-4 mr-2" />
             Preview
           </Button>
-          <Button variant="outline" onClick={handleSave} disabled={isSaving || locked}>
-            <Save className="h-4 w-4 mr-2" />
-            {isSaving ? "Saving..." : "Save"}
-          </Button>
+          {!isSent && (
+            <Button variant="outline" onClick={handleSave} disabled={isSaving || locked}>
+              <Save className="h-4 w-4 mr-2" />
+              {isSaving ? "Saving..." : "Save"}
+            </Button>
+          )}
           {(campaign.status === "sending" ||
             campaign.status === "scheduled" ||
             campaign.status === "paused") && (
@@ -172,7 +236,10 @@ function EmailCampaignEditor() {
             </Button>
           )}
           {campaign.status === "draft" && (
-            <Button onClick={handleSend} disabled={preparation !== null && !preparation.stalled}>
+            <Button
+              onClick={handleOpenSendDialog}
+              disabled={preparation !== null && !preparation.stalled}
+            >
               <Send className="h-4 w-4 mr-2" />
               {preparation?.stalled ? "Resume preparation" : "Send Campaign"}
             </Button>
@@ -207,85 +274,129 @@ function EmailCampaignEditor() {
             </div>
 
             <fieldset disabled={locked} className="space-y-6 min-w-0 border-0 p-0 m-0">
-            <div>
-              <label className="label-mono mb-2 block text-muted-foreground">Subject Line</label>
-              <Input
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Enter email subject"
-                className="text-lg"
-              />
-            </div>
-
-            <div>
-              <label className="label-mono mb-2 block text-muted-foreground">Preview Text</label>
-              <Input
-                value={previewText}
-                onChange={(e) => setPreviewText(e.target.value)}
-                placeholder="Text shown in email preview (optional)"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                This text appears after the subject line in email clients
-              </p>
-            </div>
-
-            <div>
-              <label className="label-mono mb-2 block text-muted-foreground">Email Content</label>
-              <div className="overflow-hidden rounded-lg border border-border">
-                <div className="flex gap-2 border-b border-border bg-surface-2 px-3 py-2">
-                  <button
-                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
-                    onClick={() => setContent(content + "<h1>Heading</h1>")}
-                  >
-                    H1
-                  </button>
-                  <button
-                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
-                    onClick={() => setContent(content + "<p>Paragraph</p>")}
-                  >
-                    P
-                  </button>
-                  <button
-                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md font-bold"
-                    onClick={() => setContent(content + "<strong>Bold</strong>")}
-                  >
-                    B
-                  </button>
-                  <button
-                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
-                    onClick={() => setContent(content + '<a href="">Link</a>')}
-                  >
-                    Link
-                  </button>
-                  <button
-                    className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
-                    onClick={() => setContent(content + "{{user.name}}")}
-                  >
-                    {"{{name}}"}
-                  </button>
-                </div>
-                <Textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="h-64 resize-none rounded-none border-0 bg-transparent p-4 font-mono text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
-                  placeholder="<p>Hello {{user.name}},</p>&#10;&#10;<p>Your email content here...</p>"
+              <div>
+                <label className="label-mono mb-2 block text-muted-foreground">Subject Line</label>
+                <Input
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Enter email subject"
+                  className="text-lg"
                 />
               </div>
-            </div>
+
+              <div>
+                <label className="label-mono mb-2 block text-muted-foreground">Preview Text</label>
+                <Input
+                  value={previewText}
+                  onChange={(e) => setPreviewText(e.target.value)}
+                  placeholder="Text shown in email preview (optional)"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  This text appears after the subject line in email clients
+                </p>
+              </div>
+
+              <div>
+                <label className="label-mono mb-2 block text-muted-foreground">
+                  Footer Language
+                </label>
+                <Select
+                  value={language}
+                  onValueChange={(val) => setLanguage(val as EmailCampaignLanguage | "auto")}
+                  disabled={locked}
+                >
+                  <SelectTrigger className="w-64" aria-label="Footer Language">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">
+                      Auto-detect ({EMAIL_LANGUAGE_LABELS[detectedLanguage]})
+                    </SelectItem>
+                    {EMAIL_CAMPAIGN_LANGUAGES.map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {EMAIL_LANGUAGE_LABELS[code]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Used for the unsubscribe footer and confirmation page.
+                </p>
+              </div>
+
+              <div>
+                <label className="label-mono mb-2 block text-muted-foreground">Email Content</label>
+                <div className="overflow-hidden rounded-lg border border-border">
+                  <div className="flex gap-2 border-b border-border bg-surface-2 px-3 py-2">
+                    <button
+                      type="button"
+                      className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
+                      onClick={() => setContent(content + "<h1>Heading</h1>")}
+                    >
+                      H1
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
+                      onClick={() => setContent(content + "<p>Paragraph</p>")}
+                    >
+                      P
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md font-bold"
+                      onClick={() => setContent(content + "<strong>Bold</strong>")}
+                    >
+                      B
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
+                      onClick={() => setContent(content + '<a href="">Link</a>')}
+                    >
+                      Link
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2 py-1 text-sm hover:bg-accent hover:text-foreground rounded-md"
+                      onClick={() => setContent(content + "{{user.name|there}}")}
+                    >
+                      {"{{name}}"}
+                    </button>
+                  </div>
+                  <Textarea
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    className="h-64 resize-none rounded-none border-0 bg-transparent p-4 font-mono text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+                    placeholder="<p>Hello {{user.name|there}},</p>&#10;&#10;<p>Your email content here...</p>"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Variables: <code className="font-mono">{"{{user.name}}"}</code>,{" "}
+                  <code className="font-mono">{"{{user.email}}"}</code>,{" "}
+                  <code className="font-mono">{"{{user.custom_attribute}}"}</code>. Add a fallback
+                  when a value is missing with{" "}
+                  <code className="font-mono">{"{{user.name|there}}"}</code>; without a fallback,
+                  orphan spaces and commas are removed automatically.
+                </p>
+              </div>
+            </fieldset>
 
             <div className="terminal-card rounded-2xl border border-border p-6">
-              <h3 className="font-medium mb-4">Audience Targeting</h3>
+              <h3 className="font-medium mb-2">Audience Targeting</h3>
               <p className="text-sm text-muted-foreground mb-4">
-                Target specific users based on their properties, custom attributes, or behavior.
+                {isAudienceReadOnly
+                  ? "Audience rule used when this campaign was sent."
+                  : "Target specific users based on their properties, custom attributes, or behavior."}
               </p>
               <AudienceRuleBuilder
                 value={audienceRules}
                 onChange={setAudienceRules}
                 eventNames={eventNames ?? []}
                 workspaceId={activeWorkspace?._id}
+                readOnly={isAudienceReadOnly || locked}
               />
             </div>
-            </fieldset>
 
             {campaign.status !== "draft" && stats && (
               <div className="terminal-card rounded-2xl border border-border p-6">
@@ -302,7 +413,10 @@ function EmailCampaignEditor() {
                     { label: "Complaints", value: stats.complained },
                     { label: "Unsubscribed", value: stats.unsubscribed },
                   ].map((item) => (
-                    <div key={item.label} className="rounded-lg border border-border bg-surface-2 p-4 text-center">
+                    <div
+                      key={item.label}
+                      className="rounded-lg border border-border bg-surface-2 p-4 text-center"
+                    >
                       <div className="text-2xl font-bold">{item.value}</div>
                       <div className="text-sm text-muted-foreground">{item.label}</div>
                     </div>
@@ -325,7 +439,9 @@ function EmailCampaignEditor() {
             <div className="mx-auto max-w-lg overflow-hidden rounded-2xl border border-border bg-background">
               <div className="bg-foreground text-background px-4 py-2 text-sm">
                 <div className="font-medium">{subject || "No subject"}</div>
-                <div className="text-muted-foreground text-xs">{previewText || "Preview text..."}</div>
+                <div className="text-muted-foreground text-xs">
+                  {previewText || "Preview text..."}
+                </div>
               </div>
               <div className="p-6">
                 <div
@@ -335,14 +451,103 @@ function EmailCampaignEditor() {
                   }}
                 />
                 <p className="mt-8 text-xs text-muted-foreground">
-                  You received this e-mail from {activeWorkspace?.name}.{" "}
-                  <span className="underline">Unsubscribe</span>
+                  {footerCopy.receivedFrom.replace("{workspace}", activeWorkspace?.name ?? "")}{" "}
+                  <span className="underline">{footerCopy.unsubscribe}</span>
                 </p>
               </div>
             </div>
           </div>
         )}
       </div>
+
+      <Dialog open={showSendDialog} onOpenChange={setShowSendDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {preparation?.stalled ? "Resume campaign preparation" : "Send campaign"}
+            </DialogTitle>
+            <DialogDescription>
+              Review the recipients, sender, and e-mail credits before sending.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-sm">
+            <div className="flex items-baseline justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3">
+              <span className="text-muted-foreground">Recipients</span>
+              <span className="font-medium text-foreground" data-testid="send-confirm-recipients">
+                {!sendPreview
+                  ? "Calculating..."
+                  : `${sendPreview.truncated ? "At least " : ""}${formatNumber(recipientCount)} ${
+                      recipientCount === 1 ? "recipient" : "recipients"
+                    }`}
+              </span>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3">
+              <span className="text-muted-foreground">Sender</span>
+              <span className="font-medium text-foreground text-right" data-testid="send-confirm-sender">
+                {sender ? (
+                  <>
+                    {sender.fromName} &lt;{sender.fromEmail}&gt;
+                    {!sender.verified && (
+                      <span className="ml-1 text-status-error">(unverified)</span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-status-error">No verified sender configured</span>
+                )}
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-border bg-surface px-4 py-3">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-muted-foreground">E-mail credits</span>
+                <span className="font-medium text-foreground" data-testid="send-confirm-credits">
+                  {!sendPreview
+                    ? "Calculating..."
+                    : `${sendPreview.truncated ? "At least " : ""}${formatNumber(recipientCount)} ${
+                        recipientCount === 1 ? "credit" : "credits"
+                      } used`}
+                </span>
+              </div>
+              {sendPreview && (
+                <p
+                  className={`mt-1 text-xs ${
+                    exceedsCredits ? "text-status-error" : "text-muted-foreground"
+                  }`}
+                >
+                  {exceedsCredits
+                    ? `Exceeds your ${formatNumber(creditsRemaining)} remaining credits this period.`
+                    : `${formatNumber(creditsAfterSend)} of ${formatNumber(creditsRemaining)} available credits remaining after send.`}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowSendDialog(false)}
+              disabled={isSending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmSend}
+              disabled={isSending || !sendPreview}
+            >
+              <Send className="h-4 w-4 mr-2" />
+              {isSending
+                ? "Sending..."
+                : preparation?.stalled
+                  ? "Resume preparation"
+                  : "Send Campaign"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

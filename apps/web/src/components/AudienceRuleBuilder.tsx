@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Badge,
   Button,
   Checkbox,
   Input,
@@ -77,6 +78,8 @@ interface AudienceRuleBuilderProps {
   toggleLabel?: string;
   /** False when the rules are stored without nested groups (series rule blocks). */
   allowNestedGroups?: boolean;
+  /** Render the configured rule in read-only mode (e.g. for sent campaigns). */
+  readOnly?: boolean;
 }
 
 const SYSTEM_PROPERTIES = [
@@ -559,6 +562,75 @@ interface ConditionEditorProps {
   eventNames?: string[];
 }
 
+const EVENT_COUNT_OPERATOR_LABELS: Record<string, string> = {
+  at_least: "at least",
+  at_most: "at most",
+  exactly: "exactly",
+};
+
+function formatConditionSummary(condition: AudienceCondition): string {
+  const { property, operator, value } = condition;
+  if (property.source === "event") {
+    const filter = property.eventFilter;
+    const eventName = filter?.name || "(any event)";
+    const countOp = EVENT_COUNT_OPERATOR_LABELS[filter?.countOperator ?? "at_least"] ?? "at least";
+    const count = filter?.count ?? 1;
+    const windowText = filter?.withinDays ? ` in the last ${filter.withinDays} days` : " (all time)";
+    return `Event "${eventName}" ${countOp} ${count} ${count === 1 ? "time" : "times"}${windowText}`;
+  }
+
+  const propLabel =
+    property.source === "system"
+      ? (SYSTEM_PROPERTIES.find((prop) => prop.key === property.key)?.label ?? property.key)
+      : `Custom attribute "${property.key}"`;
+  const operatorLabel =
+    [...STRING_OPERATORS, ...NUMBER_OPERATORS].find((op) => op.value === operator)?.label ??
+    operator;
+  const needsValue = !["is_set", "is_not_set"].includes(operator);
+  if (!needsValue) {
+    return `${propLabel} ${operatorLabel}`;
+  }
+  return `${propLabel} ${operatorLabel} "${String(value ?? "")}"`;
+}
+
+function ReadOnlyGroup({
+  group,
+  depth = 0,
+}: {
+  group: AudienceGroup | AudienceNestedGroup;
+  depth?: number;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl border border-border p-4 space-y-2",
+        depth > 0 ? "bg-surface" : "bg-background"
+      )}
+    >
+      <div className="flex items-center gap-2 text-sm">
+        <span className="label-mono text-muted-foreground">Match</span>
+        <Badge variant="secondary" className="font-mono uppercase">
+          {group.operator}
+        </Badge>
+        <span className="text-muted-foreground">of the following conditions</span>
+      </div>
+      <div className="space-y-2">
+        {group.conditions.map((rule, index) => (
+          <div key={index}>
+            {rule.type === "condition" ? (
+              <div className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground">
+                {formatConditionSummary(rule)}
+              </div>
+            ) : (
+              <ReadOnlyGroup group={rule} depth={depth + 1} />
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AudienceRuleBuilder({
   value,
   onChange,
@@ -567,6 +639,7 @@ export function AudienceRuleBuilder({
   showSegmentSelector = true,
   toggleLabel = "Enable audience targeting",
   allowNestedGroups = true,
+  readOnly = false,
 }: AudienceRuleBuilderProps) {
   const isSegmentRule = (rule: AudienceRule | null): rule is SegmentReference =>
     isAudienceSegmentReference<Id<"segments">>(rule);
@@ -575,7 +648,67 @@ export function AudienceRuleBuilder({
   const [targetingMode, setTargetingMode] = useState<"custom" | "segment">(
     isSegmentRule(value) ? "segment" : "custom"
   );
-  const { preview, segments } = useAudienceRuleBuilderConvex(workspaceId, isEnabled ? value : null);
+
+  // Sync local toggle/mode when an existing rule loads asynchronously from the backend.
+  useEffect(() => {
+    if (value !== null) {
+      setIsEnabled(true);
+      setTargetingMode(isSegmentRule(value) ? "segment" : "custom");
+    }
+  }, [value]);
+
+  const { preview, segments } = useAudienceRuleBuilderConvex(
+    workspaceId,
+    !readOnly && isEnabled ? value : null
+  );
+
+  if (readOnly) {
+    if (!value) {
+      return (
+        <div
+          data-testid="audience-targeting-readonly"
+          className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted-foreground"
+        >
+          All contacts with an e-mail address (no targeting rules)
+        </div>
+      );
+    }
+
+    if (isSegmentRule(value)) {
+      const segmentName = segments?.find((segment) => segment._id === value.segmentId)?.name;
+      return (
+        <div
+          data-testid="audience-targeting-readonly"
+          className="flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground"
+        >
+          <Layers className="h-4 w-4 text-muted-foreground" />
+          <span>
+            Saved segment: <strong>{segmentName ?? value.segmentId}</strong>
+          </span>
+        </div>
+      );
+    }
+
+    if ("type" in value && value.type === "condition") {
+      return (
+        <div data-testid="audience-targeting-readonly">
+          <div className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground">
+            {formatConditionSummary(value)}
+          </div>
+        </div>
+      );
+    }
+
+    if ("type" in value && value.type === "group") {
+      return (
+        <div data-testid="audience-targeting-readonly">
+          <ReadOnlyGroup group={value} />
+        </div>
+      );
+    }
+
+    return null;
+  }
 
   const handleToggle = () => {
     if (isEnabled) {

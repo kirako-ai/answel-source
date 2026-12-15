@@ -113,8 +113,8 @@ export const extractVariables = authQuery({
     let match;
 
     while ((match = variablePattern.exec(args.html)) !== null) {
-      const variable = match[1].trim();
-      if (!variables.includes(variable)) {
+      const variable = match[1].split("|")[0].trim();
+      if (variable && !variables.includes(variable)) {
         variables.push(variable);
       }
     }

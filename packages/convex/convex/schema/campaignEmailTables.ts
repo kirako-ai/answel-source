@@ -9,6 +9,10 @@ export const campaignEmailTables = {
     subject: v.string(),
     previewText: v.optional(v.string()),
     content: v.string(),
+    // Language of the campaign footer & unsubscribe link; omitted means auto-detect from content
+    language: v.optional(
+      v.union(v.literal("en"), v.literal("fr"), v.literal("es"), v.literal("de"))
+    ),
     templateId: v.optional(v.id("emailTemplates")),
     senderId: v.optional(v.id("users")),
     audienceRules: v.optional(audienceRulesOrSegmentValidator),

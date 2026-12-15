@@ -1,5 +1,11 @@
 // Pure helpers for campaign and series e-mails (#25, #184): limits, rendering, unsubscribe links.
 
+import {
+  DEFAULT_WIDGET_LANGUAGE,
+  getEmailFooterCopy,
+  getUnsubscribePageCopy,
+  type EmailCampaignLanguage,
+} from "@answel/types";
 import type { Doc } from "../_generated/dataModel";
 
 // Campaign and series e-mails included per subscription period and workspace (decided
@@ -72,36 +78,136 @@ type VariableSource = {
   customAttributes?: Record<string, unknown>;
 };
 
-/** Replace {{user.name}}, {{user.email}} and {{user.<attribute>}}, escaping values for HTML. */
+function pickSentinel(text: string): string {
+  for (const candidate of ["\uE000", "\uE001", "\u0000"]) {
+    if (!text.includes(candidate)) {
+      return candidate;
+    }
+  }
+  let index = 0;
+  while (text.includes(`__ANSWEL_EMPTY_${index}__`)) {
+    index += 1;
+  }
+  return `__ANSWEL_EMPTY_${index}__`;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function cleanEmptyPlaceholderArtifacts(text: string, sentinel: string): string {
+  const s = escapeRegExp(sentinel);
+  let out = text;
+  // Collapse consecutive empty placeholders separated by horizontal whitespace
+  out = out.replace(new RegExp(`${s}(?:[ \\t]+${s})+`, "g"), sentinel);
+  // Remove an orphan comma at the start of a line/tag/group or right after another comma
+  out = out.replace(new RegExp(`(^|[\\r\\n>(\\[,][ \\t]*)${s}[ \\t]*,[ \\t]*`, "g"), "$1");
+  // Never leave spaces before a comma when the placeholder before it is empty
+  out = out.replace(new RegExp(`[ \\t]+${s}[ \\t]*(?=,)`, "g"), "");
+  // Remove orphan space immediately before sentence punctuation
+  out = out.replace(new RegExp(`[ \\t]+${s}(?=[.;!?])`, "g"), "");
+  // Collapse double horizontal spaces left around an inline empty placeholder
+  out = out.replace(new RegExp(`[ \\t]+${s}[ \\t]+`, "g"), " ");
+  // Remove trailing horizontal space before end-of-string, newline, or HTML tag
+  out = out.replace(new RegExp(`[ \\t]+${s}(?=$|[\\r\\n<])`, "g"), "");
+  // Remove leading horizontal space after start-of-string, newline, or HTML tag
+  out = out.replace(new RegExp(`(^|[\\r\\n>])${s}[ \\t]+`, "g"), "$1");
+  return out.replaceAll(sentinel, "");
+}
+
+/**
+ * Replace {{user.name}}, {{user.email}} and {{user.<attribute>}}, with optional fallback
+ * (`{{user.name|there}}`), escaping values for HTML. Empty variables without a fallback do not
+ * leave orphan spaces or commas (e.g. "Hello {{user.name}}," -> "Hello,").
+ */
 export function renderVariables(content: string, visitor: VariableSource, html: boolean): string {
   const escape = html ? escapeHtml : (value: string) => value;
-  return content.replace(/\{\{\s*user\.([A-Za-z0-9_.-]+)\s*\}\}/g, (_match, key: string) => {
-    if (key === "name") return escape(visitor.name ?? "");
-    if (key === "email") return escape(visitor.email ?? "");
-    const value = visitor.customAttributes?.[key];
-    return escape(value === undefined || value === null ? "" : String(value));
-  });
+  const sentinel = pickSentinel(content);
+  let hasEmpty = false;
+
+  const replaced = content.replace(
+    /\{\{\s*user\.([A-Za-z0-9_.-]+)(?:\s*\|\s*([^}]*))?\s*\}\}/g,
+    (_match, key: string, rawFallback?: string) => {
+      let rawValue: string | undefined;
+      if (key === "name") {
+        rawValue = visitor.name;
+      } else if (key === "email") {
+        rawValue = visitor.email;
+      } else {
+        const value = visitor.customAttributes?.[key];
+        rawValue = value === undefined || value === null ? undefined : String(value);
+      }
+
+      if (rawValue !== undefined && rawValue.trim().length > 0) {
+        return escape(rawValue);
+      }
+
+      const fallback = rawFallback?.trim();
+      if (fallback) {
+        return escape(fallback);
+      }
+
+      hasEmpty = true;
+      return sentinel;
+    }
+  );
+
+  return hasEmpty ? cleanEmptyPlaceholderArtifacts(replaced, sentinel) : replaced;
 }
 
-export function buildUnsubscribeUrl(siteUrl: string, token: string): string {
-  return `${siteUrl.replace(/\/$/, "")}${UNSUBSCRIBE_PATH}?token=${encodeURIComponent(token)}`;
+/**
+ * Base URL for public Convex HTTP routes (unsubscribe links, RFC 8058 List-Unsubscribe header):
+ * prefers the public custom API domain (`ANSWEL_PUBLIC_API_URL`, then `CUSTOM_AUTH_SITE_URL`),
+ * falling back to `CONVEX_SITE_URL` on deployments without a custom domain (e.g. answel-test).
+ */
+export function resolvePublicHttpBaseUrl(env: {
+  publicApiUrl?: string;
+  customAuthSiteUrl?: string;
+  convexSiteUrl?: string;
+}): string | null {
+  for (const candidate of [env.publicApiUrl, env.customAuthSiteUrl, env.convexSiteUrl]) {
+    const trimmed = candidate?.trim().replace(/\/+$/, "");
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return null;
 }
 
-/** Body of a campaign or series e-mail, with the unsubscribe footer. */
+export function buildUnsubscribeUrl(
+  siteUrl: string,
+  token: string,
+  options?: { recipientId?: string; language?: EmailCampaignLanguage }
+): string {
+  const params = [`token=${encodeURIComponent(token)}`];
+  if (options?.recipientId) {
+    params.push(`r=${encodeURIComponent(options.recipientId)}`);
+  }
+  if (options?.language && options.language !== DEFAULT_WIDGET_LANGUAGE) {
+    params.push(`lang=${encodeURIComponent(options.language)}`);
+  }
+  return `${siteUrl.replace(/\/+$/, "")}${UNSUBSCRIBE_PATH}?${params.join("&")}`;
+}
+
+/** Body of a campaign or series e-mail, with the unsubscribe footer in the campaign language. */
 export function buildEmailHtml(args: {
   bodyHtml: string;
   workspaceName: string;
   unsubscribeUrl: string;
   previewText?: string;
+  language?: EmailCampaignLanguage;
 }): string {
+  const language = args.language ?? DEFAULT_WIDGET_LANGUAGE;
+  const copy = getEmailFooterCopy(language);
+  const receivedFrom = copy.receivedFrom.replace("{workspace}", escapeHtml(args.workspaceName));
   const preview = args.previewText
     ? `<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(args.previewText)}</div>`
     : "";
   const footer =
     `<p style="margin:32px 0 0;font-size:12px;line-height:1.5;color:#888;">` +
-    `You received this e-mail from ${escapeHtml(args.workspaceName)}. ` +
-    `<a href="${escapeHtml(args.unsubscribeUrl)}" style="color:#888;">Unsubscribe</a></p>`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${preview}${args.bodyHtml}${footer}</body></html>`;
+    `${receivedFrom} ` +
+    `<a href="${escapeHtml(args.unsubscribeUrl)}" style="color:#888;">${escapeHtml(copy.unsubscribe)}</a></p>`;
+  return `<!DOCTYPE html><html lang="${language}"><head><meta charset="utf-8"></head><body>${preview}${args.bodyHtml}${footer}</body></html>`;
 }
 
 /** Headers for one-click unsubscribe (RFC 8058), required by Gmail and Yahoo for bulk senders. */
@@ -148,22 +254,26 @@ export function renderUnsubscribePage(
   state:
     | { kind: "confirm"; workspaceName: string; actionUrl: string }
     | { kind: "done"; workspaceName: string }
-    | { kind: "invalid" }
+    | { kind: "invalid" },
+  language: EmailCampaignLanguage = DEFAULT_WIDGET_LANGUAGE
 ): string {
+  const copy = getUnsubscribePageCopy(language);
   let body: string;
   if (state.kind === "confirm") {
+    const confirmBody = copy.confirmBody.replace("{workspace}", escapeHtml(state.workspaceName));
     body =
-      `<h1>Unsubscribe</h1><p>Stop receiving e-mails from ${escapeHtml(state.workspaceName)}?</p>` +
-      `<form method="post" action="${escapeHtml(state.actionUrl)}"><button type="submit">Unsubscribe</button></form>`;
+      `<h1>${escapeHtml(copy.confirmHeading)}</h1><p>${confirmBody}</p>` +
+      `<form method="post" action="${escapeHtml(state.actionUrl)}"><button type="submit">${escapeHtml(copy.confirmButton)}</button></form>`;
   } else if (state.kind === "done") {
-    body = `<h1>You are unsubscribed</h1><p>You will no longer receive e-mails from ${escapeHtml(state.workspaceName)}.</p>`;
+    const doneBody = copy.doneBody.replace("{workspace}", escapeHtml(state.workspaceName));
+    body = `<h1>${escapeHtml(copy.doneHeading)}</h1><p>${doneBody}</p>`;
   } else {
-    body = `<h1>Link not valid</h1><p>This unsubscribe link is not valid.</p>`;
+    body = `<h1>${escapeHtml(copy.invalidHeading)}</h1><p>${escapeHtml(copy.invalidBody)}</p>`;
   }
   return (
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">` +
+    `<!DOCTYPE html><html lang="${language}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">` +
-    `<title>Unsubscribe</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;` +
+    `<title>${escapeHtml(copy.title)}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;` +
     `max-width:480px;margin:80px auto;padding:0 20px;color:#111;line-height:1.5}` +
     `button{background:#111;color:#fff;border:0;border-radius:6px;padding:10px 20px;font-size:15px;cursor:pointer}</style>` +
     `</head><body>${body}</body></html>`

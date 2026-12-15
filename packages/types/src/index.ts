@@ -8,6 +8,7 @@ export * from "./messengerSettings";
 export * from "./routeMatching";
 export * from "./visitorReadableId";
 export * from "./widgetLanguage";
+export * from "./emailCampaignCopy";
 export * from "./ticketVisitorCopy";
 export * from "./handoffMessage";
 export * from "./inboxSearch";

@@ -12,8 +12,10 @@ import {
   includedEmailsPerPeriod,
   normalizeDomain,
   renderVariables,
+  resolvePublicHttpBaseUrl,
   workspaceIdFromTags,
 } from "../convex/lib/emailDelivery";
+import { detectEmailLanguage, resolveEmailLanguage } from "@answel/types";
 
 /** Campaign and series e-mails (#25): sending, unsubscribe, bounces, credits, domains. */
 
@@ -112,6 +114,8 @@ const ENV_KEYS = [
   "SES_CONFIGURATION_SET",
   "SES_EVENTS_SECRET",
   "CONVEX_SITE_URL",
+  "ANSWEL_PUBLIC_API_URL",
+  "CUSTOM_AUTH_SITE_URL",
 ] as const;
 const previousEnv: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
 
@@ -129,6 +133,8 @@ beforeEach(() => {
   process.env.SES_CONFIGURATION_SET = "answel-campaigns";
   process.env.SES_EVENTS_SECRET = "test-events-secret";
   process.env.CONVEX_SITE_URL = "https://test.convex.site";
+  delete process.env.ANSWEL_PUBLIC_API_URL;
+  delete process.env.CUSTOM_AUTH_SITE_URL;
   sesMock.sent.length = 0;
   sesMock.requests.length = 0;
   sesMock.throttleNext = 0;
@@ -239,6 +245,109 @@ describe("helpers", () => {
     expect(renderVariables("Hi {{ user.name }}", visitor, false)).toBe("Hi Ada <b>");
   });
 
+  it("supports fallback values and removes orphan spaces/commas when a variable is empty", () => {
+    const emptyVisitor = { name: undefined, email: "bob@example.com" };
+    const blankVisitor = { name: "   ", email: "bob@example.com" };
+    const namedVisitor = { name: "Ada", customAttributes: { plan: "Pro" } };
+
+    // Fallback syntax
+    expect(renderVariables("<p>Bonjour {{user.name|ami}},</p>", emptyVisitor, true)).toBe(
+      "<p>Bonjour ami,</p>"
+    );
+    expect(renderVariables("<p>Hello {{ user.name | there & friends }},</p>", blankVisitor, true)).toBe(
+      "<p>Hello there &amp; friends,</p>"
+    );
+    expect(renderVariables("<p>Hello {{user.name|there}},</p>", namedVisitor, true)).toBe(
+      "<p>Hello Ada,</p>"
+    );
+    expect(renderVariables("Plan: {{user.plan|Free}}", emptyVisitor, false)).toBe("Plan: Free");
+    expect(renderVariables("Plan: {{user.plan|Free}}", namedVisitor, false)).toBe("Plan: Pro");
+
+    // Without fallback: no orphan space or comma, while preserving unrelated punctuation
+    expect(renderVariables("<p>Bonjour {{user.name}},</p>", emptyVisitor, true)).toBe(
+      "<p>Bonjour,</p>"
+    );
+    expect(renderVariables("<p>Hello {{user.name}},</p>", blankVisitor, true)).toBe(
+      "<p>Hello,</p>"
+    );
+    expect(renderVariables("<p>{{user.name}}, bienvenue !</p>", emptyVisitor, true)).toBe(
+      "<p>bienvenue !</p>"
+    );
+    expect(renderVariables("Hi, {{user.name}}, welcome", emptyVisitor, false)).toBe("Hi, welcome");
+    expect(renderVariables("<p>Hello {{user.name}}</p>", emptyVisitor, true)).toBe("<p>Hello</p>");
+    expect(renderVariables("Welcome {{user.name}} to Acme", emptyVisitor, false)).toBe(
+      "Welcome to Acme"
+    );
+    expect(
+      renderVariables("<p>Bonjour {{user.name}}, prix : 10 € !</p>", emptyVisitor, true)
+    ).toBe("<p>Bonjour, prix : 10 € !</p>");
+  });
+
+  it("detects campaign language and localizes the unsubscribe footer", () => {
+    expect(
+      detectEmailLanguage("Nouvelles de notre équipe", "<p>Bonjour {{user.name}}, merci pour votre confiance.</p>")
+    ).toBe("fr");
+    expect(
+      detectEmailLanguage("Novedades para ti", "<p>Hola {{user.name}}, gracias por usar nuestra cuenta.</p>")
+    ).toBe("es");
+    expect(
+      detectEmailLanguage("Neuigkeiten für Sie", "<p>Hallo {{user.name}}, vielen Dank für Ihre Nachricht.</p>")
+    ).toBe("de");
+    expect(
+      detectEmailLanguage("Product update", "<p>Hello {{user.name}}, thanks for using our service.</p>")
+    ).toBe("en");
+    expect(resolveEmailLanguage("de", "Hello", "<p>English body</p>")).toBe("de");
+
+    const frHtml = buildEmailHtml({
+      bodyHtml: "<p>Bonjour</p>",
+      workspaceName: "Kirako",
+      unsubscribeUrl: "https://api.answel.com/email/unsubscribe?token=eut_1&lang=fr",
+      language: "fr",
+    });
+    expect(frHtml).toContain('<html lang="fr">');
+    expect(frHtml).toContain("Vous avez reçu cet e-mail de Kirako.");
+    expect(frHtml).toContain(">Se désinscrire</a>");
+
+    const esHtml = buildEmailHtml({
+      bodyHtml: "<p>Hola</p>",
+      workspaceName: "Kirako",
+      unsubscribeUrl: "https://api.answel.com/email/unsubscribe?token=eut_1&lang=es",
+      language: "es",
+    });
+    expect(esHtml).toContain("Has recibido este correo de Kirako.");
+    expect(esHtml).toContain(">Darse de baja</a>");
+
+    const deHtml = buildEmailHtml({
+      bodyHtml: "<p>Hallo</p>",
+      workspaceName: "Kirako",
+      unsubscribeUrl: "https://api.answel.com/email/unsubscribe?token=eut_1&lang=de",
+      language: "de",
+    });
+    expect(deHtml).toContain("Sie haben diese E-Mail von Kirako erhalten.");
+    expect(deHtml).toContain(">Abmelden</a>");
+  });
+
+  it("prefers custom public API domain over convex.site for public HTTP base URL", () => {
+    expect(
+      resolvePublicHttpBaseUrl({
+        publicApiUrl: "https://api.answel.com/",
+        customAuthSiteUrl: "https://auth.answel.com",
+        convexSiteUrl: "https://test.convex.site",
+      })
+    ).toBe("https://api.answel.com");
+    expect(
+      resolvePublicHttpBaseUrl({
+        customAuthSiteUrl: "https://api.answel.com",
+        convexSiteUrl: "https://test.convex.site",
+      })
+    ).toBe("https://api.answel.com");
+    expect(
+      resolvePublicHttpBaseUrl({
+        convexSiteUrl: "https://test.convex.site",
+      })
+    ).toBe("https://test.convex.site");
+  });
+
   it("adds the unsubscribe footer", () => {
     const html = buildEmailHtml({
       bodyHtml: "<p>Body</p>",
@@ -314,6 +423,89 @@ describe("campaign sending", () => {
     expect(campaign?.status).toBe("sent");
     const usage = await t.run(async (ctx) => await ctx.db.query("emailUsagePeriods").first());
     expect(usage?.count).toBe(2);
+  });
+
+  it("uses ANSWEL_PUBLIC_API_URL for unsubscribe link & header, localizes French footer, and cleans empty name", async () => {
+    process.env.ANSWEL_PUBLIC_API_URL = "https://api.answel.com";
+    const s = await seed();
+    await addVisitors(s.workspaceId, ["ada@example.com", "bob@example.com"]);
+    const campaignId = await asAdmin(s).mutation(api.emailCampaigns.create, {
+      workspaceId: s.workspaceId,
+      name: "Campagne FR",
+      subject: "Bonjour {{user.name}}, nos nouveautés",
+      content: "<p>Bonjour {{user.name}}, merci pour votre confiance.</p>",
+    });
+
+    await asAdmin(s).mutation(api.emailCampaigns.send, { id: campaignId });
+    await runScheduled();
+
+    const bob = sesMock.sent.find((email) => email.to === "bob@example.com")!;
+    expect(bob.subject).toBe("Bonjour, nos nouveautés");
+    expect(bob.html).toContain("<p>Bonjour, merci pour votre confiance.</p>");
+    expect(bob.html).toContain("Vous avez reçu cet e-mail de Acme.");
+    expect(bob.html).toContain(">Se désinscrire</a>");
+    expect(bob.html).toMatch(
+      /https:\/\/api\.answel\.com\/email\/unsubscribe\?token=eut_[a-f0-9]{48}&amp;r=[^&]+&amp;lang=fr/
+    );
+    expect(bob.headers["List-Unsubscribe"]).toMatch(
+      /^<https:\/\/api\.answel\.com\/email\/unsubscribe\?token=eut_[a-f0-9]{48}&r=[^&]+&lang=fr>$/
+    );
+
+    const path = bob.headers["List-Unsubscribe"]
+      .slice(1, -1)
+      .replace("https://api.answel.com", "");
+    const confirmPage = await t.fetch(path, { method: "GET" });
+    expect(confirmPage.status).toBe(200);
+    const confirmHtml = await confirmPage.text();
+    expect(confirmHtml).toContain('<html lang="fr">');
+    expect(confirmHtml).toContain("Ne plus recevoir d'e-mails de Acme ?");
+  });
+
+  it("previews send summary with recipient count, sender and remaining credits", async () => {
+    const s = await seed({ trial: true });
+    await addVisitors(s.workspaceId, [
+      "ada@example.com",
+      "ADA@example.com",
+      "gone@example.com",
+      "not-an-email",
+      undefined,
+      "bob@example.com",
+    ]);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("emailSuppressions", {
+        workspaceId: s.workspaceId,
+        email: "gone@example.com",
+        reason: "unsubscribed",
+        createdAt: Date.now(),
+      });
+    });
+
+    const previewAll = await asAdmin(s).query(api.emailCampaigns.previewSend, {
+      workspaceId: s.workspaceId,
+    });
+    expect(previewAll).toMatchObject({
+      recipientCount: 2,
+      truncated: false,
+      sender: { fromName: "Acme", fromEmail: "hello@acme.test", verified: true },
+      credits: { remaining: 500, included: 500, used: 0 },
+    });
+
+    const previewFiltered = await asAdmin(s).query(api.emailCampaigns.previewSend, {
+      workspaceId: s.workspaceId,
+      targeting: {
+        type: "group",
+        operator: "and",
+        conditions: [
+          {
+            type: "condition",
+            property: { source: "system", key: "email" },
+            operator: "equals",
+            value: "bob@example.com",
+          },
+        ],
+      },
+    });
+    expect(previewFiltered.recipientCount).toBe(1);
   });
 
   it("refuses to send without a sender on a verified domain", async () => {

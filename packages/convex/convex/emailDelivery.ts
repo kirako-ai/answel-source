@@ -3,6 +3,7 @@
 
 import { v } from "convex/values";
 import { makeFunctionReference, type FunctionReference } from "convex/server";
+import { detectEmailLanguage, resolveEmailLanguage } from "@answel/types";
 import {
   internalAction,
   internalMutation,
@@ -26,6 +27,7 @@ import {
   isValidEmail,
   normalizeEmail,
   renderVariables,
+  resolvePublicHttpBaseUrl,
   unsubscribeHeaders,
 } from "./lib/emailDelivery";
 import {
@@ -138,7 +140,11 @@ export async function getOrCreateContactToken(
 }
 
 function getSiteUrl(): string | null {
-  return process.env.CONVEX_SITE_URL?.trim() || null;
+  return resolvePublicHttpBaseUrl({
+    publicApiUrl: process.env.ANSWEL_PUBLIC_API_URL,
+    customAuthSiteUrl: process.env.CUSTOM_AUTH_SITE_URL,
+    convexSiteUrl: process.env.CONVEX_SITE_URL,
+  });
 }
 
 async function getWorkspaceName(ctx: ReaderCtx, workspaceId: Id<"workspaces">): Promise<string> {
@@ -320,6 +326,7 @@ export const claimCampaignBatch = internalMutation({
     }
 
     const workspaceName = await getWorkspaceName(ctx, campaign.workspaceId);
+    const language = resolveEmailLanguage(campaign.language, campaign.subject, campaign.content);
     const allowance = await getEmailUsage(ctx, campaign.workspaceId);
     let remaining = allowance.remaining;
     const stats = campaignStats(campaign);
@@ -354,7 +361,10 @@ export const claimCampaignBatch = internalMutation({
         customAttributes: visitor?.customAttributes as Record<string, unknown> | undefined,
       };
       const token = await getOrCreateContactToken(ctx, campaign.workspaceId, recipient.email);
-      const unsubscribeUrl = `${buildUnsubscribeUrl(siteUrl, token)}&r=${recipient._id}`;
+      const unsubscribeUrl = buildUnsubscribeUrl(siteUrl, token, {
+        recipientId: recipient._id,
+        language,
+      });
       items.push({
         recipientId: recipient._id,
         email: {
@@ -368,6 +378,7 @@ export const claimCampaignBatch = internalMutation({
             previewText: campaign.previewText
               ? renderVariables(campaign.previewText, variables, false)
               : undefined,
+            language,
           }),
           headers: unsubscribeHeaders(unsubscribeUrl),
           tags: workspaceTags(campaign.workspaceId),
@@ -593,8 +604,9 @@ export async function queueSeriesEmail(
     email: to,
     customAttributes: args.visitor.customAttributes as Record<string, unknown> | undefined,
   };
+  const language = detectEmailLanguage(args.subject, args.body);
   const token = await getOrCreateContactToken(ctx, args.workspaceId, to);
-  const unsubscribeUrl = buildUnsubscribeUrl(siteUrl, token);
+  const unsubscribeUrl = buildUnsubscribeUrl(siteUrl, token, { language });
   await recordEmailUsage(ctx, args.workspaceId, 1);
   await getShallowRunAfter(ctx)(0, SEND_SINGLE_EMAIL_REF, {
     workspaceId: args.workspaceId,
@@ -606,6 +618,7 @@ export async function queueSeriesEmail(
         bodyHtml: renderVariables(args.body, variables, true),
         workspaceName: await getWorkspaceName(ctx, args.workspaceId),
         unsubscribeUrl,
+        language,
       }),
       headers: unsubscribeHeaders(unsubscribeUrl),
       tags: workspaceTags(args.workspaceId),

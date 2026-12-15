@@ -75,7 +75,7 @@ describe("checklist editor", () => {
       target: { value: "greater_than_or_equals" },
     });
     fireEvent.change(screen.getByLabelText("Attribute value"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => expect(updateChecklistMock).toHaveBeenCalledTimes(1));
     const args = updateChecklistMock.mock.calls[0][0];
@@ -91,7 +91,7 @@ describe("checklist editor", () => {
     checklistState.current = { ...(checklistState.current as object), targeting: undefined };
     render(<ChecklistBuilderPage />);
 
-    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => expect(updateChecklistMock).toHaveBeenCalledTimes(1));
     expect(updateChecklistMock.mock.calls[0][0].targeting).toBeNull();

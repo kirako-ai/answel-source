@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { normalizeEmail } from "./lib/emailDelivery";
+import { emailDomain, isValidEmail, normalizeEmail } from "./lib/emailDelivery";
 import { getEmailUsage, type EmailUsage } from "./billing/emailUsage";
 import {
   getVerifiedSender,
@@ -20,6 +20,15 @@ import { createError } from "./utils/errors";
 const AUDIENCE_PAGE_SIZE = 200;
 // A build with no progress for this long is taken up again by the next "send"
 const AUDIENCE_STALL_MS = 60 * 1000;
+const PREVIEW_MAX_VISITORS = 2000;
+const PREVIEW_MAX_SUPPRESSIONS = 5000;
+
+const campaignLanguageValidator = v.union(
+  v.literal("en"),
+  v.literal("fr"),
+  v.literal("es"),
+  v.literal("de")
+);
 
 function formatCount(value: number): string {
   return value.toLocaleString("en-US");
@@ -273,6 +282,7 @@ export const create = authMutation({
     subject: v.string(),
     previewText: v.optional(v.string()),
     content: v.string(),
+    language: v.optional(campaignLanguageValidator),
     templateId: v.optional(v.id("emailTemplates")),
     senderId: v.optional(v.id("users")),
     targeting: v.optional(audienceRulesOrSegmentValidator),
@@ -305,6 +315,7 @@ export const create = authMutation({
       subject: args.subject,
       previewText: args.previewText,
       content: args.content,
+      language: args.language,
       templateId: args.templateId,
       senderId: args.senderId,
       targeting: args.targeting,
@@ -324,6 +335,7 @@ export const update = authMutation({
     subject: v.optional(v.string()),
     previewText: v.optional(v.string()),
     content: v.optional(v.string()),
+    language: v.optional(v.union(campaignLanguageValidator, v.null())),
     templateId: v.optional(v.id("emailTemplates")),
     senderId: v.optional(v.id("users")),
     targeting: v.optional(audienceRulesOrSegmentValidator),
@@ -361,10 +373,16 @@ export const update = authMutation({
       throw createError("INVALID_INPUT", "Invalid targeting rules");
     }
 
-    await ctx.db.patch(id, {
-      ...updates,
+    const { language, ...restUpdates } = updates;
+    const patch: Partial<Doc<"emailCampaigns">> = {
+      ...restUpdates,
       updatedAt: Date.now(),
-    });
+    };
+    if (language !== undefined) {
+      patch.language = language === null ? undefined : language;
+    }
+
+    await ctx.db.patch(id, patch);
     return id;
   },
 });
@@ -545,6 +563,94 @@ export const resume = authMutation({
     const campaign = (await ctx.db.get(args.id)) as Doc<"emailCampaigns"> | null;
     if (!campaign) throw createError("NOT_FOUND", "Campaign not found");
     await resumeEmailCampaign(ctx, campaign);
+  },
+});
+
+// Preview send summary (recipients, sender, e-mail credits) shown in the send confirmation dialog
+export const previewSend = authQuery({
+  args: {
+    workspaceId: v.id("workspaces"),
+    targeting: v.optional(audienceRulesOrSegmentValidator),
+  },
+  permission: "settings.workspace",
+  handler: async (ctx, args) => {
+    const hasSegmentReference =
+      typeof args.targeting === "object" &&
+      args.targeting !== null &&
+      "segmentId" in args.targeting;
+    if (
+      args.targeting !== undefined &&
+      !hasSegmentReference &&
+      !validateAudienceRule(args.targeting)
+    ) {
+      throw createError("INVALID_INPUT", "Invalid targeting rules");
+    }
+
+    const matchesAudience = await prepareAudience(ctx, args.targeting, args.workspaceId);
+    const visitors = await ctx.db
+      .query("visitors")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .take(PREVIEW_MAX_VISITORS + 1);
+    const truncated = visitors.length > PREVIEW_MAX_VISITORS;
+    const scannedVisitors = truncated ? visitors.slice(0, PREVIEW_MAX_VISITORS) : visitors;
+
+    const suppressionRows = await ctx.db
+      .query("emailSuppressions")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .take(PREVIEW_MAX_SUPPRESSIONS + 1);
+    const suppressedSet =
+      suppressionRows.length <= PREVIEW_MAX_SUPPRESSIONS
+        ? new Set(suppressionRows.map((row) => row.email))
+        : null;
+
+    const seenEmails = new Set<string>();
+    let recipientCount = 0;
+    for (const visitor of scannedVisitors) {
+      if (!visitor.email || !isValidEmail(visitor.email)) continue;
+      if (!(await matchesAudience(visitor))) continue;
+      const emailKey = normalizeEmail(visitor.email);
+      if (seenEmails.has(emailKey)) continue;
+      seenEmails.add(emailKey);
+      const suppressed = suppressedSet
+        ? suppressedSet.has(emailKey)
+        : await isEmailSuppressed(ctx, args.workspaceId, emailKey);
+      if (suppressed) continue;
+      recipientCount += 1;
+    }
+
+    const senderDoc = await ctx.db
+      .query("emailSenders")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .unique();
+    let sender: { fromName: string; fromEmail: string; verified: boolean } | null = null;
+    if (senderDoc) {
+      const domain = emailDomain(senderDoc.fromEmail);
+      const domains = await ctx.db
+        .query("emailSendingDomains")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+        .collect();
+      sender = {
+        fromName: senderDoc.fromName,
+        fromEmail: senderDoc.fromEmail,
+        verified: Boolean(
+          domain && domains.some((entry) => entry.domain === domain && entry.status === "verified")
+        ),
+      };
+    }
+
+    const usage = await getEmailUsage(ctx, args.workspaceId);
+    return {
+      recipientCount,
+      truncated,
+      sender,
+      credits: {
+        remaining: usage.remaining,
+        included: usage.included,
+        used: usage.used,
+        packCredits: usage.packCredits,
+        cap: usage.cap,
+      },
+    };
   },
 });
 

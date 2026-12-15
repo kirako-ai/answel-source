@@ -9,6 +9,7 @@ import { MCP_PATH, handleMcpRequest } from "./mcp/server";
 import { OAUTH_GET_PATHS, OAUTH_POST_PATHS, handleOAuthRequest } from "./mcp/oauthServer";
 import { readSvixHeaders, verifySvixSignature } from "./lib/resendWebhook";
 import { extractEmailAddress } from "./emailChannel";
+import { DEFAULT_WIDGET_LANGUAGE, toWidgetLanguage } from "@answel/types";
 import { UNSUBSCRIBE_PATH, renderUnsubscribePage, workspaceIdFromTags } from "./lib/emailDelivery";
 
 const CONVEX_URL = process.env.CONVEX_CLOUD_URL ?? process.env.VITE_CONVEX_URL ?? "";
@@ -771,19 +772,25 @@ http.route({
   handler: httpAction(async (ctx, request) => {
     const url = new URL(request.url);
     const token = url.searchParams.get("token") ?? "";
+    const language = toWidgetLanguage(url.searchParams.get("lang")) ?? DEFAULT_WIDGET_LANGUAGE;
     const page = await getShallowRunQuery(ctx)(GET_UNSUBSCRIBE_PAGE_REF, { token });
     if (!page) {
-      return htmlResponse(renderUnsubscribePage({ kind: "invalid" }), 404);
+      return htmlResponse(renderUnsubscribePage({ kind: "invalid" }, language), 404);
     }
     if (page.unsubscribed) {
-      return htmlResponse(renderUnsubscribePage({ kind: "done", workspaceName: page.workspaceName }));
+      return htmlResponse(
+        renderUnsubscribePage({ kind: "done", workspaceName: page.workspaceName }, language)
+      );
     }
     return htmlResponse(
-      renderUnsubscribePage({
-        kind: "confirm",
-        workspaceName: page.workspaceName,
-        actionUrl: `${url.pathname}${url.search}`,
-      })
+      renderUnsubscribePage(
+        {
+          kind: "confirm",
+          workspaceName: page.workspaceName,
+          actionUrl: `${url.pathname}${url.search}`,
+        },
+        language
+      )
     );
   }),
 });
@@ -795,15 +802,16 @@ http.route({
     const url = new URL(request.url);
     const token = url.searchParams.get("token") ?? "";
     const recipientId = url.searchParams.get("r") ?? undefined;
+    const language = toWidgetLanguage(url.searchParams.get("lang")) ?? DEFAULT_WIDGET_LANGUAGE;
     const result = await getShallowRunMutation(ctx)(UNSUBSCRIBE_BY_TOKEN_REF, {
       token,
       recipientId,
     });
     if (!result) {
-      return htmlResponse(renderUnsubscribePage({ kind: "invalid" }), 404);
+      return htmlResponse(renderUnsubscribePage({ kind: "invalid" }, language), 404);
     }
     return htmlResponse(
-      renderUnsubscribePage({ kind: "done", workspaceName: result.workspaceName })
+      renderUnsubscribePage({ kind: "done", workspaceName: result.workspaceName }, language)
     );
   }),
 });
