@@ -1,0 +1,145 @@
+import React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import type { Id } from "@answel/convex/dataModel";
+import type { BillingStatus } from "./hooks/useSettingsSectionsConvex";
+
+const { billingStatusRef, aiUsageRef } = vi.hoisted(() => ({
+  billingStatusRef: { current: undefined as BillingStatus | undefined },
+  aiUsageRef: {
+    current: undefined as
+      | {
+          periodStart: number;
+          periodEnd: number;
+          responses: number;
+          included: number;
+          overage: number;
+          packCredits: number;
+          packCreditsExpireAt: number | null;
+          available: number | null;
+          quotaReached: boolean;
+        }
+      | undefined,
+  },
+}));
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock("./hooks/useSettingsSectionsConvex", () => ({
+  useBillingSettingsSectionConvex: () => ({
+    aiUsage: aiUsageRef.current,
+    billingStatus: billingStatusRef.current,
+    createCheckoutSession: vi.fn(),
+    createPortalSession: vi.fn(),
+  }),
+}));
+
+import { BillingSettingsSection } from "./BillingSettingsSection";
+
+const WORKSPACE_ID = "workspace_1" as Id<"workspaces">;
+
+function makeBilling(overrides: Partial<BillingStatus> = {}): BillingStatus {
+  return {
+    status: "active",
+    access: "full",
+    enforced: true,
+    configured: true,
+    canManage: true,
+    trialEndsAt: null,
+    billingInterval: "month",
+    currency: "eur",
+    currentPeriodEnd: Date.UTC(2026, 11, 28, 12, 0, 0),
+    subscriptionTrialing: false,
+    cancelAtPeriodEnd: false,
+    hasBillingAccount: true,
+    readOnlySince: null,
+    dataDeletionAt: null,
+    euroBillingCountries: ["FR", "DE"],
+    seats: {
+      members: 4,
+      pendingInvitations: 0,
+      included: 3,
+      paid: 1,
+    },
+    founder: {
+      current: true,
+      atCheckout: false,
+      endsAt: Date.UTC(2027, 0, 1, 0, 0, 0),
+    },
+    ...overrides,
+  };
+}
+
+describe("BillingSettingsSection", () => {
+  beforeEach(() => {
+    billingStatusRef.current = makeBilling();
+    aiUsageRef.current = {
+      periodStart: Date.UTC(2026, 11, 1, 0, 0, 0),
+      periodEnd: Date.UTC(2027, 0, 1, 0, 0, 0),
+      responses: 0,
+      included: 500,
+      overage: 0,
+      packCredits: 1000,
+      packCreditsExpireAt: Date.UTC(2027, 11, 15, 0, 0, 0),
+      available: 1500,
+      quotaReached: false,
+    };
+  });
+
+  it("formats renewal dates in English (en-US) regardless of browser locale", () => {
+    render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+
+    expect(screen.getByText(/Renews on December 28, 2026\./)).toBeInTheDocument();
+  });
+
+  it("shows AI pack balance on the AI replies card when packs are credited", () => {
+    render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+
+    expect(screen.getByText("0 / 500 this month")).toBeInTheDocument();
+    expect(screen.getByText("+ 1,000 from packs")).toBeInTheDocument();
+  });
+
+  it("hides AI pack balance when no pack credits remain", () => {
+    aiUsageRef.current = { ...aiUsageRef.current!, packCredits: 0, available: 500 };
+    render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+
+    expect(screen.getByText("0 / 500 this month")).toBeInTheDocument();
+    expect(screen.queryByText(/from packs/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the regular primary accent color on the Seats meter even with paid seats", () => {
+    render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+
+    const seatsMeter = screen.getByRole("meter", { name: "Seats" });
+    const seatsBar = seatsMeter.firstElementChild;
+    expect(seatsBar?.className).toContain("bg-primary");
+    expect(seatsBar?.className).not.toContain("bg-status-snoozed");
+  });
+
+  it("uses warning color on the AI replies meter only when quota is reached", () => {
+    const { rerender } = render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+    const aiBarOk = screen.getByRole("meter", { name: "AI replies" }).firstElementChild;
+    expect(aiBarOk?.className).toContain("bg-primary");
+
+    aiUsageRef.current = {
+      ...aiUsageRef.current!,
+      responses: 500,
+      packCredits: 0,
+      available: 0,
+      quotaReached: true,
+    };
+    rerender(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+    const aiBarExhausted = screen.getByRole("meter", { name: "AI replies" }).firstElementChild;
+    expect(aiBarExhausted?.className).toContain("bg-status-snoozed");
+  });
+
+  it("places Seats and AI replies side by side above a full-width Plan card", () => {
+    render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+
+    const overview = screen.getByTestId("billing-usage-overview");
+    expect(overview.className).toContain("sm:grid-cols-2");
+    expect(overview.children[2]?.className).toContain("sm:col-span-2");
+  });
+});

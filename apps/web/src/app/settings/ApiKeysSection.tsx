@@ -18,6 +18,7 @@ import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { appConfirm } from "@/lib/appConfirm";
+import { formatMediumDate } from "@/lib/formatDate";
 import { useApiKeysConvex, type ApiKeyScope } from "./hooks/useApiKeysConvex";
 
 const SCOPE_LABELS: Record<ApiKeyScope, string> = {
@@ -26,11 +27,7 @@ const SCOPE_LABELS: Record<ApiKeyScope, string> = {
 };
 
 function formatDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatMediumDate(timestamp);
 }
 
 /** API keys of the workspace (#32): created here, shown in full once, revocable at any time. */

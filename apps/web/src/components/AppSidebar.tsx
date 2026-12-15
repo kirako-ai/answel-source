@@ -413,8 +413,15 @@ export function AppSidebar({
   const pathname = usePathname();
   const { activeWorkspace, logout, user } = useAuth();
   const isAdmin = activeWorkspace?.role === "owner" || activeWorkspace?.role === "admin";
-  const { integrationSignals, sidebarConversations, aiSettings, aiUsage, connectedApps, apiKeys } =
-    useAppSidebarConvex(activeWorkspace?._id, isAdmin);
+  const {
+    integrationSignals,
+    sidebarConversations,
+    aiSettings,
+    aiUsage,
+    connectedApps,
+    apiKeys,
+    myPermissions,
+  } = useAppSidebarConvex(activeWorkspace?._id, isAdmin);
   // The mobile drawer always shows the full column.
   const rail = collapsed && !showCloseButton;
   const inboxCuePreferencesRef = useRef<{
@@ -442,19 +449,24 @@ export function AppSidebar({
       // Dismissal only lasts for this session when storage is blocked.
     }
   };
+  const canManageSetup =
+    isAdmin && (myPermissions?.includes("settings.workspace") ?? false);
   const widgetInstalled = (integrationSignals?.integrations ?? []).some(
     (signal) => signal.isActiveNow
   );
   const aiStepDone = aiSettings?.enabled === true;
   const connectionStepDone =
-    isAdmin && (hasLiveCredential(connectedApps) || hasLiveCredential(apiKeys));
+    canManageSetup && (hasLiveCredential(connectedApps) || hasLiveCredential(apiKeys));
   const setupStepDone = [widgetInstalled, aiStepDone, connectionStepDone];
   const completedSteps = setupStepDone.filter(Boolean).length;
   const nextStepIndex = setupStepDone.findIndex((done) => !done);
   const nextStep = SETUP_STEPS[nextStepIndex] ?? SETUP_STEPS[0];
-  const connectionsReady = !isAdmin || (connectedApps !== undefined && apiKeys !== undefined);
   const setupReady =
-    integrationSignals !== undefined && aiSettings !== undefined && connectionsReady;
+    canManageSetup &&
+    integrationSignals !== undefined &&
+    aiSettings !== undefined &&
+    connectedApps !== undefined &&
+    apiKeys !== undefined;
   const showSetupCard = setupReady && !setupDismissed && completedSteps < SETUP_STEPS.length;
   const inboxUnreadCount = useMemo(
     () =>

@@ -134,3 +134,37 @@ describe("invitation page", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+// #379: an invited agent lands in the inbox, an invited admin goes through / (onboarding gating).
+describe("invitation page post-accept redirect", () => {
+  const switchWorkspaceMock = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    searchParamsRef.current = new URLSearchParams();
+    switchWorkspaceMock.mockResolvedValue(undefined);
+    mutationMocks["workspaceMembers:acceptInvitation"].mockResolvedValue({ success: true });
+    useAuthOptionalMock.mockReturnValue({
+      user: { _id: "user_1", email: "invitee@example.com" },
+      isLoading: false,
+      workspaces: [],
+      switchWorkspace: switchWorkspaceMock,
+    });
+  });
+
+  it.each([
+    ["agent", "/inbox"],
+    ["admin", "/"],
+  ])("sends an invited %s to %s after accepting", async (role, path) => {
+    setQueries({
+      pending: [{ _id: "inv_1", workspaceId: "ws_1", role, workspaceName: "Acme", inviterName: "Alice" }],
+    });
+
+    render(<InviteAcceptPage />);
+    fireEvent.click(screen.getByRole("button", { name: /accept invitation to acme/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /open workspace/i }));
+
+    await waitFor(() => expect(routerPushMock).toHaveBeenCalledWith(path));
+    expect(switchWorkspaceMock).toHaveBeenCalledWith("ws_1");
+  });
+});

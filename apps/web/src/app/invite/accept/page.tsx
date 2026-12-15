@@ -158,7 +158,8 @@ function PendingInvitations({
         // The workspace list may not be refreshed yet: going home still works.
       }
     }
-    router.push("/");
+    const isAdminInvite = joined?.role === "owner" || joined?.role === "admin";
+    router.push(isAdminInvite ? "/" : "/inbox");
   };
 
   if (joined) {

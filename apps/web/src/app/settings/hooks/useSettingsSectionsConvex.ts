@@ -542,8 +542,10 @@ export function useTeamMembersSettingsConvex(workspaceId?: Id<"workspaces"> | nu
 }
 
 export function useBillingSettingsSectionConvex(workspaceId?: Id<"workspaces">) {
+  const workspaceArgs = workspaceId ? { workspaceId } : "skip";
   return {
-    billingStatus: useWebQuery(BILLING_STATUS_QUERY_REF, workspaceId ? { workspaceId } : "skip"),
+    aiUsage: useWebQuery(AI_USAGE_QUERY_REF, workspaceArgs),
+    billingStatus: useWebQuery(BILLING_STATUS_QUERY_REF, workspaceArgs),
     createCheckoutSession: useWebAction(CREATE_CHECKOUT_SESSION_REF),
     createPortalSession: useWebAction(CREATE_PORTAL_SESSION_REF),
   };

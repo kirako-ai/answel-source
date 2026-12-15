@@ -6,6 +6,7 @@ import { PlugZap } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { appConfirm } from "@/lib/appConfirm";
+import { formatMediumDate } from "@/lib/formatDate";
 import { useConnectedAppsConvex, type ConnectedApp } from "./hooks/useConnectedAppsConvex";
 
 const SCOPE_LABELS: Record<ConnectedApp["scope"], string> = {
@@ -14,11 +15,7 @@ const SCOPE_LABELS: Record<ConnectedApp["scope"], string> = {
 };
 
 function formatDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatMediumDate(timestamp);
 }
 
 /**

@@ -61,7 +61,7 @@ function canResend(delivery: WebhookDelivery, now: number): boolean {
 }
 
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString("en-US", {
     month: "short",
     day: "numeric",
     hour: "2-digit",

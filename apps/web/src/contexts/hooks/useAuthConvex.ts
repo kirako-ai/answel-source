@@ -42,6 +42,9 @@ const HOSTED_ONBOARDING_STATE_QUERY_REF = webQueryRef<
   WorkspaceArgs,
   HostedOnboardingStateRecord
 >("workspaces:getHostedOnboardingState");
+const MY_PERMISSIONS_QUERY_REF = webQueryRef<WorkspaceArgs, string[] | null>(
+  "workspaceMembers:getMyPermissions"
+);
 
 export function useAuthConvex() {
   return {
@@ -52,10 +55,9 @@ export function useAuthConvex() {
 }
 
 export function useAuthHomeRouteConvex(workspaceIdForHomeRouting?: Id<"workspaces"> | null) {
+  const args = workspaceIdForHomeRouting ? { workspaceId: workspaceIdForHomeRouting } : "skip";
   return {
-    hostedOnboardingState: useWebQuery(
-      HOSTED_ONBOARDING_STATE_QUERY_REF,
-      workspaceIdForHomeRouting ? { workspaceId: workspaceIdForHomeRouting } : "skip"
-    ),
+    hostedOnboardingState: useWebQuery(HOSTED_ONBOARDING_STATE_QUERY_REF, args),
+    myPermissions: useWebQuery(MY_PERMISSIONS_QUERY_REF, args),
   };
 }

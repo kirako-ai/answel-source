@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
+import { formatMediumDate, formatShortDate } from "@/lib/formatDate";
 import { countryOptions } from "./BillingSettingsSection";
 import type { EmailPackOffer, EmailUsage } from "./hooks/useEmailDomainsConvex";
 
@@ -15,7 +16,7 @@ function formatCount(value: number): string {
 }
 
 function formatDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatShortDate(timestamp);
 }
 
 function formatPackPrice(amount: number, currency: EmailPackOffer["currency"]): string {
@@ -120,7 +121,7 @@ export function EmailCreditsPanel({
   const packResult = useSearchParams().get("pack");
   let detail: string;
   if (usage.packCredits > 0 && usage.packCreditsExpireAt !== null) {
-    detail = ` ${formatCount(usage.packCredits)} prepaid e-mails left, the first ones expire on ${formatDate(usage.packCreditsExpireAt)}.`;
+    detail = ` ${formatCount(usage.packCredits)} prepaid e-mails left, the first ones expire on ${formatMediumDate(usage.packCreditsExpireAt)}.`;
   } else if (usage.packsAllowed) {
     detail = ` Beyond ${formatCount(usage.included)}, campaigns need a pack of e-mails.`;
   } else if (usage.trialWithoutCard) {

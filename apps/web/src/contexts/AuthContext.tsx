@@ -75,12 +75,27 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
   );
   const isLoading = convexAuthUser === undefined;
   const isAuthenticated = !!user;
-  const workspaceIdForHomeRouting = activeWorkspace?._id ?? user?.workspaceId ?? null;
-  const { hostedOnboardingState } = useAuthHomeRouteConvex(workspaceIdForHomeRouting);
+  const workspaceForHomeRouting =
+    activeWorkspace ??
+    workspaces.find((workspace) => workspace._id === user?.workspaceId) ??
+    null;
+  const workspaceIdForHomeRouting = workspaceForHomeRouting?._id ?? user?.workspaceId ?? null;
+  const isAdminForHomeRouting =
+    workspaceForHomeRouting?.role === "owner" || workspaceForHomeRouting?.role === "admin";
+  const { hostedOnboardingState, myPermissions } = useAuthHomeRouteConvex(
+    isAdminForHomeRouting ? workspaceIdForHomeRouting : null
+  );
+  const canManageSetup =
+    isAdminForHomeRouting && (myPermissions?.includes("settings.workspace") ?? false);
   const isHomeRouteLoading =
-    isAuthenticated && !!workspaceIdForHomeRouting && hostedOnboardingState === undefined;
+    isAuthenticated &&
+    isAdminForHomeRouting &&
+    !!workspaceIdForHomeRouting &&
+    (hostedOnboardingState === undefined || myPermissions === undefined);
   const defaultHomePath: "/onboarding" | "/inbox" =
-    hostedOnboardingState && !hostedOnboardingState.isWidgetVerified ? "/onboarding" : "/inbox";
+    canManageSetup && hostedOnboardingState && !hostedOnboardingState.isWidgetVerified
+      ? "/onboarding"
+      : "/inbox";
 
   const restoreStoredWorkspace = useCallback((): Workspace | null => {
     const storedActiveWorkspace = localStorage.getItem(ACTIVE_WORKSPACE_KEY);
@@ -181,6 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       if (workspace) {
         localStorage.setItem(ACTIVE_WORKSPACE_KEY, JSON.stringify(workspace));
         setActiveWorkspace(workspace);
+      } else {
+        localStorage.setItem(ACTIVE_WORKSPACE_KEY, JSON.stringify({ _id: workspaceId }));
       }
     },
     [workspaces, switchWorkspaceMutation]

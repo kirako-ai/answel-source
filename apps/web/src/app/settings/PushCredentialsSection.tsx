@@ -7,14 +7,11 @@ import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { appConfirm } from "@/lib/appConfirm";
+import { formatMediumDate } from "@/lib/formatDate";
 import { usePushCredentialsConvex, type ApnsEnvironment } from "./hooks/usePushCredentialsConvex";
 
 function formatDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatMediumDate(timestamp);
 }
 
 /**

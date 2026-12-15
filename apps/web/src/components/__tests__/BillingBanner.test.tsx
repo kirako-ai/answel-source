@@ -38,7 +38,7 @@ function readOnly(statusValue: BillingBannerStatus["status"]): BillingBannerStat
 }
 
 function formatted(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
+  return new Date(timestamp).toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",

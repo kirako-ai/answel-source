@@ -22,6 +22,7 @@ vi.mock("@/components/hooks/usePermissionsConvex", () => ({
 }));
 vi.mock("@/components/AppLayout", () => ({
   AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AppPageShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -31,6 +32,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const PAGES: Array<[string, () => Promise<{ default: React.ComponentType }>]> = [
+  ["onboarding", () => import("./onboarding/page")],
   ["surveys", () => import("./surveys/page")],
   ["survey editor", () => import("./surveys/[id]/page")],
   ["campaigns", () => import("./campaigns/page")],

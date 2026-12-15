@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AlertTriangle, Sparkles } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
+import { formatLongDate } from "@/lib/formatDate";
 import { useBillingBannerConvex, type BillingBannerStatus } from "./hooks/useBillingBannerConvex";
 
 export const BILLING_SETTINGS_HREF = "/settings?section=billing";
@@ -18,27 +19,14 @@ export type BillingBannerContent = {
   linkLabel: string;
 };
 
-function formatDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
 function formatUtcInclusiveDeadline(exclusiveEndsAt: number): string {
-  return new Date(exclusiveEndsAt - 1).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  return formatLongDate(exclusiveEndsAt - 1, { timeZone: "UTC" });
 }
 
 function deletionSentence(dataDeletionAt: number | null): string {
   return dataDeletionAt === null
     ? ""
-    : ` Its data will be deleted on ${formatDate(dataDeletionAt)}.`;
+    : ` Its data will be deleted on ${formatLongDate(dataDeletionAt)}.`;
 }
 
 /**
@@ -63,7 +51,7 @@ export function getBillingBannerContent(
     ) {
       return {
         kind: "payment_retrying",
-        message: `The last payment failed. Update the payment method before ${formatDate(billing.readOnlySince)}, or this workspace becomes read-only and the chat widget is hidden.`,
+        message: `The last payment failed. Update the payment method before ${formatLongDate(billing.readOnlySince)}, or this workspace becomes read-only and the chat widget is hidden.`,
         linkLabel: "Update payment method",
       };
     }

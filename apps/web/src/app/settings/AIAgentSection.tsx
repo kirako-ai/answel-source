@@ -34,6 +34,7 @@ import { getErrorMessage } from "@answel/web-shared";
 import { DEFAULT_WIDGET_LANGUAGE, WIDGET_LANGUAGES, type WidgetLanguage } from "@answel/types";
 import { AgentMasterCard } from "@/app/ai-agent/AgentMasterCard";
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
+import { formatShortDate } from "@/lib/formatDate";
 import { countryOptions } from "./BillingSettingsSection";
 import { useAIAgentSectionConvex, type AIReplyPackOffer } from "./hooks/useSettingsSectionsConvex";
 
@@ -50,7 +51,7 @@ function useCanMeasure(): boolean {
 }
 
 function formatUsageDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatShortDate(timestamp);
 }
 
 function formatPackPrice(amount: number, currency: AIReplyPackOffer["currency"]): string {

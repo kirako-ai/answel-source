@@ -17,10 +17,12 @@ import {
 } from "@answel/ui";
 import { ArrowRight, Bot, Inbox, Plug, type LucideIcon } from "lucide-react";
 import { AppLayout, AppPageShell } from "@/components/AppLayout";
+import { PermissionGate } from "@/components/PermissionGate";
 import { WidgetInstallGuide } from "@/components/WidgetInstallGuide";
 import { PlatformInstallSnippets } from "@/app/developers/platform-snippets";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBackend } from "@/contexts/BackendContext";
+import { formatMediumDateTime } from "@/lib/formatDate";
 import { useOnboardingConvex } from "./hooks/useOnboardingConvex";
 
 type VerificationStatus = "idle" | "checking" | "success" | "error";
@@ -120,10 +122,7 @@ function formatTimestamp(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return "unknown";
   }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(value);
+  return formatMediumDateTime(value);
 }
 
 function formatClientType(clientType: string): string {
@@ -537,7 +536,9 @@ export default function OnboardingPage(): React.JSX.Element {
   return (
     <AppLayout>
       <AppPageShell className="h-full overflow-y-auto" data-testid="onboarding-responsive-shell">
-        <OnboardingContent />
+        <PermissionGate permission="settings.workspace" feature="workspace setup">
+          <OnboardingContent />
+        </PermissionGate>
       </AppPageShell>
     </AppLayout>
   );

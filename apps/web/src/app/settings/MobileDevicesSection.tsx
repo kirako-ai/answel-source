@@ -3,6 +3,7 @@
 import { Badge, EmptyState, SettingGroup } from "@answel/ui";
 import { Smartphone } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
+import { formatMediumDate } from "@/lib/formatDate";
 import { formatVisitorIdentityLabel } from "@/lib/visitorIdentity";
 import { useMobileDevicesSectionConvex } from "./hooks/useSettingsSectionsConvex";
 
@@ -73,7 +74,7 @@ export function MobileDevicesSection({
                     })}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Last active: {new Date(device.updatedAt).toLocaleDateString()}
+                    Last active: {formatMediumDate(device.updatedAt)}
                   </p>
                 </div>
               </div>

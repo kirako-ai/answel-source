@@ -95,7 +95,7 @@ function auditCategory(action: string): AuditCategory {
 }
 
 function formatTimestamp(timestamp: number): string {
-  return new Date(timestamp).toLocaleString();
+  return new Date(timestamp).toLocaleString("en-US");
 }
 
 function relativeTimestamp(timestamp: number, now = Date.now()): string {
@@ -107,7 +107,7 @@ function relativeTimestamp(timestamp: number, now = Date.now()): string {
   if (hours < 24) return `${hours}h ago`;
   const date = new Date(timestamp);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: sameYear ? undefined : "numeric",

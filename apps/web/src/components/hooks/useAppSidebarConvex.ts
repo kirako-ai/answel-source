@@ -48,21 +48,25 @@ const CONNECTED_APPS_QUERY_REF = webQueryRef<WorkspaceArgs, SidebarConnectedAppR
   "oauth:listGrants"
 );
 const API_KEYS_QUERY_REF = webQueryRef<WorkspaceArgs, SidebarApiKeyRecord>("apiKeys:list");
+const MY_PERMISSIONS_QUERY_REF = webQueryRef<WorkspaceArgs, string[] | null>(
+  "workspaceMembers:getMyPermissions"
+);
 
 export function useAppSidebarConvex(
   workspaceId?: Id<"workspaces"> | null,
   isAdmin = false
 ) {
   const workspaceArgs = workspaceId ? { workspaceId } : "skip";
-  // Inbox unread and connection counts are admin reads. Skipping them for other
-  // members avoids permission errors; the setup card treats MCP/API as not done.
+  // Setup card, inbox unread and connection counts are admin reads. Skipping them for other
+  // members avoids permission errors and hides workspace setup from agents and viewers (#379).
   const adminArgs = workspaceId && isAdmin ? { workspaceId } : "skip";
   return {
-    integrationSignals: useWebQuery(INTEGRATION_SIGNALS_QUERY_REF, workspaceArgs),
+    integrationSignals: useWebQuery(INTEGRATION_SIGNALS_QUERY_REF, adminArgs),
     sidebarConversations: useWebQuery(SIDEBAR_CONVERSATIONS_QUERY_REF, adminArgs),
     aiSettings: useWebQuery(AI_SETTINGS_QUERY_REF, workspaceArgs),
     aiUsage: useWebQuery(AI_USAGE_QUERY_REF, workspaceArgs),
     connectedApps: useWebQuery(CONNECTED_APPS_QUERY_REF, adminArgs),
     apiKeys: useWebQuery(API_KEYS_QUERY_REF, adminArgs),
+    myPermissions: useWebQuery(MY_PERMISSIONS_QUERY_REF, adminArgs),
   };
 }

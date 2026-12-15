@@ -16,22 +16,14 @@ import { AlertTriangle, CheckCircle2, CreditCard, Sparkles } from "lucide-react"
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
+import { formatLongDate } from "@/lib/formatDate";
 import {
-  useAIAgentSectionConvex,
   useBillingSettingsSectionConvex,
   type BillingInterval,
   type BillingStatus,
 } from "./hooks/useSettingsSectionsConvex";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-function formatDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
 
 function describeStatus(billing: BillingStatus, now: number): string {
   switch (billing.status) {
@@ -40,7 +32,7 @@ function describeStatus(billing: BillingStatus, now: number): string {
         return "Free trial.";
       }
       const daysLeft = Math.max(0, Math.ceil((billing.trialEndsAt - now) / DAY_MS));
-      return `Free trial: ${daysLeft} day${daysLeft === 1 ? "" : "s"} left, ends on ${formatDate(billing.trialEndsAt)}.`;
+      return `Free trial: ${daysLeft} day${daysLeft === 1 ? "" : "s"} left, ends on ${formatLongDate(billing.trialEndsAt)}.`;
     }
     case "active": {
       const plan = billing.billingInterval === "year" ? "yearly" : "monthly";
@@ -48,12 +40,12 @@ function describeStatus(billing: BillingStatus, now: number): string {
         return `Subscribed (${plan}).`;
       }
       return billing.cancelAtPeriodEnd
-        ? `Subscribed (${plan}). Ends on ${formatDate(billing.currentPeriodEnd)}.`
-        : `Subscribed (${plan}). Renews on ${formatDate(billing.currentPeriodEnd)}.`;
+        ? `Subscribed (${plan}). Ends on ${formatLongDate(billing.currentPeriodEnd)}.`
+        : `Subscribed (${plan}). Renews on ${formatLongDate(billing.currentPeriodEnd)}.`;
     }
     case "past_due":
       if (billing.access === "full" && billing.readOnlySince !== null) {
-        return `The last payment failed and will be retried automatically. Update the payment method before ${formatDate(billing.readOnlySince)}, or the workspace becomes read-only and the chat widget is hidden.`;
+        return `The last payment failed and will be retried automatically. Update the payment method before ${formatLongDate(billing.readOnlySince)}, or the workspace becomes read-only and the chat widget is hidden.`;
       }
       return "The last payment failed. The workspace is read-only and the chat widget is hidden until the payment method is updated.";
     case "trial_expired":
@@ -100,27 +92,29 @@ function UsageGauge({
 }): React.JSX.Element {
   const width = Math.max(0, Math.min(100, percent));
   return (
-    <div className="rounded-xl border border-border bg-surface-2/40 p-3">
+    <div className="flex flex-col rounded-xl border border-border bg-surface-2/40 p-3">
       <p className="label-mono text-muted-foreground">{label}</p>
-      <p className="mt-2 text-sm font-medium text-foreground">{value}</p>
-      {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}
-      <div
-        className="mt-3 h-1 overflow-hidden rounded-full bg-border/80"
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(width)}
-      >
+      <p className="mt-2 text-sm font-medium tabular-nums text-foreground">{value}</p>
+      {hint ? <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{hint}</p> : null}
+      <div className="mt-auto pt-3">
         <div
-          className={cn(
-            "h-full rounded-full",
-            tone === "amber"
-              ? "bg-status-snoozed shadow-[var(--glow-snoozed)]"
-              : "bg-primary shadow-[var(--glow-tab)]"
-          )}
-          style={{ width: `${width}%` }}
-        />
+          className="h-1 overflow-hidden rounded-full bg-border/80"
+          role="meter"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(width)}
+        >
+          <div
+            className={cn(
+              "h-full rounded-full",
+              tone === "amber"
+                ? "bg-status-snoozed shadow-[var(--glow-snoozed)]"
+                : "bg-primary shadow-[var(--glow-tab)]"
+            )}
+            style={{ width: `${width}%` }}
+          />
+        </div>
       </div>
     </div>
   );
@@ -158,24 +152,31 @@ function UsageOverview({
   aiUsage,
 }: {
   billing: BillingStatus;
-  aiUsage: { responses: number; included: number; quotaReached: boolean } | undefined;
+  aiUsage:
+    | {
+        responses: number;
+        included: number;
+        packCredits: number;
+        quotaReached: boolean;
+      }
+    | undefined;
 }): React.JSX.Element {
   const { members, included, paid } = billing.seats;
   const seatPercent = included <= 0 ? 0 : Math.min(100, (members / included) * 100);
   const repliesIncluded = aiUsage?.included ?? 500;
   const repliesUsed = aiUsage?.responses;
+  const packCredits = aiUsage?.packCredits ?? 0;
   const aiPercent =
     repliesUsed === undefined || repliesIncluded <= 0
       ? 0
       : Math.min(100, (repliesUsed / repliesIncluded) * 100);
-  const aiOver =
-    aiUsage?.quotaReached === true || (repliesUsed !== undefined && repliesUsed > repliesIncluded);
+  const aiExhausted = aiUsage?.quotaReached === true;
   const founderCopy = founderRateCopy(billing);
   const statusBadge = STATUS_BADGES[billing.status];
 
   return (
     <div
-      className="grid grid-cols-1 gap-3 px-5 pt-4 sm:grid-cols-3"
+      className="grid grid-cols-1 gap-3 px-5 pt-4 sm:grid-cols-2"
       data-testid="billing-usage-overview"
     >
       <UsageGauge
@@ -183,21 +184,22 @@ function UsageOverview({
         value={`${members} / ${included} included`}
         hint={paid > 0 ? `${paid} paid seat${paid === 1 ? "" : "s"}` : undefined}
         percent={seatPercent}
-        tone={paid > 0 ? "amber" : "cyan"}
+        tone="cyan"
       />
       <UsageGauge
         label="AI replies"
         value={
           repliesUsed === undefined
-            ? "500 / month included"
-            : `${repliesUsed} / ${repliesIncluded} this month`
+            ? `${repliesIncluded.toLocaleString("en-US")} / month included`
+            : `${repliesUsed.toLocaleString("en-US")} / ${repliesIncluded.toLocaleString("en-US")} this month`
         }
+        hint={packCredits > 0 ? `+ ${packCredits.toLocaleString("en-US")} from packs` : undefined}
         percent={aiPercent}
-        tone={aiOver ? "amber" : "cyan"}
+        tone={aiExhausted ? "amber" : "cyan"}
       />
-      <div className="rounded-xl border border-border bg-surface-2/40 p-3">
-        <p className="label-mono text-muted-foreground">Plan</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="rounded-xl border border-border bg-surface-2/40 p-3 sm:col-span-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="label-mono text-muted-foreground">Plan</p>
           {statusBadge ? (
             <Badge variant="status" dotColor={statusBadge.dot}>
               {statusBadge.label}
@@ -236,9 +238,8 @@ export function BillingSettingsSection({
 }: {
   workspaceId?: Id<"workspaces">;
 }): React.JSX.Element | null {
-  const { billingStatus, createCheckoutSession, createPortalSession } =
+  const { aiUsage, billingStatus, createCheckoutSession, createPortalSession } =
     useBillingSettingsSectionConvex(workspaceId);
-  const { aiUsage } = useAIAgentSectionConvex(workspaceId);
   const searchParams = useSearchParams();
   const checkoutResult = searchParams.get("checkout");
   const [pendingAction, setPendingAction] = useState<BillingInterval | "portal" | null>(null);
@@ -327,7 +328,7 @@ export function BillingSettingsSection({
             {billing.access === "read_only" && billing.dataDeletionAt !== null && (
               <p className="text-sm text-muted-foreground">
                 Without a subscription, the workspace data will be deleted on{" "}
-                {formatDate(billing.dataDeletionAt)}.
+                {formatLongDate(billing.dataDeletionAt)}.
               </p>
             )}
           </div>

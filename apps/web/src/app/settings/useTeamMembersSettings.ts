@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { appConfirm } from "@/lib/appConfirm";
+import { formatLongDate } from "@/lib/formatDate";
 import type { Id } from "@answel/convex/dataModel";
 import {
   useTeamMembersSettingsConvex,
@@ -76,7 +77,7 @@ export function paidSeatWarning(billing: BillingStatus | undefined): string | nu
     // billed in full with the first payment, at the end of the trial
     const firstPayment =
       billing.currentPeriodEnd !== null
-        ? `on ${new Date(billing.currentPeriodEnd).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`
+        ? `on ${formatLongDate(billing.currentPeriodEnd)}`
         : "when the trial ends";
     return `Your plan includes ${included} seats and they are all taken. When this person joins, a seat is added to your subscription at ${price}, excluding taxes. Your subscription is still in its free trial: nothing is charged now, and the seat is billed with the first payment ${firstPayment}. Removing the member before then removes the seat at no cost.`;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatShortDate } from "@/lib/formatDate";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -138,7 +139,7 @@ function describeSource(source: WebsiteSource): string {
   }
   const pages = `${source.pageCount} page${source.pageCount === 1 ? "" : "s"}`;
   const date = source.lastCrawledAt
-    ? `, read on ${new Date(source.lastCrawledAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+    ? `, read on ${formatShortDate(source.lastCrawledAt)}`
     : "";
   return `${pages}${date}`;
 }

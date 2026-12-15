@@ -201,7 +201,7 @@ function AuditLogsTable({
             searchPlaceholder="Search audit logs"
             emptyMessage="No audit logs found"
             formatTimestamp={(timestamp) =>
-              new Date(timestamp).toLocaleString(undefined, {
+              new Date(timestamp).toLocaleString("en-US", {
                 month: "short",
                 day: "2-digit",
                 hour: "2-digit",
