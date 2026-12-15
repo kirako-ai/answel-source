@@ -1,9 +1,28 @@
 import { Resend } from "resend";
+import { renderMemberEmail, type RenderedEmail } from "./lib/emailLayout";
+
+const DEFAULT_EMAIL_FROM = "answel <noreply@answel.com>";
+
+export type OutgoingEmail = { subject: string; html: string; text?: string };
+
+/**
+ * The sender of answel's e-mails (`EMAIL_FROM`), optionally under another display name: e-mails
+ * to a customer's visitors carry the customer's name, never "answel" (#391).
+ */
+export function emailFrom(displayName?: string): string {
+  const configured = process.env.EMAIL_FROM?.trim() || DEFAULT_EMAIL_FROM;
+  const name = displayName?.replace(/["\\\r\n<>]/g, "").trim();
+  if (!name) {
+    return configured;
+  }
+  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured;
+  return `"${name}" <${address.trim()}>`;
+}
 
 export async function sendEmail(
   to: string,
-  subject: string,
-  html: string
+  email: OutgoingEmail,
+  options: { fromName?: string } = {}
 ): Promise<{ success: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -15,11 +34,11 @@ export async function sendEmail(
 
   try {
     await resend.emails.send({
-      // from: "answel <noreply@answel.com>",
-      from: process.env.EMAIL_FROM || "answel <noreply@answel.com>",
+      from: emailFrom(options.fromName),
       to,
-      subject,
-      html,
+      subject: email.subject,
+      html: email.html,
+      ...(email.text ? { text: email.text } : {}),
     });
     return { success: true };
   } catch (error) {
@@ -28,109 +47,85 @@ export async function sendEmail(
   }
 }
 
-export const emailTemplates = {
-  otpCode: (code: string) => ({
+/** Sign-in code (Convex Auth, `ResendOTP` in authConvex.ts). */
+export function buildSignInCodeEmail(code: string): RenderedEmail {
+  return renderMemberEmail({
     subject: "Your answel verification code",
-    html: `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 20px; background-color: #f5f5f5;">
-          <div style="max-width: 480px; margin: 0 auto; background: white; border-radius: 8px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-            <h1 style="margin: 0 0 24px; font-size: 24px; color: #111;">Your verification code</h1>
-            <p style="margin: 0 0 24px; color: #555; line-height: 1.5;">
-              Enter this code to sign in to answel. It will expire in 10 minutes.
-            </p>
-            <div style="background: #f5f5f5; border-radius: 8px; padding: 20px; text-align: center; margin: 0 0 24px;">
-              <span style="font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #111;">${code}</span>
-            </div>
-            <p style="margin: 0; color: #888; font-size: 14px;">
-              If you didn't request this code, you can safely ignore it.
-            </p>
-          </div>
-        </body>
-      </html>
-    `,
-  }),
+    preheader: `${code} is your answel code. It expires in 10 minutes.`,
+    label: "Sign-in",
+    title: "Sign in to answel",
+    blocks: [
+      {
+        type: "paragraph",
+        content: "Enter this code in the sign-in window. It expires in 10 minutes.",
+      },
+      { type: "code", label: "Verification code", code },
+      {
+        type: "paragraph",
+        tone: "faint",
+        content:
+          "Didn't try to sign in? You can ignore this e-mail, nobody can get in without the code.",
+      },
+    ],
+    footer: ["You get this e-mail because someone entered this address on answel."],
+  });
+}
 
-  invitation: (workspaceName: string, inviterName: string, link: string) => ({
+/** Invitation of an address that has no account yet. */
+export function buildInvitationEmail(
+  workspaceName: string,
+  inviterName: string,
+  link: string
+): RenderedEmail {
+  return renderMemberEmail({
     subject: `You've been invited to ${workspaceName} on answel`,
-    html: `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 20px; background-color: #f5f5f5;">
-          <div style="max-width: 480px; margin: 0 auto; background: white; border-radius: 8px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-            <h1 style="margin: 0 0 24px; font-size: 24px; color: #111;">You're invited!</h1>
-            <p style="margin: 0 0 24px; color: #555; line-height: 1.5;">
-              <strong>${inviterName}</strong> has invited you to join <strong>${workspaceName}</strong> on answel.
-            </p>
-            <a href="${link}" style="display: inline-block; background: #111; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 500;">
-              Accept Invitation
-            </a>
-            <p style="margin: 24px 0 0; color: #888; font-size: 14px;">
-              If you didn't expect this invitation, you can safely ignore it.
-            </p>
-          </div>
-        </body>
-      </html>
-    `,
-  }),
+    preheader: `${inviterName} invited you to join ${workspaceName}.`,
+    label: "Invitation",
+    title: `Join ${workspaceName} on answel`,
+    blocks: [
+      {
+        type: "paragraph",
+        content: [
+          { strong: inviterName },
+          " invited you to join ",
+          { strong: workspaceName },
+          ", to answer its customers from a shared inbox.",
+        ],
+      },
+      { type: "button", label: "Accept invitation", url: link },
+      {
+        type: "paragraph",
+        tone: "faint",
+        content: "Didn't expect this invitation? You can ignore this e-mail.",
+      },
+    ],
+    footer: [`You get this e-mail because ${inviterName} invited this address on answel.`],
+  });
+}
 
-  passwordReset: (resetLink: string) => ({
-    subject: "Reset your answel password",
-    html: `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 20px; background-color: #f5f5f5;">
-          <div style="max-width: 480px; margin: 0 auto; background: white; border-radius: 8px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-            <h1 style="margin: 0 0 24px; font-size: 24px; color: #111;">Reset your password</h1>
-            <p style="margin: 0 0 24px; color: #555; line-height: 1.5;">
-              Click the button below to reset your password. This link will expire in 1 hour.
-            </p>
-            <a href="${resetLink}" style="display: inline-block; background: #111; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 500;">
-              Reset Password
-            </a>
-            <p style="margin: 24px 0 0; color: #888; font-size: 14px;">
-              If you didn't request a password reset, you can safely ignore this email.
-            </p>
-          </div>
-        </body>
-      </html>
-    `,
-  }),
-
-  workspaceAdded: (workspaceName: string, inviterName: string) => ({
+/** An address that already has an account is added to the workspace directly. */
+export function buildWorkspaceAddedEmail(
+  workspaceName: string,
+  inviterName: string,
+  appUrl: string
+): RenderedEmail {
+  return renderMemberEmail({
     subject: `You've been added to ${workspaceName} on answel`,
-    html: `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 20px; background-color: #f5f5f5;">
-          <div style="max-width: 480px; margin: 0 auto; background: white; border-radius: 8px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-            <h1 style="margin: 0 0 24px; font-size: 24px; color: #111;">You've been added to a workspace</h1>
-            <p style="margin: 0 0 24px; color: #555; line-height: 1.5;">
-              <strong>${inviterName}</strong> has added you to <strong>${workspaceName}</strong> on answel. You can now access this workspace from your account.
-            </p>
-            <p style="margin: 24px 0 0; color: #888; font-size: 14px;">
-              Log in to answel to start collaborating.
-            </p>
-          </div>
-        </body>
-      </html>
-    `,
-  }),
-};
+    preheader: `${inviterName} added you to ${workspaceName}.`,
+    label: "Workspace",
+    title: `You've joined ${workspaceName}`,
+    blocks: [
+      {
+        type: "paragraph",
+        content: [
+          { strong: inviterName },
+          " added you to ",
+          { strong: workspaceName },
+          ". It is now in your workspace list.",
+        ],
+      },
+      { type: "button", label: "Open answel", url: appUrl },
+    ],
+    footer: [`You get this e-mail because ${inviterName} added you to ${workspaceName}.`],
+  });
+}

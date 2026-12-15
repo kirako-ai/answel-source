@@ -9,11 +9,12 @@ import { memberDisplayName } from "../../lib/mentions";
 import { getWorkspaceMembership } from "../../permissions";
 import { getShallowRunAfter, routeEventRef, sendNotificationEmailRef } from "../functionRefs";
 import {
+  buildAdminAppUrl,
   buildAdminConversationInboxUrl,
   buildAdminTicketUrl,
-  escapeHtml,
   truncatePreview,
 } from "../helpers";
+import { buildMentionEmail } from "../emails";
 
 /**
  * A teammate mentioned members in an internal note (#187). Each mentioned member gets a push
@@ -77,15 +78,15 @@ export const notifyMention = internalMutation({
       : args.ticketId
         ? buildAdminTicketUrl(args.ticketId)
         : null;
-    const linkLabel = args.conversationId ? "Open the conversation" : "Open the ticket";
-    const where = args.conversationId ? "a conversation" : "a ticket";
-    const html = [
-      `<p>${escapeHtml(authorName)} mentioned you in an internal note on ${where}.</p>`,
-      `<blockquote style="margin:0;padding:8px 12px;border-left:3px solid #f59e0b;white-space:pre-wrap">${escapeHtml(
-        truncatePreview(args.content, 1000)
-      )}</blockquote>`,
-      link ? `<p><a href="${escapeHtml(link)}">${linkLabel} in answel</a></p>` : "",
-    ].join("");
+    const workspace = await ctx.db.get(args.workspaceId);
+    const email = buildMentionEmail({
+      workspaceName: workspace?.name?.trim() || "your workspace",
+      authorName,
+      where: args.conversationId ? "conversation" : "ticket",
+      note: truncatePreview(args.content, 1000),
+      link,
+      settingsUrl: buildAdminAppUrl("/settings?section=notifications"),
+    });
 
     const workspaceDefaults = await ctx.db
       .query("workspaceNotificationDefaults")
@@ -98,8 +99,8 @@ export const notifyMention = internalMutation({
         continue;
       }
       const recipient = await ctx.db.get(userId);
-      const email = recipient?.email?.trim();
-      if (!email) {
+      const address = recipient?.email?.trim();
+      if (!address) {
         continue;
       }
       const preference = await ctx.db
@@ -111,7 +112,12 @@ export const notifyMention = internalMutation({
       if (!resolveMemberEventPreference(preference, mentionDefaults, "mention").email) {
         continue;
       }
-      await runAfter(0, sendNotificationEmailRef, { to: email, subject: title, html });
+      await runAfter(0, sendNotificationEmailRef, {
+        to: address,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+      });
     }
   },
 });

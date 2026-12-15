@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { formatEmailDateTime, type ThreadMessage } from "../lib/emailLayout";
 import {
   ADMIN_WEB_APP_BASE_URL,
   EMAIL_DEBOUNCE_MS,
@@ -23,15 +24,6 @@ export function buildDefaultEventKey(args: {
     args.conversationId ?? args.ticketId ?? args.outboundMessageId ?? args.campaignId ?? "none";
   const actorId = args.actorUserId ?? args.actorVisitorId ?? "system";
   return `${args.eventType}:${String(primaryId)}:${String(actorId)}:${Date.now()}`;
-}
-
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 export function normalizeHttpUrl(value: string | null | undefined): string | null {
@@ -85,40 +77,8 @@ export function buildAdminTicketUrl(ticketId: Id<"tickets">): string | null {
   }
 }
 
-export function formatEmailTimestamp(timestamp: number): string {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    return "Unknown";
-  }
-
-  return date
-    .toISOString()
-    .replace("T", " ")
-    .replace(/\.\d{3}Z$/, " UTC");
-}
-
-export function renderMetadataList(
-  metadata: Array<{ label: string; value: string | null | undefined }>
-): string {
-  const items = metadata
-    .filter((entry) => entry.value && entry.value.trim().length > 0)
-    .map(
-      (entry) => `<li><strong>${escapeHtml(entry.label)}:</strong> ${escapeHtml(entry.value!)}</li>`
-    );
-
-  if (items.length === 0) {
-    return "";
-  }
-
-  return `<ul>${items.join("")}</ul>`;
-}
-
 export function truncateText(value: string, maxLength: number): string {
   return value.length > maxLength ? `${value.slice(0, maxLength)}...` : value;
-}
-
-export function formatMessageContentForEmail(content: string): string {
-  return escapeHtml(truncateText(content, 600)).replace(/\n/g, "<br />");
 }
 
 export function getSupportSenderLabel(
@@ -134,44 +94,38 @@ export function getSupportSenderLabel(
   return "Support";
 }
 
-export function renderConversationThreadHtml(args: {
+/** The recent thread of a conversation, as the e-mail layout shows it (#391). */
+export function buildEmailThread(args: {
   messages: Doc<"messages">[];
   newMessageIds: Set<Id<"messages">>;
   visitorLabel: string;
+  visitorDetail?: string | null;
   supportSenderLabels: Map<string, string>;
-}): string {
-  if (args.messages.length === 0) {
-    return "<p>No message content available.</p>";
-  }
-
-  const items = args.messages.map((message) => {
-    const visitorSide = message.senderType === "visitor";
-    const senderLabel = visitorSide
-      ? args.visitorLabel
-      : getSupportSenderLabel(message, args.supportSenderLabels);
-    const createdAt = formatEmailTimestamp(message.createdAt);
-    const content = formatMessageContentForEmail(message.content);
-    const isNewMessage = args.newMessageIds.has(message._id);
-    const bubbleBg = visitorSide ? "#eef2ff" : "#111827";
-    const bubbleFg = visitorSide ? "#1f2937" : "#ffffff";
-
-    return `
-      <tr>
-        <td align="${visitorSide ? "left" : "right"}" style="padding:0 0 10px 0;">
-          <div style="display:inline-block;max-width:88%;padding:10px 12px;border-radius:12px;background:${bubbleBg};color:${bubbleFg};">
-            <p style="margin:0 0 6px 0;font-size:12px;opacity:0.8;">
-              <strong>${escapeHtml(senderLabel)}</strong> · ${escapeHtml(createdAt)}${isNewMessage ? " · New" : ""}
-            </p>
-            <p style="margin:0;font-size:14px;line-height:1.4;">${content}</p>
-          </div>
-        </td>
-      </tr>
-    `;
+}): ThreadMessage[] {
+  return args.messages.map((message) => {
+    const fromTeam = message.senderType !== "visitor";
+    return {
+      author: fromTeam ? getSupportSenderLabel(message, args.supportSenderLabels) : args.visitorLabel,
+      ...(!fromTeam && args.visitorDetail ? { detail: args.visitorDetail } : {}),
+      time: formatEmailDateTime(message.createdAt),
+      text: truncateText(message.content, 600),
+      fromTeam,
+      isNew: args.newMessageIds.has(message._id),
+    };
   });
+}
 
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${items.join(
-    ""
-  )}</table>`;
+/** A page of the admin app, such as `/settings?section=notifications`. */
+export function buildAdminAppUrl(pathAndQuery: string): string | null {
+  const normalizedBaseUrl = normalizeHttpUrl(ADMIN_WEB_APP_BASE_URL);
+  if (!normalizedBaseUrl) {
+    return null;
+  }
+  try {
+    return new URL(pathAndQuery, normalizedBaseUrl).toString();
+  } catch {
+    return null;
+  }
 }
 
 export function isSupportSenderType(senderType: string): boolean {

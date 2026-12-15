@@ -377,7 +377,7 @@ describe("visitor e-mails", () => {
     await memberReplies(s, REPLY);
     await settle();
 
-    const visitorEmail = sent.find((html) => html.includes("new messages from support"));
+    const visitorEmail = sent.find((html) => html.includes("in your conversation with"));
     expect(visitorEmail).toContain(REPLY_DE);
     expect(visitorEmail).not.toContain(REPLY);
   });

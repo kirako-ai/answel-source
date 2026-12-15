@@ -54,9 +54,16 @@ export const sendNotificationEmail = internalAction({
     to: v.string(),
     subject: v.string(),
     html: v.string(),
+    text: v.optional(v.string()),
+    // Display name of the sender: the customer's name on e-mails to its visitors (#391)
+    fromName: v.optional(v.string()),
   },
   handler: async (_ctx, args) => {
-    return await sendEmail(args.to, args.subject, args.html);
+    return await sendEmail(
+      args.to,
+      { subject: args.subject, html: args.html, text: args.text },
+      { fromName: args.fromName }
+    );
   },
 });
 

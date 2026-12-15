@@ -77,12 +77,19 @@ export const billingTables = {
     // slot held while the customer is on the Checkout page.
     founderPricing: v.optional(v.boolean()),
     founderReservedUntil: v.optional(v.number()),
+    // "Your trial ends in 3 days" e-mail (#391): set when it is scheduled, so it goes out once
+    trialEndingReminderSentAt: v.optional(v.number()),
 
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_workspace", ["workspaceId"])
     .index("by_status_and_trial_ends_at", ["status", "trialEndsAt"])
+    .index("by_status_and_trial_ending_reminder_and_trial_ends_at", [
+      "status",
+      "trialEndingReminderSentAt",
+      "trialEndsAt",
+    ])
     .index("by_read_only_stage_and_read_only_since", ["readOnlyStage", "readOnlySince"])
     .index("by_stripe_subscription_id", ["stripeSubscriptionId"])
     .index("by_stripe_customer_id", ["stripeCustomerId"])

@@ -2,7 +2,12 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { startDataDeletion } from "../dataDeletion";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "../_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "../_generated/server";
 import { authQuery } from "../lib/authWrappers";
 import { getWorkspaceMembership, memberHasPermission, type Role } from "../permissions";
 import { billingIntervalValidator } from "../schema/billingTables";
@@ -10,6 +15,8 @@ import { createError } from "../utils/errors";
 import {
   READ_ONLY_RETENTION_MS,
   SECOND_REMINDER_AFTER_MS,
+  TRIAL_ENDING_NOTICE_MIN_MS,
+  TRIAL_ENDING_NOTICE_MS,
   getWorkspaceAccess,
   getWorkspaceSubscription,
   isBillingEnforced,
@@ -393,7 +400,8 @@ export const startTrialsForExistingWorkspaces = internalMutation({
 });
 
 /**
- * Hourly billing lifecycle: trials that ended become read-only, then two reminder e-mails,
+ * Hourly billing lifecycle: an e-mail 3 days before the end of a trial, trials that ended become
+ * read-only, then two reminder e-mails,
  * then the workspace is flagged for data deletion 90 days after it became read-only.
  */
 export const runLifecycle = internalMutation({
@@ -405,6 +413,27 @@ export const runLifecycle = internalMutation({
     const now = Date.now();
     let processed = 0;
     let hasMore = false;
+
+    // Trials ending within 3 days get one e-mail, at most (#391). Trials subscribed in the
+    // meantime are `active` (Stripe keeps the remaining days) and lose nothing: no e-mail
+    const endingTrials = await ctx.db
+      .query("workspaceSubscriptions")
+      .withIndex("by_status_and_trial_ending_reminder_and_trial_ends_at", (q) =>
+        q
+          .eq("status", "trialing")
+          .eq("trialEndingReminderSentAt", undefined)
+          .gt("trialEndsAt", now + TRIAL_ENDING_NOTICE_MIN_MS)
+          .lte("trialEndsAt", now + TRIAL_ENDING_NOTICE_MS)
+      )
+      .take(LIFECYCLE_BATCH_SIZE);
+    hasMore ||= endingTrials.length === LIFECYCLE_BATCH_SIZE;
+    for (const row of endingTrials) {
+      await ctx.db.patch(row._id, { trialEndingReminderSentAt: now, updatedAt: now });
+      await ctx.scheduler.runAfter(0, internal.billing.reminders.sendTrialEndingReminder, {
+        workspaceId: row.workspaceId,
+      });
+      processed += 1;
+    }
 
     const expiredTrials = await ctx.db
       .query("workspaceSubscriptions")
@@ -492,36 +521,71 @@ export type ReminderContext = {
   stillReadOnly: boolean;
 };
 
+async function loadReminderContext(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">
+): Promise<ReminderContext | null> {
+  const workspace = await ctx.db.get(workspaceId);
+  if (!workspace) {
+    return null;
+  }
+  const subscription = await getWorkspaceSubscription(ctx, workspaceId);
+  const members = await ctx.db
+    .query("workspaceMembers")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+    .take(200);
+  const recipients: string[] = [];
+  for (const member of members) {
+    if (member.role !== "owner" && member.role !== "admin") {
+      continue;
+    }
+    const user = await ctx.db.get(member.userId);
+    if (user?.email) {
+      recipients.push(user.email);
+    }
+  }
+  return {
+    workspaceName: workspace.name,
+    recipients,
+    dataDeletionAt:
+      subscription?.readOnlySince !== undefined
+        ? subscription.readOnlySince + READ_ONLY_RETENTION_MS
+        : null,
+    stillReadOnly: getWorkspaceAccess(subscription, Date.now()) === "read_only",
+  };
+}
+
 export const getReminderContext = internalQuery({
   args: { workspaceId: v.id("workspaces") },
-  handler: async (ctx, args): Promise<ReminderContext | null> => {
-    const workspace = await ctx.db.get(args.workspaceId);
-    if (!workspace) {
+  handler: async (ctx, args): Promise<ReminderContext | null> =>
+    await loadReminderContext(ctx, args.workspaceId),
+});
+
+export type TrialEndingContext = {
+  workspaceName: string;
+  recipients: string[];
+  trialEndsAt: number;
+  // Still in the trial without a subscription, and not over yet
+  stillTrialing: boolean;
+  // A subscription started now would get the founder price
+  founderAtCheckout: boolean;
+};
+
+export const getTrialEndingContext = internalQuery({
+  args: { workspaceId: v.id("workspaces") },
+  handler: async (ctx, args): Promise<TrialEndingContext | null> => {
+    const reminder = await loadReminderContext(ctx, args.workspaceId);
+    const subscription = await getWorkspaceSubscription(ctx, args.workspaceId);
+    if (!reminder || !subscription) {
       return null;
     }
-    const subscription = await getWorkspaceSubscription(ctx, args.workspaceId);
-    const members = await ctx.db
-      .query("workspaceMembers")
-      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
-      .take(200);
-    const recipients: string[] = [];
-    for (const member of members) {
-      if (member.role !== "owner" && member.role !== "admin") {
-        continue;
-      }
-      const user = await ctx.db.get(member.userId);
-      if (user?.email) {
-        recipients.push(user.email);
-      }
-    }
+    const now = Date.now();
     return {
-      workspaceName: workspace.name,
-      recipients,
-      dataDeletionAt:
-        subscription?.readOnlySince !== undefined
-          ? subscription.readOnlySince + READ_ONLY_RETENTION_MS
-          : null,
-      stillReadOnly: getWorkspaceAccess(subscription, Date.now()) === "read_only",
+      workspaceName: reminder.workspaceName,
+      recipients: reminder.recipients,
+      trialEndsAt: subscription.trialEndsAt,
+      stillTrialing: subscription.status === "trialing" && subscription.trialEndsAt > now,
+      founderAtCheckout: founderPriceAtCheckout(subscription, now),
     };
   },
 });

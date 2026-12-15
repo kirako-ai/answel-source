@@ -26,6 +26,15 @@ Direction B pour tous les e-mails envoyés aux membres. C'est le format de Linea
 
 Pour les visiteurs, un seul gabarit neutre aux couleurs du client, quelle que soit la direction choisie.
 
-## Suite (phase 2, après le choix de Gauthier)
+## Phase 2 (livrée, décision du 2026-12-15 : direction A, pas de "via answel")
 
-Une mise en page commune dans `packages/convex/convex` (un seul module de rendu HTML et texte), appliquée aux 16 e-mails, suppression des modèles morts, version texte pour chaque e-mail, tests dans Gmail (web, iOS, Android), Apple Mail et Outlook (Windows, web), en clair et en sombre.
+- Mise en page commune : `packages/convex/convex/lib/emailLayout.ts`. `renderMemberEmail` (direction A, sombre d'abord, repli clair) et `renderVisitorEmail` (gabarit neutre aux couleurs du client, aucune mention d'answel). Chaque e-mail est décrit par des blocs (paragraphe, code, faits, bouton, citation, fil de messages) qui donnent à la fois le HTML et la version texte.
+- Le logo est le pictogramme `https://answel.com/email/mark.png` (`apps/site/public/email/`) suivi du mot "answel" en texte : il reste lisible quand Gmail ou Outlook forcent le clair ou inversent les couleurs. Chaque cellule sombre porte son `bgcolor`, chaque texte sa couleur.
+- E-mails migrés : code de connexion, invitation, ajout à un espace, nouveau message d'un visiteur, mention, lecture seule (2 rappels), réponses IA (2), e-mails de campagne (2), webhook désactivé, notification de réponse au visiteur, plus le nouvel e-mail de fin d'essai. Les modèles morts `otpCode` et `passwordReset` sont supprimés.
+- La notification de réponse au visiteur part sous le nom de l'espace du client (`"Lumen" <noreply@answel.com>`), avec sa couleur et son logo du widget, et l'objet "New message from Lumen".
+- Les réponses par e-mail (n°14) et les campagnes (n°15 et 16) gardent leur gabarit : ce sont des e-mails écrits par le client, sans mention d'answel.
+- Aperçus : `phase2/` (clair, sombre, mobile).
+
+## Reste à faire
+
+Tester les e-mails réels dans Gmail (web, iOS, Android), Apple Mail et Outlook (Windows, web), en clair et en sombre. Les aperçus de `phase2/` sont rendus par Chromium, pas par ces clients.

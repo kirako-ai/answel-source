@@ -2,7 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
 import { createError } from "../utils/errors";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const TRIAL_DURATION_MS = 14 * DAY_MS;
 // Data is kept 90 days after the workspace becomes read-only (decided 2026-12-06)
@@ -13,6 +13,9 @@ export const SECOND_REMINDER_AFTER_MS = 60 * DAY_MS;
 // (decided 2026-12-08)
 export const PAYMENT_GRACE_MS = 7 * DAY_MS;
 
+// "Your trial ends in 3 days" e-mail (#391): sent once, between 3 days and 1 day before the end
+export const TRIAL_ENDING_NOTICE_MS = 3 * DAY_MS;
+export const TRIAL_ENDING_NOTICE_MIN_MS = DAY_MS;
 // Stripe Checkout refuses a `trial_end` less than 48 hours ahead. One hour of margin covers
 // the time the customer spends on the Checkout page.
 export const MIN_CHECKOUT_TRIAL_MS = 49 * 60 * 60 * 1000;

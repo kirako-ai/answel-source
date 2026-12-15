@@ -10,6 +10,7 @@ import { alphabet, generateRandomString } from "oslo/crypto";
 import { Resend as ResendAPI } from "resend";
 import type { DatabaseWriter } from "./_generated/server";
 import { createError } from "./utils/errors";
+import { buildSignInCodeEmail, emailFrom } from "./email";
 import { createOwnWorkspace, defaultWorkspaceName, hasPendingInvitation } from "./lib/signupWorkspace";
 import { REVIEW_DEMO_PROVIDER_ID, authorizeReviewDemo, reviewDemoCrypto } from "./reviewDemo";
 
@@ -156,33 +157,13 @@ async function sendVerificationRequest(
   }
 
   const resend = new ResendAPI(provider.apiKey);
+  const message = buildSignInCodeEmail(token);
   const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM || "answel <noreply@answel.com>",
+    from: emailFrom(),
     to: [email],
-    subject: "Your answel verification code",
-    html: `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          </head>
-          <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 20px; background-color: #f5f5f5;">
-            <div style="max-width: 480px; margin: 0 auto; background: white; border-radius: 8px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-              <h1 style="margin: 0 0 24px; font-size: 24px; color: #111;">Your verification code</h1>
-              <p style="margin: 0 0 24px; color: #555; line-height: 1.5;">
-                Enter this code to sign in to answel. It will expire in 10 minutes.
-              </p>
-              <div style="background: #f5f5f5; border-radius: 8px; padding: 20px; text-align: center; margin: 0 0 24px;">
-                <span style="font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #111;">${token}</span>
-              </div>
-              <p style="margin: 0; color: #888; font-size: 14px;">
-                If you didn't request this code, you can safely ignore it.
-              </p>
-            </div>
-          </body>
-        </html>
-      `,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
   });
 
   if (error) {

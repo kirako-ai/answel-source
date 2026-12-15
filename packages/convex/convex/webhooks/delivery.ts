@@ -13,7 +13,7 @@ import { getEffectiveWorkspaceAccess } from "../billing/access";
 import { getWebAppBaseUrl } from "../billing/config";
 import type { ReminderContext } from "../billing/subscriptions";
 import { sendEmail } from "../email";
-import { escapeHtml } from "../lib/emailDelivery";
+import { renderMemberEmail, type RenderedEmail } from "../lib/emailLayout";
 import { buildWebhookEventJson } from "../publicApi/serializers";
 import { RETENTION_MS } from "./catalog";
 import { applyAttemptOutcome, scheduleDispatch } from "./dispatcher";
@@ -198,33 +198,40 @@ export const getDisabledContext = internalQuery({
   },
 });
 
-// Draft text, to be validated by Gauthier (see the pull request).
 export function buildEndpointDisabledEmail(
   workspaceName: string,
   url: string,
   settingsUrl: string | null
-): { subject: string; html: string } {
-  const subject = `A webhook of "${workspaceName}" was disabled`;
-  const button = settingsUrl
-    ? `<a href="${escapeHtml(settingsUrl)}" style="display: inline-block; background: #111; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 500;">Open webhook settings</a>`
-    : "";
-  const html = `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      </head>
-      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 40px 20px; background-color: #f5f5f5;">
-        <div style="max-width: 480px; margin: 0 auto; background: white; border-radius: 8px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-          <p style="margin: 0 0 16px; color: #555; line-height: 1.5;">Every delivery to <strong>${escapeHtml(url)}</strong> has failed for 3 days, so <strong>${escapeHtml(workspaceName)}</strong> stopped sending events to it.</p>
-          <p style="margin: 0 0 24px; color: #555; line-height: 1.5;">Fix the endpoint, then enable it again in Settings &gt; Webhooks. The events it missed stay in the event journal for 30 days (GET /v1/events), and each delivery can be sent again, one by one, from the delivery log.</p>
-          ${button}
-        </div>
-      </body>
-    </html>
-  `;
-  return { subject, html };
+): RenderedEmail {
+  return renderMemberEmail({
+    subject: `A webhook of "${workspaceName}" was disabled`,
+    preheader: `Every delivery to ${url} failed for 3 days.`,
+    label: "Webhooks",
+    title: "A webhook endpoint was disabled",
+    blocks: [
+      {
+        type: "paragraph",
+        content: [
+          "Every delivery to this endpoint has failed for 3 days, so ",
+          { strong: workspaceName },
+          " stopped sending events to it.",
+        ],
+      },
+      { type: "facts", rows: [{ label: "Endpoint", value: url }] },
+      {
+        type: "paragraph",
+        content: [
+          "Fix the endpoint, then enable it again in Settings > Webhooks. The events it missed stay in the event journal for 30 days (",
+          { mono: "GET /v1/events" },
+          "), and each delivery can be sent again, one by one, from the delivery log.",
+        ],
+      },
+      ...(settingsUrl
+        ? [{ type: "button" as const, label: "Open webhook settings", url: settingsUrl }]
+        : []),
+    ],
+    footer: [`Webhook alerts for the owner and admins of ${workspaceName}.`],
+  });
 }
 
 /** Tells the owner and the admins that an endpoint was disabled. */
@@ -249,7 +256,7 @@ export const notifyDisabled = internalAction({
       baseUrl ? `${baseUrl}/settings?section=webhooks` : null
     );
     for (const recipient of context.recipients) {
-      await sendEmail(recipient, email.subject, email.html);
+      await sendEmail(recipient, email);
     }
     return null;
   },

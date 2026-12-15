@@ -112,6 +112,8 @@ type SendNotificationEmailArgs = {
   to: string;
   subject: string;
   html: string;
+  text?: string;
+  fromName?: string;
 };
 
 type DispatchPushAttemptsArgs = {

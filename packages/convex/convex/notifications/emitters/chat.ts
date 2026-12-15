@@ -4,15 +4,14 @@ import { internalMutation, type MutationCtx, type QueryCtx } from "../../_genera
 import type { Doc, Id } from "../../_generated/dataModel";
 import { EMAIL_DEBOUNCE_MS, MAX_THREAD_MESSAGES } from "../contracts";
 import {
+  buildAdminAppUrl,
   buildAdminConversationInboxUrl,
   buildDebouncedEmailBatch,
+  buildEmailThread,
   buildVisitorWebsiteUrl,
-  escapeHtml,
-  formatEmailTimestamp,
   isSupportSenderType,
-  renderConversationThreadHtml,
-  renderMetadataList,
 } from "../helpers";
+import { buildNewVisitorMessageEmail, buildSupportReplyEmail } from "../emails";
 import {
   getMemberRecipientsForNewVisitorMessageRef,
   getShallowRunAfter,
@@ -55,27 +54,6 @@ async function resolveSupportSenderLabels(
   );
 
   return new Map(supportSenderEntries);
-}
-
-async function resolveSupportSender(
-  ctx: SenderLookupCtx,
-  message: Doc<"messages">
-): Promise<{ name: string }> {
-  if (message.senderType === "bot") {
-    return { name: "Support bot" };
-  }
-
-  if (message.senderType !== "agent") {
-    return { name: "Support" };
-  }
-
-  // Sent to the visitor: never show a teammate's email address.
-  try {
-    const sender = (await ctx.db.get(message.senderId as Id<"users">)) as Doc<"users"> | null;
-    return { name: sender?.name?.trim() || "Support" };
-  } catch {
-    return { name: "Support" };
-  }
 }
 
 export const notifyNewMessage = internalMutation({
@@ -138,12 +116,8 @@ export const notifyNewMessage = internalMutation({
         : null;
       const visitorLabel = visitor?.name ?? visitor?.email ?? visitor?.readableId ?? "Visitor";
       const supportSenderLabels = await resolveSupportSenderLabels(ctx, recentThreadMessages);
-      const threadHtml = renderConversationThreadHtml({
-        messages: recentThreadMessages,
-        newMessageIds,
-        visitorLabel,
-        supportSenderLabels,
-      });
+      const workspace = await ctx.db.get(conversation.workspaceId);
+      const workspaceName = workspace?.name?.trim() || "your workspace";
 
       if (args.mode === "send_member_email") {
         const runQuery = getShallowRunQuery(ctx);
@@ -156,35 +130,31 @@ export const notifyNewMessage = internalMutation({
         }
 
         const senderName = visitor?.name ?? visitor?.email ?? "Visitor";
-        const senderEmail = visitor?.email ?? null;
-        const senderReadableId = visitor?.readableId ?? null;
-        const sentAtLabel = formatEmailTimestamp(batchMessages[batchMessages.length - 1].createdAt);
-        const conversationInboxUrl = buildAdminConversationInboxUrl(args.conversationId);
-        const openConversationHtml = conversationInboxUrl
-          ? `<p><a href="${escapeHtml(
-              conversationInboxUrl
-            )}">Open this conversation in answel inbox</a></p>`
-          : "";
-        const detailsHtml = renderMetadataList([
-          { label: "Sender", value: senderName },
-          { label: "Sender email", value: senderEmail },
-          { label: "Visitor ID", value: senderReadableId },
-          { label: "Sent at", value: sentAtLabel },
-          { label: "Conversation ID", value: String(args.conversationId) },
-          { label: "Message count", value: String(batchMessages.length) },
-          { label: "Channel", value: args.channel ?? conversation.channel ?? "chat" },
-        ]);
-        const subject =
-          batchMessages.length > 1
-            ? `${batchMessages.length} new messages from ${senderName}`
-            : `New message from ${senderName}`;
+        const email = buildNewVisitorMessageEmail({
+          workspaceName,
+          senderName,
+          senderEmail: visitor?.email ?? null,
+          channel: args.channel ?? conversation.channel ?? "chat",
+          pageUrl: buildVisitorWebsiteUrl(visitor),
+          newCount: batchMessages.length,
+          thread: buildEmailThread({
+            messages: recentThreadMessages,
+            newMessageIds,
+            visitorLabel,
+            visitorDetail: visitor?.name && visitor.email ? visitor.email : null,
+            supportSenderLabels,
+          }),
+          inboxUrl: buildAdminConversationInboxUrl(args.conversationId),
+          settingsUrl: buildAdminAppUrl("/settings?section=notifications"),
+        });
 
         const runAfter = getShallowRunAfter(ctx);
         for (const recipient of recipients.emailRecipients) {
           await runAfter(0, sendNotificationEmailRef, {
             to: recipient,
-            subject,
-            html: `<p>You have new visitor message activity.</p>${openConversationHtml}${detailsHtml}<p><strong>Recent conversation (last ${MAX_THREAD_MESSAGES} messages)</strong></p>${threadHtml}`,
+            subject: email.subject,
+            html: email.html,
+            text: email.text,
           });
         }
 
@@ -205,29 +175,35 @@ export const notifyNewMessage = internalMutation({
         return;
       }
 
-      const visitorWebsiteUrl = buildVisitorWebsiteUrl(visitor);
-      const openWebsiteChatHtml = visitorWebsiteUrl
-        ? `<p><a href="${escapeHtml(visitorWebsiteUrl)}">Open chat on the website</a></p>`
-        : "";
-      const latestSupportMessage = batchMessages[batchMessages.length - 1];
-      const supportSender = await resolveSupportSender(ctx, latestSupportMessage);
-      const sentAtLabel = formatEmailTimestamp(latestSupportMessage.createdAt);
-      const detailsHtml = renderMetadataList([
-        { label: "Sender", value: supportSender.name },
-        { label: "Sent at", value: sentAtLabel },
-        { label: "Conversation ID", value: String(args.conversationId) },
-        { label: "Message count", value: String(batchMessages.length) },
-      ]);
-      const subject =
-        batchMessages.length > 1
-          ? `${batchMessages.length} new messages from support`
-          : "New message from support";
+      // Sent on behalf of the customer: its name and colors, never answel's (#391)
+      const messenger = await ctx.db
+        .query("messengerSettings")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", conversation.workspaceId))
+        .first();
+      const brandName = workspace?.name?.trim() || "Support";
+      const email = buildSupportReplyEmail({
+        brand: {
+          name: brandName,
+          color: messenger?.primaryColor,
+          logoUrl: messenger?.logo ?? workspace?.logoUrl ?? null,
+        },
+        newCount: batchMessages.length,
+        thread: buildEmailThread({
+          messages: recentThreadMessages,
+          newMessageIds,
+          visitorLabel: "You",
+          supportSenderLabels,
+        }),
+        websiteUrl: buildVisitorWebsiteUrl(visitor),
+      });
 
       const runAfter = getShallowRunAfter(ctx);
       await runAfter(0, sendNotificationEmailRef, {
         to: visitorRecipients.emailRecipient,
-        subject,
-        html: `<p>You have new messages from support.</p>${openWebsiteChatHtml}${detailsHtml}<p><strong>Recent conversation (last ${MAX_THREAD_MESSAGES} messages)</strong></p>${threadHtml}`,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+        fromName: brandName,
       });
 
       return;

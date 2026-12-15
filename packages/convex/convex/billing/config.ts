@@ -68,6 +68,13 @@ export function getSeatPriceIds(): string[] {
 // replacing the 100-workspace cap). Optional: without the founder prices, nobody gets the offer.
 export const FOUNDER_OFFER_ENDS_AT = Date.UTC(2027, 0, 1);
 
+// Amounts of the base plan, excluding taxes, in euros or US dollars (same figures in both).
+// The Stripe prices hold the real amounts; these are for the texts (e-mails).
+export const PLAN_PRICES = {
+  standard: { month: 29, year: 290 },
+  founder: { month: 19, year: 190 },
+} as const;
+
 export function isWithinFounderOfferWindow(now = Date.now()): boolean {
   return now < FOUNDER_OFFER_ENDS_AT;
 }

@@ -10,7 +10,7 @@ import {
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getAuthenticatedUserFromSession } from "./auth";
-import { sendEmail, emailTemplates } from "./email";
+import { buildInvitationEmail, buildWorkspaceAddedEmail, sendEmail } from "./email";
 import { authAction, authMutation, authQuery } from "./lib/authWrappers";
 import {
   hasPermission,
@@ -445,19 +445,20 @@ export const inviteToWorkspace = authAction({
     });
 
     if (result.status === "added") {
-      const template = emailTemplates.workspaceAdded(
-        result.workspaceName,
-        result.inviterName ?? "A team member"
+      await sendEmail(
+        result.targetEmail,
+        buildWorkspaceAddedEmail(
+          result.workspaceName,
+          result.inviterName ?? "A team member",
+          args.baseUrl
+        )
       );
-      await sendEmail(result.targetEmail, template.subject, template.html);
     } else {
       const acceptLink = `${args.baseUrl}/invite/accept?invitation=${token}`;
-      const template = emailTemplates.invitation(
-        result.workspaceName,
-        result.inviterName ?? "A team member",
-        acceptLink
+      await sendEmail(
+        result.targetEmail,
+        buildInvitationEmail(result.workspaceName, result.inviterName ?? "A team member", acceptLink)
       );
-      await sendEmail(result.targetEmail, template.subject, template.html);
     }
 
     return { status: result.status };
