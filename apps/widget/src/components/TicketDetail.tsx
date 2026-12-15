@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Id } from "@answel/convex/dataModel";
 import {
   SUPPORT_ATTACHMENT_ACCEPT,
@@ -10,8 +10,8 @@ import { ChevronLeft, Paperclip, X, Send } from "../icons";
 import { formatTime } from "../utils/format";
 import { getTicketStatusLabel } from "../utils/ticketStatus";
 import { formatAttachmentSize } from "../utils/visitorFeedback";
-import { useT, useWidgetLanguage } from "../i18n";
-import type { WidgetLanguage } from "@answel/types";
+import { createTranslator, useT, useWidgetLanguage } from "../i18n";
+import { toWidgetLanguage, type WidgetLanguage } from "@answel/types";
 
 interface Comment {
   _id: string;
@@ -26,6 +26,7 @@ interface Comment {
 interface TicketData {
   subject: string;
   defaultSubject?: boolean;
+  visitorLanguage?: string;
   status: string;
   description?: string;
   resolutionSummary?: string;
@@ -111,6 +112,9 @@ export function TicketDetail({
 }: TicketDetailProps) {
   const t = useT();
   const language = useWidgetLanguage();
+  // Prefer the language detected from the visitor's messages over the browser language (#386)
+  const copyLanguage = toWidgetLanguage(ticket?.visitorLanguage) ?? language;
+  const ticketT = useMemo(() => createTranslator(copyLanguage), [copyLanguage]);
   const [commentInput, setCommentInput] = useState("");
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -155,7 +159,7 @@ export function TicketDetail({
           />
           <div className="answel-ticket-detail-header">
             <h3 className="answel-ticket-detail-subject">
-              {ticket.defaultSubject ? t("ticket.defaultSubject") : ticket.subject}
+              {ticket.defaultSubject ? ticketT("ticket.defaultSubject") : ticket.subject}
             </h3>
             <span className={`answel-ticket-status ${getTicketStatusClass(ticket.status)}`}>
               {getTicketStatusLabel(ticket.status, t)}
@@ -193,7 +197,7 @@ export function TicketDetail({
                   {comment.content.trim().length > 0 && (
                     <div className="answel-ticket-comment-content">
                       {comment.systemEvent === "resolved"
-                        ? t("ticket.resolvedComment", { summary: comment.content })
+                        ? ticketT("ticket.resolvedComment", { summary: comment.content })
                         : comment.content}
                     </div>
                   )}
@@ -279,7 +283,7 @@ export function TicketDetail({
 
           {ticket.status === "resolved" && ticket.resolutionSummary && (
             <div className="answel-ticket-resolution">
-              <strong>{t("ticket.resolution")}</strong> {ticket.resolutionSummary}
+              <strong>{ticketT("ticket.resolution")}</strong> {ticket.resolutionSummary}
             </div>
           )}
         </div>

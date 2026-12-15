@@ -235,6 +235,39 @@ describe("ticket subject", () => {
     expect(ticket?.subject).toBe("Rechnung März");
     expect(ticket?.defaultSubject).toBeUndefined();
   });
+
+  it("copies conversation visitorLanguage and falls back to it for existing tickets (#386)", async () => {
+    const s = await seed({ visitorLanguage: "en", conversationLanguage: "fr" });
+
+    const ticketId = await convert(s);
+
+    const ticket = await visitorView(s, ticketId);
+    expect(ticket).toMatchObject({
+      subject: "Ticket from conversation",
+      defaultSubject: true,
+      visitorLanguage: "fr",
+    });
+
+    // Simulate a ticket created before #386 (no visitorLanguage / defaultSubject stored)
+    await t.run(async (ctx) => {
+      await ctx.db.patch(ticketId, { visitorLanguage: undefined, defaultSubject: undefined });
+    });
+
+    const reloaded = await visitorView(s, ticketId);
+    expect(reloaded).toMatchObject({
+      defaultSubject: true,
+      visitorLanguage: "fr",
+    });
+    const [listed] = await t.query(api.tickets.listByVisitor, {
+      visitorId: s.visitorId,
+      sessionToken: s.sessionToken,
+      workspaceId: s.workspaceId,
+    });
+    expect(listed).toMatchObject({
+      defaultSubject: true,
+      visitorLanguage: "fr",
+    });
+  });
 });
 
 describe("ticket comments", () => {
@@ -508,5 +541,63 @@ describe("ticket resolution", () => {
     expect(await sentEvents(s, "ticket_resolved")).toHaveLength(0);
     const ticket = await visitorView(s, ticketId);
     expect(ticket?.status).toBe("in_progress");
+  });
+
+  it("returns description, translated public replies, resolution summary, and hides internal notes (#386)", async () => {
+    translateLikeHaiku();
+    const s = await seed({ visitorLanguage: "en", conversationLanguage: "de" });
+    const ticketId = await convert(s);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(ticketId, { description: "Rechnung vom März stimmt nicht." });
+    });
+
+    const publicReplyId = await memberComments(s, ticketId, REPLY, false);
+    const internalNoteId = await memberComments(s, ticketId, "Check Stripe ledger", true);
+    const visitorReplyId = await visitorComments(s, ticketId, VISITOR_TEXT);
+    await asMember(s).mutation(api.tickets.resolve, { id: ticketId, resolutionSummary: SUMMARY });
+    await settle();
+
+    const detail = await t.query(api.tickets.get, {
+      id: ticketId,
+      visitorId: s.visitorId,
+      sessionToken: s.sessionToken,
+    });
+
+    expect(detail).toMatchObject({
+      defaultSubject: true,
+      visitorLanguage: "de",
+      status: "resolved",
+      description: "Rechnung vom März stimmt nicht.",
+      resolutionSummary: SUMMARY_DE,
+    });
+    expect(detail?.comments.map((comment) => comment._id)).toEqual(
+      expect.arrayContaining([publicReplyId, visitorReplyId])
+    );
+    expect(detail?.comments.some((comment) => comment._id === internalNoteId)).toBe(false);
+    expect(detail?.comments.find((comment) => comment._id === publicReplyId)?.content).toBe(
+      REPLY_DE
+    );
+    expect(detail?.comments.find((comment) => comment._id === visitorReplyId)?.content).toBe(
+      VISITOR_TEXT
+    );
+    expect(detail?.comments.find((comment) => comment.systemEvent === "resolved")?.content).toBe(
+      SUMMARY_DE
+    );
+
+    const [event] = await sentEvents(s, "ticket_resolved");
+    expect(event.title).toBe("Ticket gelöst");
+    expect(event.bodyPreview).toBe(SUMMARY_DE);
+  });
+
+  it("prefers detected conversation language over browser language in resolution notices without summary (#386)", async () => {
+    const s = await seed({ visitorLanguage: "en", conversationLanguage: "fr" });
+    const ticketId = await convert(s);
+
+    await asMember(s).mutation(api.tickets.resolve, { id: ticketId });
+    await settle();
+
+    const [event] = await sentEvents(s, "ticket_resolved");
+    expect(event.title).toBe("Ticket résolu");
+    expect(event.bodyPreview).toBe("Votre ticket « Ticket issu de la conversation » a été résolu.");
   });
 });

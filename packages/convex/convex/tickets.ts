@@ -342,6 +342,16 @@ async function listTicketsWithEnrichment(
   }));
 }
 
+/** True when the ticket still carries the automatic subject filled in on conversion. */
+function hasDefaultTicketSubject(
+  ticket: Pick<Doc<"tickets">, "defaultSubject" | "conversationId" | "subject">
+): boolean {
+  return Boolean(
+    ticket.defaultSubject ||
+      (ticket.conversationId && ticket.subject === DEFAULT_TICKET_SUBJECT)
+  );
+}
+
 /** The latest resolution comment of a ticket, whose translation the visitor reads (#223). */
 function findResolutionComment(
   comments: readonly Doc<"ticketComments">[]
@@ -535,9 +545,12 @@ export const get = query({
     const commentsWithAttachments = await withSupportAttachments(ctx, comments);
 
     if (access.accessType === "visitor") {
-      // The visitor reads team comments in their language, once sent (#223)
+      const visitorLanguage = ticket.visitorLanguage ?? conversation?.visitorLanguage;
+      // The visitor reads team comments in their language, once sent (#223, #386)
       return {
         ...ticketWithAttachments,
+        ...(hasDefaultTicketSubject(ticket) ? { defaultSubject: true } : {}),
+        ...(visitorLanguage ? { visitorLanguage } : {}),
         resolutionSummary: resolutionSummaryForVisitor(ticket, findResolutionComment(comments)),
         visitor,
         // Only what a visitor may see of the teammate: never their email, role or account fields
@@ -751,19 +764,38 @@ export const listByVisitor = query({
     if (access.accessType !== "visitor") {
       return ticketsWithAttachments;
     }
-    // The resolution summary in the visitor's language (#223)
-    return await Promise.all(
-      ticketsWithAttachments.map(async (ticket) =>
-        ticket.resolutionSummary
-          ? {
-              ...ticket,
-              resolutionSummary: resolutionSummaryForVisitor(
-                ticket,
-                await loadResolutionComment(ctx, ticket._id)
-              ),
-            }
-          : ticket
+    const conversationIds = Array.from(
+      new Set(
+        ticketsWithAttachments
+          .filter((ticket) => !ticket.visitorLanguage && ticket.conversationId)
+          .map((ticket) => ticket.conversationId!)
       )
+    );
+    const conversationLanguages = new Map(
+      await Promise.all(
+        conversationIds.map(async (conversationId) => {
+          const conversation = (await ctx.db.get(conversationId)) as Doc<"conversations"> | null;
+          return [conversationId, conversation?.visitorLanguage] as const;
+        })
+      )
+    );
+    // The resolution summary and detected visitor language (#223, #386)
+    return await Promise.all(
+      ticketsWithAttachments.map(async (ticket) => {
+        const visitorLanguage =
+          ticket.visitorLanguage ??
+          (ticket.conversationId ? conversationLanguages.get(ticket.conversationId) : undefined);
+        const defaultSubject = hasDefaultTicketSubject(ticket) ? true : ticket.defaultSubject;
+        const resolutionSummary = ticket.resolutionSummary
+          ? resolutionSummaryForVisitor(ticket, await loadResolutionComment(ctx, ticket._id))
+          : ticket.resolutionSummary;
+        return {
+          ...ticket,
+          ...(defaultSubject !== undefined ? { defaultSubject } : {}),
+          ...(visitorLanguage ? { visitorLanguage } : {}),
+          ...(ticket.resolutionSummary ? { resolutionSummary } : {}),
+        };
+      })
     );
   },
 });
@@ -939,7 +971,7 @@ export async function convertConversationToTicket(
   }
 
   const now = Date.now();
-  const givenSubject = input.subject || conversation.subject;
+  const givenSubject = input.subject?.trim() || conversation.subject?.trim();
 
   const ticketId = await ctx.db.insert("tickets", {
     workspaceId: conversation.workspaceId,
@@ -947,6 +979,7 @@ export async function convertConversationToTicket(
     visitorId: conversation.visitorId,
     subject: givenSubject || DEFAULT_TICKET_SUBJECT,
     ...(givenSubject ? {} : { defaultSubject: true }),
+    ...(conversation.visitorLanguage ? { visitorLanguage: conversation.visitorLanguage } : {}),
     status: "submitted",
     priority: input.priority || "normal",
     createdAt: now,

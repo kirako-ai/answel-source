@@ -183,4 +183,95 @@ describe("Ticket texts in the visitor's language (#223)", () => {
 
     expect(screen.getByText("Ticket aus dem Gespräch")).toBeInTheDocument();
   });
+
+  it("uses detected ticket visitorLanguage even when the widget browser language is English (#386)", () => {
+    render(
+      <WidgetLanguageProvider language="en">
+        <TicketDetail
+          ticket={{
+            subject: "Ticket from conversation",
+            defaultSubject: true,
+            visitorLanguage: "fr",
+            status: "resolved",
+            description: "Mes e-mails partent en spam.",
+            resolutionSummary: "L'enregistrement SPF manquait, corrigé.",
+            comments: [
+              {
+                _id: "comment-public-agent",
+                authorType: "agent",
+                content: "Nous vérifions votre domaine.",
+                createdAt: Date.now() - 2000,
+                isInternal: false,
+              },
+              {
+                _id: "comment-internal-note",
+                authorType: "agent",
+                content: "Internal debug note",
+                createdAt: Date.now() - 1500,
+                isInternal: true,
+              },
+              {
+                _id: "comment-visitor",
+                authorType: "visitor",
+                content: "Merci beaucoup.",
+                createdAt: Date.now() - 1000,
+                isInternal: false,
+              },
+              {
+                _id: "comment-resolved",
+                authorType: "system",
+                systemEvent: "resolved",
+                content: "L'enregistrement SPF manquait, corrigé.",
+                createdAt: Date.now(),
+                isInternal: false,
+              },
+            ],
+          }}
+          onBack={vi.fn()}
+          onClose={vi.fn()}
+          onAddComment={vi.fn().mockResolvedValue(undefined)}
+          onUploadAttachments={vi.fn()}
+          onRemoveAttachment={vi.fn()}
+          pendingAttachments={[]}
+          isUploadingAttachments={false}
+          errorFeedback={null}
+        />
+      </WidgetLanguageProvider>
+    );
+
+    expect(screen.getByText("Ticket issu de la conversation")).toBeInTheDocument();
+    expect(screen.queryByText("Ticket from conversation")).not.toBeInTheDocument();
+    expect(screen.getByText("Mes e-mails partent en spam.")).toBeInTheDocument();
+    expect(screen.getByText("Nous vérifions votre domaine.")).toBeInTheDocument();
+    expect(screen.getByText("Merci beaucoup.")).toBeInTheDocument();
+    expect(screen.queryByText("Internal debug note")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Ticket résolu : L'enregistrement SPF manquait, corrigé.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Résolution :")).toBeInTheDocument();
+    expect(screen.getByText("L'enregistrement SPF manquait, corrigé.")).toBeInTheDocument();
+  });
+
+  it("uses detected ticket visitorLanguage in the tickets list when browser language is English (#386)", () => {
+    render(
+      <WidgetLanguageProvider language="en">
+        <TicketsList
+          tickets={[
+            {
+              _id: "ticket-2" as Id<"tickets">,
+              subject: "Ticket from conversation",
+              defaultSubject: true,
+              visitorLanguage: "fr",
+              status: "resolved",
+              createdAt: Date.now(),
+            },
+          ]}
+          onSelectTicket={vi.fn()}
+        />
+      </WidgetLanguageProvider>
+    );
+
+    expect(screen.getByText("Ticket issu de la conversation")).toBeInTheDocument();
+    expect(screen.queryByText("Ticket from conversation")).not.toBeInTheDocument();
+  });
 });

@@ -1,13 +1,15 @@
 import type { Id } from "@answel/convex/dataModel";
+import { toWidgetLanguage } from "@answel/types";
 import { Ticket } from "../icons";
 import { formatTime } from "../utils/format";
 import { getTicketStatusLabel } from "../utils/ticketStatus";
-import { useT, useWidgetLanguage } from "../i18n";
+import { translate, useT, useWidgetLanguage } from "../i18n";
 
 interface TicketItem {
   _id: Id<"tickets">;
   subject: string;
   defaultSubject?: boolean;
+  visitorLanguage?: string;
   status: string;
   createdAt: number;
 }
@@ -34,7 +36,12 @@ export function TicketsList({ tickets, onSelectTicket }: TicketsListProps) {
             </div>
             <div className="answel-ticket-content">
               <span className="answel-ticket-subject">
-                {ticket.defaultSubject ? t("ticket.defaultSubject") : ticket.subject}
+                {ticket.defaultSubject
+                  ? translate(
+                      toWidgetLanguage(ticket.visitorLanguage) ?? language,
+                      "ticket.defaultSubject"
+                    )
+                  : ticket.subject}
               </span>
               <div className="answel-ticket-meta">
                 <span className={`answel-ticket-status answel-ticket-status-${ticket.status}`}>

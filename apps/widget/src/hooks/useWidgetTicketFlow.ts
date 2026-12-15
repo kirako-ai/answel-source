@@ -43,6 +43,7 @@ type VisitorTicketRecord = {
   _id: Id<"tickets">;
   subject: string;
   defaultSubject?: boolean;
+  visitorLanguage?: string;
   status: string;
   createdAt: number;
   attachments?: SupportAttachmentDescriptor[];
@@ -52,6 +53,7 @@ type TicketDetailRecord = {
   _id: Id<"tickets">;
   subject: string;
   defaultSubject?: boolean;
+  visitorLanguage?: string;
   status: string;
   description?: string;
   resolutionSummary?: string;
@@ -164,11 +166,11 @@ export function useWidgetTicketFlow({
 
   const selectedTicket = useWidgetQuery(
     ticketGetQueryRef,
-    selectedTicketId
+    isValidIdFormat && selectedTicketId && visitorId && sessionToken
       ? {
           id: selectedTicketId,
-          visitorId: visitorId ?? undefined,
-          sessionToken: sessionToken ?? undefined,
+          visitorId,
+          sessionToken,
         }
       : "skip"
   ) as TicketDetailRecord | null | undefined;

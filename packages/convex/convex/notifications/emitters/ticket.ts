@@ -15,19 +15,25 @@ import { ticketCommentContentForVisitor } from "../../lib/messageTranslation";
 import { getShallowRunAfter, routeEventRef } from "../functionRefs";
 
 /**
- * Language of the fixed notification texts: the visitor's widget language (#22),
- * otherwise the language detected in their messages, otherwise English.
+ * Language of the fixed notification texts: the language detected in the visitor's messages
+ * (on the ticket or the conversation it came from), otherwise their widget language (#22),
+ * otherwise English.
  */
 async function languageForVisitor(
   ctx: Pick<MutationCtx, "db">,
   ticket: Doc<"tickets">
 ): Promise<WidgetLanguage> {
+  let detectedLanguage = ticket.visitorLanguage;
+  if (!detectedLanguage && ticket.conversationId) {
+    const conversation = (await ctx.db.get(ticket.conversationId)) as Doc<"conversations"> | null;
+    detectedLanguage = conversation?.visitorLanguage;
+  }
   const visitor = ticket.visitorId
     ? ((await ctx.db.get(ticket.visitorId)) as Doc<"visitors"> | null)
     : null;
   return (
+    toWidgetLanguage(detectedLanguage) ??
     toWidgetLanguage(visitor?.language) ??
-    toWidgetLanguage(ticket.visitorLanguage) ??
     DEFAULT_WIDGET_LANGUAGE
   );
 }
@@ -83,6 +89,7 @@ export const notifyTicketStatusChanged = internalMutation({
     if (!ticket || !ticket.visitorId) return;
 
     const language = await languageForVisitor(ctx, ticket);
+    const subject = ticketSubjectForVisitor(ticket, language);
     const runAfter = getShallowRunAfter(ctx);
     await runAfter(0, routeEventRef, {
       eventType: "ticket_status_changed",
@@ -93,7 +100,7 @@ export const notifyTicketStatusChanged = internalMutation({
       actorUserId: args.actorUserId,
       ticketId: args.ticketId,
       title: ticketUpdateNotificationTitle(language),
-      body: `Your ticket "${ticket.subject}" moved to ${args.newStatus.replaceAll("_", " ")}.`,
+      body: `Your ticket "${subject}" moved to ${args.newStatus.replaceAll("_", " ")}.`,
       data: {
         ticketId: args.ticketId,
         type: "ticket_status_changed",
