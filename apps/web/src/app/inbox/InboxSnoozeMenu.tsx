@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Button,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -76,6 +77,8 @@ interface InboxSnoozeMenuProps {
   /** `label` is the human wake-up time, e.g. "Tomorrow 09:00" */
   onSnooze: (until: number, label: string) => void;
   onUnsnooze: () => void;
+  /** Icon-only trigger for a narrow header; the label stays for screen readers. */
+  iconOnly?: boolean;
 }
 
 export function InboxSnoozeMenu({
@@ -83,6 +86,7 @@ export function InboxSnoozeMenu({
   isUpdating = false,
   onSnooze,
   onUnsnooze,
+  iconOnly = false,
 }: InboxSnoozeMenuProps): React.JSX.Element {
   // Targets are computed when the menu opens, so the hints are never stale
   const [now, setNow] = useState(() => new Date());
@@ -99,14 +103,16 @@ export function InboxSnoozeMenu({
         <Button
           variant="outline"
           size="sm"
-          className="rounded-full"
+          className={cn("h-8 shrink-0 whitespace-nowrap rounded-full", iconOnly && "w-8 px-0")}
           disabled={isUpdating}
           data-testid="inbox-snooze-trigger"
           title="Snooze conversation"
           aria-label="Snooze conversation"
         >
-          <Clock className="mr-1 h-4 w-4" />
-          {isSnoozed ? "Snoozed" : "Snooze"}
+          <Clock className={cn("h-4 w-4", !iconOnly && "mr-1")} />
+          <span className={iconOnly ? "sr-only" : undefined}>
+            {isSnoozed ? "Snoozed" : "Snooze"}
+          </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[220px]">

@@ -117,7 +117,7 @@ export function SharedComposer({
 
   const tabClass = (active: boolean, noteTab = false) =>
     cn(
-      "rounded-full border px-3 py-1 text-[13px] font-medium transition-colors",
+      "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-medium transition-colors",
       active
         ? noteTab
           ? "border-status-snoozed/50 bg-status-snoozed/10 text-status-snoozed"
@@ -137,8 +137,8 @@ export function SharedComposer({
         className
       )}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border/70 px-3 py-2">
-        <div className="flex items-center gap-1" role="tablist" aria-label="Composer mode">
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
+        <div className="flex shrink-0 items-center gap-1" role="tablist" aria-label="Composer mode">
           <button
             type="button"
             role="tab"
@@ -160,7 +160,9 @@ export function SharedComposer({
             Internal Note
           </button>
         </div>
-        {topRight ? <div className="flex items-center gap-2">{topRight}</div> : null}
+        {topRight ? (
+          <div className="flex min-w-0 items-center justify-end gap-1">{topRight}</div>
+        ) : null}
       </div>
 
       <div className="relative px-2 pt-2">

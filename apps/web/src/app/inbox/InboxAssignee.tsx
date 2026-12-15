@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Button } from "@answel/ui";
+import { Button, cn } from "@answel/ui";
 import { Check, ChevronDown, UserRound, UserX } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import type { InboxAssignee, InboxWorkspaceMember } from "./inboxRenderTypes";
@@ -60,6 +60,8 @@ interface InboxAssigneePickerProps {
   isAssigning: boolean;
   onOpenChange: (open: boolean) => void;
   onAssign: (agentId: Id<"users"> | null) => void;
+  /** False shows only the avatar (narrow header); the name stays for screen readers. */
+  showName?: boolean;
 }
 
 /** Assign the open conversation to a teammate, to yourself, or to no one (#180). */
@@ -71,6 +73,7 @@ export function InboxAssigneePicker({
   isAssigning,
   onOpenChange,
   onAssign,
+  showName = true,
 }: InboxAssigneePickerProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -107,20 +110,26 @@ export function InboxAssigneePicker({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         data-testid="inbox-assignee-button"
-        title="Assign conversation (I assigns it to you)"
+        title={`${assignee ? `Assigned to ${getAssigneeName(assignee)}` : "Unassigned"}. Assign conversation (I assigns it to you)`}
+        className={cn("h-8 shrink-0 whitespace-nowrap", !showName && "w-8 px-0")}
       >
         {assignee ? (
           <>
-            <AssigneeAvatar assignee={assignee} className="mr-1.5 h-5 w-5 text-[9px]" />
-            <span className="max-w-[140px] truncate">{getAssigneeName(assignee)}</span>
+            <AssigneeAvatar
+              assignee={assignee}
+              className={cn("h-5 w-5 text-[9px]", showName && "mr-1.5")}
+            />
+            <span className={showName ? "max-w-[120px] truncate" : "sr-only"}>
+              {getAssigneeName(assignee)}
+            </span>
           </>
         ) : (
           <>
-            <UserRound className="mr-1 h-4 w-4" />
-            Unassigned
+            <UserRound className={cn("h-4 w-4", showName && "mr-1")} />
+            <span className={showName ? undefined : "sr-only"}>Unassigned</span>
           </>
         )}
-        <ChevronDown className="ml-1 h-3.5 w-3.5 opacity-60" />
+        {showName ? <ChevronDown className="ml-1 h-3.5 w-3.5 opacity-60" /> : null}
       </Button>
       {isOpen && (
         <div

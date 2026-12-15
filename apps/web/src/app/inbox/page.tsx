@@ -1050,7 +1050,7 @@ function InboxContent(): React.JSX.Element | null {
         <MentionsEmptyState title="Mentions" description={MENTIONS_EMPTY_DESCRIPTION} />
       ) : (
         <div
-          className="grid flex-1 min-h-0 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]"
+          className="grid flex-1 min-h-0 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)] 2xl:grid-cols-[380px_minmax(0,1fr)]"
           data-testid={view === "mentions" ? "inbox-mentions-view" : "inbox-layout-grid"}
         >
           {showConversationListPane && (

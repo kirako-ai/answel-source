@@ -1,7 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Alert, Badge, Button, Card, cn, toast, type BadgeDotColor } from "@answel/ui";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  cn,
+  toast,
+  type BadgeDotColor,
+} from "@answel/ui";
 import {
   SUPPORT_ATTACHMENT_ACCEPT,
   formatSupportAttachmentSize,
@@ -24,6 +36,8 @@ import {
   MessageSquare,
   MessageSquareText,
   Monitor,
+  MoreHorizontal,
+  PanelRight,
   Paperclip,
   RotateCcw,
   ShieldAlert,
@@ -47,6 +61,14 @@ import {
   getSlashTrigger,
 } from "./InboxSlashSnippetMenu";
 import { InboxSnoozeMenu, formatSnoozeUntil } from "./InboxSnoozeMenu";
+import {
+  INBOX_LAST_THREAD_STEP,
+  INBOX_MIN_IDENTITY_WIDTH,
+  INBOX_THREAD_STEPS,
+  getInboxThreadLayout,
+  useContactPanelPreference,
+  useElementWidth,
+} from "./inboxThreadLayout";
 import { MentionPicker, mentionFieldProps } from "@/components/mentions/MentionPicker";
 import { MentionText } from "@/components/mentions/MentionText";
 import type { MentionPickerState } from "@/components/mentions/useMentionAutocomplete";
@@ -226,7 +248,10 @@ function readAttributeChips(
       if (!text) return [];
       return [{ key, value: text }];
     })
-    .sort((left, right) => attributeRank(left.key) - attributeRank(right.key) || left.key.localeCompare(right.key))
+    .sort(
+      (left, right) =>
+        attributeRank(left.key) - attributeRank(right.key) || left.key.localeCompare(right.key)
+    )
     .slice(0, 6);
 }
 
@@ -365,7 +390,9 @@ function VisitorContextPanel({
               ) : null}
               {details.browser ? <ContextChip icon={Compass}>{details.browser}</ContextChip> : null}
               {details.os ? (
-                <ContextChip icon={details.isMobile ? Smartphone : Monitor}>{details.os}</ContextChip>
+                <ContextChip icon={details.isMobile ? Smartphone : Monitor}>
+                  {details.os}
+                </ContextChip>
               ) : null}
             </div>
           ) : null}
@@ -442,7 +469,6 @@ export function InboxThreadPane({
   allSnippets,
   knowledgeResults,
   recentContent,
-  activeCompactPanel,
   aiReviewPanelOpen,
   suggestionsPanelOpen,
   isSidecarEnabled,
@@ -577,10 +603,17 @@ export function InboxThreadPane({
     event.target.value = "";
   };
 
+  const knowledgeActionClass = "h-7 whitespace-nowrap rounded-full px-2.5 text-xs";
+
   const renderKnowledgeActions = (item: InboxKnowledgeItem) => {
     if (item.type === "snippet") {
       return (
-        <Button size="sm" variant="outline" onClick={() => onInsertKnowledgeContent(item)}>
+        <Button
+          size="sm"
+          variant="outline"
+          className={knowledgeActionClass}
+          onClick={() => onInsertKnowledgeContent(item)}
+        >
           Insert
         </Button>
       );
@@ -592,12 +625,18 @@ export function InboxThreadPane({
           <Button
             size="sm"
             variant="outline"
+            className={knowledgeActionClass}
             onClick={() => onInsertKnowledgeContent(item, "link")}
           >
             <Link className="mr-1 h-3.5 w-3.5" />
             Insert Link
           </Button>
-          <Button size="sm" variant="outline" onClick={() => onInsertKnowledgeContent(item)}>
+          <Button
+            size="sm"
+            variant="outline"
+            className={knowledgeActionClass}
+            onClick={() => onInsertKnowledgeContent(item)}
+          >
             Insert Content
           </Button>
         </div>
@@ -605,7 +644,12 @@ export function InboxThreadPane({
     }
 
     return (
-      <Button size="sm" variant="outline" onClick={() => onInsertKnowledgeContent(item)}>
+      <Button
+        size="sm"
+        variant="outline"
+        className={knowledgeActionClass}
+        onClick={() => onInsertKnowledgeContent(item)}
+      >
         Insert Content
       </Button>
     );
@@ -614,14 +658,14 @@ export function InboxThreadPane({
   const renderKnowledgeItem = (item: InboxKnowledgeItem) => (
     <div
       key={`${item.type}-${item.id}`}
-      className="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-3"
+      className="flex items-start gap-3 rounded-lg border border-border/70 px-3 py-2.5"
     >
-      <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gray-50">
+      <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-surface-2">
         {getContentTypeIcon(item.type)}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="truncate font-medium text-gray-900">{item.title}</p>
+        <div className="flex items-start gap-2">
+          <p className="line-clamp-2 min-w-0 text-sm font-medium text-foreground">{item.title}</p>
           <span
             className={`inline-flex flex-shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${getContentTypeBadgeClass(
               item.type
@@ -630,7 +674,9 @@ export function InboxThreadPane({
             {getContentTypeLabel(item.type)}
           </span>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">{getKnowledgePreview(item)}</p>
+        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+          {getKnowledgePreview(item)}
+        </p>
         {item.tags && item.tags.length > 0 ? (
           <div className="mt-2 flex flex-wrap gap-1">
             {item.tags.slice(0, 3).map((tag) => (
@@ -644,9 +690,71 @@ export function InboxThreadPane({
           </div>
         ) : null}
       </div>
-      <div className="flex flex-shrink-0 items-center gap-2">{renderKnowledgeActions(item)}</div>
+      <div className="flex flex-shrink-0 items-center gap-2 whitespace-nowrap">
+        {renderKnowledgeActions(item)}
+      </div>
     </div>
   );
+
+  const hasContactPanel = Boolean(visitorDetails) || visitorHistory.length > 0;
+  const [setPaneNode, paneWidth] = useElementWidth<HTMLDivElement>();
+  const [contactPanelPreferred, setContactPanelPreferred] = useContactPanelPreference();
+  const [isContactOverlayOpen, setIsContactOverlayOpen] = useState(false);
+  const layout = getInboxThreadLayout({
+    paneWidth,
+    isCompactViewport,
+    contactPanelPreferred: contactPanelPreferred && hasContactPanel,
+  });
+  // Step down while the contact name and status are squeezed by the actions
+  const identityRef = useRef<HTMLDivElement | null>(null);
+  const [stepShift, setStepShift] = useState(0);
+  const measureKeyRef = useRef<string | null>(null);
+  const step = Math.min(layout.baseStep + stepShift, INBOX_LAST_THREAD_STEP);
+  const { density, showAssigneeName } = INBOX_THREAD_STEPS[step]!;
+  const measureKey = `${paneWidth}|${selectedConversationId}|${selectedConversation?.status}|${isSidecarEnabled}`;
+  useLayoutEffect(() => {
+    if (measureKeyRef.current !== measureKey) {
+      measureKeyRef.current = measureKey;
+      if (stepShift !== 0) {
+        setStepShift(0);
+        return;
+      }
+    }
+    const identity = identityRef.current;
+    if (
+      paneWidth !== null &&
+      identity &&
+      step < INBOX_LAST_THREAD_STEP &&
+      identity.clientWidth < INBOX_MIN_IDENTITY_WIDTH
+    ) {
+      setStepShift((shift) => shift + 1);
+    }
+  }, [measureKey, paneWidth, step, stepShift]);
+  const iconOnly = density !== "full";
+  const isNarrow = density === "narrow";
+  // Secondary actions go into the "..." menu; in "tight" the panel toggles too
+  const usesMoreMenu = density === "tight" || isNarrow;
+  const panelTogglesInMenu = density === "tight";
+  const isContactInline = layout.contactPanelMode === "inline";
+  const isContactPanelShown = isContactInline ? contactPanelPreferred : isContactOverlayOpen;
+  const toggleContactPanel = () => {
+    if (isContactInline) {
+      setContactPanelPreferred(!contactPanelPreferred);
+    } else {
+      setIsContactOverlayOpen((open) => !open);
+    }
+  };
+  const closeContactOverlay = () => setIsContactOverlayOpen(false);
+  // The drawer belongs to one conversation and to the narrow layout
+  useEffect(() => {
+    setIsContactOverlayOpen(false);
+  }, [selectedConversationId, isContactInline]);
+  const actionButtonClass = cn(
+    "h-8 shrink-0 whitespace-nowrap rounded-full",
+    iconOnly && "w-8 px-0"
+  );
+  const actionIconClass = cn("h-4 w-4", !iconOnly && "mr-1");
+  const actionLabelClass = iconOnly ? "sr-only" : undefined;
 
   return (
     <Card
@@ -654,421 +762,514 @@ export function InboxThreadPane({
       data-testid="inbox-primary-thread-pane"
     >
       {selectedConversationId ? (
-        <div className="flex min-h-0 min-w-0 flex-1">
+        <div
+          ref={setPaneNode}
+          className="relative flex min-h-0 min-w-0 flex-1"
+          data-density={density}
+          data-contact-panel={layout.contactPanelMode}
+        >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="space-y-3 border-b border-border/70 bg-surface/50 px-5 py-3 backdrop-blur">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                {isCompactViewport && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={onBackToList}
-                    data-testid="inbox-back-to-list"
-                    title="Back to conversations"
-                  >
-                    <ArrowLeft className="h-4 w-4 mr-1" />
-                    Back
-                  </Button>
-                )}
-                <h2 className="text-base font-medium truncate">
-                  {selectedConversation
-                    ? getConversationIdentityLabel(selectedConversation)
-                    : "Loading conversation..."}
-                </h2>
-                {selectedConversation?.status && (
-                  <Badge
-                    variant="status"
-                    dotColor={statusDotColor(selectedConversation.status)}
-                    className="rounded-full"
-                    data-testid="inbox-thread-status"
-                  >
-                    {selectedConversation.status}
-                  </Badge>
-                )}
-                {selectedConversation?.status === "snoozed" && selectedConversation.snoozedUntil ? (
-                  <span
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-snoozed/40 bg-status-snoozed/10 px-2 py-0.5 font-mono text-[11px] leading-none text-status-snoozed"
-                    title={new Date(selectedConversation.snoozedUntil).toLocaleString()}
-                    data-testid="inbox-thread-snoozed-until"
-                  >
-                    <Clock className="h-3 w-3" aria-hidden="true" />
-                    Reopens {formatSnoozeUntil(new Date(selectedConversation.snoozedUntil), new Date())}
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <InboxAssigneePicker
-                  assignee={selectedConversation?.assignee ?? null}
-                  members={members}
-                  currentUserId={currentUserId}
-                  isOpen={isAssigneePickerOpen}
-                  isAssigning={isAssigning}
-                  onOpenChange={onAssigneePickerOpenChange}
-                  onAssign={onAssign}
-                />
-                {onSnooze && selectedConversation && !isResolved ? (
-                  <InboxSnoozeMenu
-                    isSnoozed={selectedConversation.status === "snoozed"}
-                    isUpdating={isUpdatingStatus}
-                    onSnooze={onSnooze}
-                    onUnsnooze={onUnsnooze}
-                  />
-                ) : null}
-                <Button
-                  variant="inverse"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={onResolveConversation}
-                  disabled={isResolving || isResolved}
-                  data-testid="inbox-resolve-button"
-                  title="Resolve conversation (E)"
-                >
-                  {/* The status turns closed optimistically: resolving means closed and pending */}
-                  {isResolving && isResolved ? "Resolving..." : "Resolve"}
-                </Button>
-                {isResolved && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full"
-                    onClick={onResolveConversation}
-                    disabled={isResolving}
-                    data-testid="inbox-reopen-button"
-                    title="Reopen conversation (E)"
-                  >
-                    <RotateCcw className="h-4 w-4 mr-1" />
-                    Reopen
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={onConvertToTicket}
-                  disabled={isConvertingTicket}
-                  data-testid="inbox-convert-ticket-button"
-                  title="Convert to Ticket"
-                >
-                  <Ticket className="h-4 w-4 mr-1" />
-                  {isConvertingTicket ? "Creating..." : "Create Ticket"}
-                </Button>
-                {selectedConversation?.visitorId ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full"
-                    onClick={onOpenVisitorProfile}
-                    data-testid="inbox-open-visitor-profile"
-                    title="View contact profile"
-                  >
-                    <ArrowUpRight className="h-4 w-4 mr-1" />
-                    View contact
-                  </Button>
-                ) : null}
-                {!isCompactViewport && (
-                  <Button
-                    variant={aiReviewPanelOpen ? "inverse" : "outline"}
-                    size="sm"
-                    className="rounded-full"
-                    onClick={onToggleAiReview}
-                    data-testid="inbox-open-ai-review"
-                  >
-                    <Bot className="h-4 w-4 mr-1" />
-                    AI review
-                  </Button>
-                )}
-                {!isCompactViewport && isSidecarEnabled && (
-                  <Button
-                    variant={suggestionsPanelOpen ? "inverse" : "outline"}
-                    size="sm"
-                    className="rounded-full"
-                    onClick={onToggleSuggestions}
-                    data-testid="inbox-open-suggestions"
-                  >
-                    <MessageSquareText className="h-4 w-4 mr-1" />
-                    Suggestions
-                    <span
-                      className={`ml-2 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1 text-xs ${
-                        suggestionsPanelOpen
-                          ? "bg-background/20 text-background"
-                          : "bg-primary/10 text-primary"
-                      }`}
-                    >
-                      {isSuggestionsCountLoading ? "…" : suggestionsCount}
-                    </span>
-                  </Button>
-                )}
-              </div>
-            </div>
-            {selectedConversation?.aiWorkflow?.state === "handoff" && (
-              <div
-                className="inline-flex items-center gap-2 rounded-full border border-dashed border-border-strong px-2.5 py-1 font-mono text-[11px] text-muted-foreground"
-                data-testid="inbox-handoff-context-banner"
-              >
-                <Bot className="h-3 w-3" />
-                <span className="font-medium">AI handoff</span>
-                <span className="truncate">
-                  {getHandoffReasonLabel(selectedConversation.aiWorkflow.handoffReason)}
-                </span>
-              </div>
-            )}
-            {isCompactViewport && (
-              <div className="flex items-center gap-2" data-testid="inbox-compact-aux-actions">
-                <Button
-                  variant={activeCompactPanel === "ai-review" ? "inverse" : "outline"}
-                  size="sm"
-                  className="rounded-full"
-                  onClick={onToggleAiReview}
-                  data-testid="inbox-open-ai-review"
-                >
-                  <Bot className="h-4 w-4 mr-1" />
-                  AI review
-                </Button>
-                {isSidecarEnabled && (
-                  <Button
-                    variant={activeCompactPanel === "suggestions" ? "inverse" : "outline"}
-                    size="sm"
-                    className="rounded-full"
-                    onClick={onToggleSuggestions}
-                    data-testid="inbox-open-suggestions"
-                  >
-                    <MessageSquareText className="h-4 w-4 mr-1" />
-                    Suggestions
-                    <span
-                      className={`ml-2 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1 text-xs ${
-                        activeCompactPanel === "suggestions"
-                          ? "bg-background/20 text-background"
-                          : "bg-primary/10 text-primary"
-                      }`}
-                    >
-                      {isSuggestionsCountLoading ? "…" : suggestionsCount}
-                    </span>
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {isCompactViewport ? (
-            <VisitorContextPanel
-              details={visitorDetails}
-              history={visitorHistory}
-              onSelectHistory={onSelectVisitorHistory}
-              className="border-b border-border/70 bg-surface/30 px-5 py-3"
-            />
-          ) : null}
-
-          {workflowError && (
-            <Alert
-              variant="destructive"
-              className="rounded-none border-x-0 border-t-0 py-2"
-              data-testid="inbox-workflow-error"
+            <div
+              className={cn(
+                "space-y-2 border-b border-border/70 bg-surface/50 py-3 backdrop-blur",
+                usesMoreMenu ? "px-3" : "px-5"
+              )}
+              data-testid="inbox-thread-header"
             >
-              <AlertCircle />
-              <div>{workflowError}</div>
-            </Alert>
-          )}
+              <div
+                className={cn(
+                  "flex gap-2",
+                  isNarrow ? "flex-col" : "items-center justify-between gap-3"
+                )}
+              >
+                <div ref={identityRef} className="flex min-w-0 flex-1 items-center gap-2">
+                  {isCompactViewport && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-2 w-9 shrink-0 px-0"
+                      onClick={onBackToList}
+                      data-testid="inbox-back-to-list"
+                      title="Back to conversations"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      <span className="sr-only">Back</span>
+                    </Button>
+                  )}
+                  <h2 className="min-w-0 truncate text-base font-medium">
+                    {selectedConversation
+                      ? getConversationIdentityLabel(selectedConversation)
+                      : "Loading conversation..."}
+                  </h2>
+                  {selectedConversation?.status && (
+                    <Badge
+                      variant="status"
+                      dotColor={statusDotColor(selectedConversation.status)}
+                      className="shrink-0 rounded-full"
+                      data-testid="inbox-thread-status"
+                    >
+                      {selectedConversation.status}
+                    </Badge>
+                  )}
+                  {selectedConversation?.status === "snoozed" &&
+                  selectedConversation.snoozedUntil ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-status-snoozed/40 bg-status-snoozed/10 px-2 py-0.5 font-mono text-[11px] leading-none text-status-snoozed"
+                      title={new Date(selectedConversation.snoozedUntil).toLocaleString()}
+                      data-testid="inbox-thread-snoozed-until"
+                    >
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {iconOnly ? "" : "Reopens "}
+                      {formatSnoozeUntil(new Date(selectedConversation.snoozedUntil), new Date())}
+                    </span>
+                  ) : null}
+                </div>
+                <div
+                  className={cn("flex shrink-0 items-center", iconOnly ? "gap-1" : "gap-1.5")}
+                  data-testid="inbox-thread-actions"
+                >
+                  <InboxAssigneePicker
+                    assignee={selectedConversation?.assignee ?? null}
+                    members={members}
+                    currentUserId={currentUserId}
+                    isOpen={isAssigneePickerOpen}
+                    isAssigning={isAssigning}
+                    onOpenChange={onAssigneePickerOpenChange}
+                    onAssign={onAssign}
+                    showName={showAssigneeName}
+                  />
+                  {onSnooze && selectedConversation && !isResolved ? (
+                    <InboxSnoozeMenu
+                      isSnoozed={selectedConversation.status === "snoozed"}
+                      isUpdating={isUpdatingStatus}
+                      onSnooze={onSnooze}
+                      onUnsnooze={onUnsnooze}
+                      iconOnly={iconOnly}
+                    />
+                  ) : null}
+                  <Button
+                    variant="inverse"
+                    size="sm"
+                    className={cn(
+                      "h-8 shrink-0 whitespace-nowrap rounded-full",
+                      isNarrow && "order-last ml-auto"
+                    )}
+                    onClick={onResolveConversation}
+                    disabled={isResolving || isResolved}
+                    data-testid="inbox-resolve-button"
+                    title="Resolve conversation (E)"
+                  >
+                    {/* The status turns closed optimistically: resolving means closed and pending */}
+                    {isResolving && isResolved ? "Resolving..." : "Resolve"}
+                  </Button>
+                  {isResolved && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={cn(
+                        "h-8 shrink-0 whitespace-nowrap rounded-full",
+                        isNarrow && "order-last"
+                      )}
+                      onClick={onResolveConversation}
+                      disabled={isResolving}
+                      data-testid="inbox-reopen-button"
+                      title="Reopen conversation (E)"
+                    >
+                      <RotateCcw className="mr-1 h-4 w-4" />
+                      Reopen
+                    </Button>
+                  )}
+                  {!usesMoreMenu ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={actionButtonClass}
+                      onClick={onConvertToTicket}
+                      disabled={isConvertingTicket}
+                      data-testid="inbox-convert-ticket-button"
+                      title="Convert to Ticket"
+                    >
+                      <Ticket className={actionIconClass} />
+                      <span className={actionLabelClass}>
+                        {isConvertingTicket ? "Creating..." : "Create Ticket"}
+                      </span>
+                    </Button>
+                  ) : null}
+                  {!usesMoreMenu && selectedConversation?.visitorId ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={actionButtonClass}
+                      onClick={onOpenVisitorProfile}
+                      data-testid="inbox-open-visitor-profile"
+                      title="View contact profile"
+                    >
+                      <ArrowUpRight className={actionIconClass} />
+                      <span className={actionLabelClass}>View contact</span>
+                    </Button>
+                  ) : null}
+                  {!usesMoreMenu ? (
+                    <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+                  ) : null}
+                  {!panelTogglesInMenu ? (
+                    <Button
+                      variant={aiReviewPanelOpen ? "inverse" : "outline"}
+                      size="sm"
+                      className={actionButtonClass}
+                      onClick={onToggleAiReview}
+                      data-testid="inbox-open-ai-review"
+                      title="AI review"
+                      aria-pressed={aiReviewPanelOpen}
+                    >
+                      <Bot className={actionIconClass} />
+                      <span className={actionLabelClass}>AI review</span>
+                    </Button>
+                  ) : null}
+                  {isSidecarEnabled && !panelTogglesInMenu && (
+                    <Button
+                      variant={suggestionsPanelOpen ? "inverse" : "outline"}
+                      size="sm"
+                      className={cn(actionButtonClass, iconOnly && "relative")}
+                      onClick={onToggleSuggestions}
+                      data-testid="inbox-open-suggestions"
+                      title="Suggestions"
+                      aria-pressed={suggestionsPanelOpen}
+                    >
+                      <MessageSquareText className={actionIconClass} />
+                      <span className={actionLabelClass}>Suggestions</span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center justify-center rounded-full",
+                          iconOnly
+                            ? "absolute -right-1 -top-1 h-4 min-w-[1rem] bg-primary px-1 font-mono text-[10px] leading-none text-primary-foreground"
+                            : cn(
+                                "ml-2 h-5 min-w-[1.25rem] px-1 text-xs",
+                                suggestionsPanelOpen
+                                  ? "bg-background/20 text-background"
+                                  : "bg-primary/10 text-primary"
+                              )
+                        )}
+                      >
+                        {isSuggestionsCountLoading ? "…" : suggestionsCount}
+                      </span>
+                    </Button>
+                  )}
+                  {!usesMoreMenu && hasContactPanel ? (
+                    <Button
+                      variant={isContactPanelShown ? "secondary" : "ghost"}
+                      size="sm"
+                      className="h-8 w-8 shrink-0 rounded-full px-0"
+                      onClick={toggleContactPanel}
+                      data-testid="inbox-toggle-contact-panel"
+                      title={isContactPanelShown ? "Hide contact details" : "Show contact details"}
+                      aria-pressed={isContactPanelShown}
+                    >
+                      <PanelRight className="h-4 w-4" />
+                      <span className="sr-only">Contact details</span>
+                    </Button>
+                  ) : null}
+                  {usesMoreMenu ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 shrink-0 rounded-full px-0"
+                          data-testid="inbox-thread-more-actions"
+                          title="More actions"
+                          aria-label="More actions"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="min-w-[200px]">
+                        {panelTogglesInMenu ? (
+                          <DropdownMenuItem
+                            onSelect={onToggleAiReview}
+                            data-testid="inbox-open-ai-review"
+                          >
+                            <Bot />
+                            {aiReviewPanelOpen ? "Hide AI review" : "AI review"}
+                          </DropdownMenuItem>
+                        ) : null}
+                        {panelTogglesInMenu && isSidecarEnabled ? (
+                          <DropdownMenuItem
+                            onSelect={onToggleSuggestions}
+                            data-testid="inbox-open-suggestions"
+                          >
+                            <MessageSquareText />
+                            <span className="flex-1">
+                              {suggestionsPanelOpen ? "Hide suggestions" : "Suggestions"}
+                            </span>
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              {isSuggestionsCountLoading ? "…" : suggestionsCount}
+                            </span>
+                          </DropdownMenuItem>
+                        ) : null}
+                        {hasContactPanel ? (
+                          <DropdownMenuItem
+                            onSelect={toggleContactPanel}
+                            data-testid="inbox-toggle-contact-panel"
+                          >
+                            <PanelRight />
+                            {isContactPanelShown ? "Hide contact details" : "Contact details"}
+                          </DropdownMenuItem>
+                        ) : null}
+                        {selectedConversation?.visitorId ? (
+                          <DropdownMenuItem
+                            onSelect={onOpenVisitorProfile}
+                            data-testid="inbox-open-visitor-profile"
+                          >
+                            <ArrowUpRight />
+                            View contact
+                          </DropdownMenuItem>
+                        ) : null}
+                        <DropdownMenuItem
+                          onSelect={onConvertToTicket}
+                          disabled={isConvertingTicket}
+                          data-testid="inbox-convert-ticket-button"
+                        >
+                          <Ticket />
+                          {isConvertingTicket ? "Creating..." : "Create Ticket"}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : null}
+                </div>
+              </div>
+              {selectedConversation?.aiWorkflow?.state === "handoff" && (
+                <div
+                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-dashed border-border-strong px-2.5 py-1 font-mono text-[11px] text-muted-foreground"
+                  data-testid="inbox-handoff-context-banner"
+                >
+                  <Bot className="h-3 w-3 shrink-0" />
+                  <span className="shrink-0 font-medium">AI handoff</span>
+                  <span className="truncate">
+                    {getHandoffReasonLabel(selectedConversation.aiWorkflow.handoffReason)}
+                  </span>
+                </div>
+              )}
+            </div>
 
-          {selectedConversation?.visitor?.identityVerified === false && (
-            <Alert variant="warning" className="rounded-none border-x-0 border-t-0 py-2">
-              <ShieldAlert />
-              <div>
-                <strong>Unverified user:</strong> This visitor&apos;s identity has not been
-                verified. Messages may be from an impersonator.
-              </div>
-            </Alert>
-          )}
+            {workflowError && (
+              <Alert
+                variant="destructive"
+                className="rounded-none border-x-0 border-t-0 py-2"
+                data-testid="inbox-workflow-error"
+              >
+                <AlertCircle />
+                <div>{workflowError}</div>
+              </Alert>
+            )}
 
-          <div
-            className="flex-1 overflow-y-auto px-5 py-6 space-y-4"
-            data-testid="inbox-message-list"
-          >
-            {messages === undefined ? (
-              <div className="text-sm text-muted-foreground" data-testid="inbox-messages-loading">
-                Loading conversation...
-              </div>
-            ) : threadItems.length === 0 ? (
-              <div className="text-sm text-muted-foreground" data-testid="inbox-messages-empty">
-                No messages yet
-              </div>
-            ) : (
-              threadItems.map((item) => {
-                if (item.kind === "note") {
-                  const { note } = item;
+            {selectedConversation?.visitor?.identityVerified === false && (
+              <Alert variant="warning" className="rounded-none border-x-0 border-t-0 py-2">
+                <ShieldAlert />
+                <div>
+                  <strong>Unverified user:</strong> This visitor&apos;s identity has not been
+                  verified. Messages may be from an impersonator.
+                </div>
+              </Alert>
+            )}
+
+            <div
+              className={cn(
+                "min-h-0 flex-1 space-y-4 overflow-y-auto py-6",
+                usesMoreMenu ? "px-3" : "px-5"
+              )}
+              data-testid="inbox-message-list"
+            >
+              {messages === undefined ? (
+                <div className="text-sm text-muted-foreground" data-testid="inbox-messages-loading">
+                  Loading conversation...
+                </div>
+              ) : threadItems.length === 0 ? (
+                <div className="text-sm text-muted-foreground" data-testid="inbox-messages-empty">
+                  No messages yet
+                </div>
+              ) : (
+                threadItems.map((item) => {
+                  if (item.kind === "note") {
+                    const { note } = item;
+                    return (
+                      <div
+                        key={note._id}
+                        data-testid={`note-item-${note._id}`}
+                        className="ml-auto max-w-[72%] rounded-2xl rounded-br-sm border border-dashed border-status-snoozed/50 bg-status-snoozed/[0.04] px-3.5 py-2.5 text-muted-foreground"
+                      >
+                        <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                          <StickyNote className="h-3 w-3 flex-shrink-0" />
+                          <span className="min-w-0 truncate">
+                            <span className="font-medium">Internal note</span> • {note.authorName} •{" "}
+                            {new Date(note.createdAt).toLocaleTimeString()}
+                          </span>
+                          <span className="flex-1" />
+                          {note.authorId === currentUserId ? (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteNote(note._id)}
+                              className="rounded p-0.5 hover:bg-surface-2 hover:text-foreground"
+                              aria-label="Delete note"
+                              title="Delete note"
+                              data-testid={`note-delete-${note._id}`}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 whitespace-pre-wrap text-sm">
+                          <MentionText
+                            content={note.content}
+                            mentions={note.mentions}
+                            currentUserId={currentUserId}
+                          />
+                        </p>
+                      </div>
+                    );
+                  }
+                  const { message } = item;
                   return (
                     <div
-                      key={note._id}
-                      data-testid={`note-item-${note._id}`}
-                      className="ml-auto max-w-[72%] rounded-2xl rounded-br-sm border border-dashed border-status-snoozed/50 bg-status-snoozed/[0.04] px-3.5 py-2.5 text-muted-foreground"
+                      key={message._id}
+                      id={`message-${message._id}`}
+                      data-testid={`message-item-${message._id}`}
+                      data-highlighted={highlightedMessageId === message._id ? "true" : "false"}
+                      className={`flex ${
+                        message.senderType === "agent" || message.senderType === "bot"
+                          ? "justify-end"
+                          : "justify-start"
+                      }`}
                     >
-                      <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
-                        <StickyNote className="h-3 w-3 flex-shrink-0" />
-                        <span className="min-w-0 truncate">
-                          <span className="font-medium">Internal note</span> • {note.authorName} •{" "}
-                          {new Date(note.createdAt).toLocaleTimeString()}
-                        </span>
-                        <span className="flex-1" />
-                        {note.authorId === currentUserId ? (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteNote(note._id)}
-                            className="rounded p-0.5 hover:bg-surface-2 hover:text-foreground"
-                            aria-label="Delete note"
-                            title="Delete note"
-                            data-testid={`note-delete-${note._id}`}
+                      <div
+                        className={`max-w-[72%] border px-3.5 py-2.5 ${
+                          message.senderType === "bot"
+                            ? "rounded-2xl rounded-br-sm border-status-ai/30 bg-status-ai/[0.06]"
+                            : message.senderType === "agent"
+                              ? "rounded-2xl rounded-br-sm border-border-strong/70 bg-surface"
+                              : "terminal-card rounded-2xl rounded-bl-sm"
+                        } ${highlightedMessageId === message._id ? "ring-2 ring-primary/60 ring-offset-1 ring-offset-background" : ""}`}
+                      >
+                        {message.channel === "email" && message.emailMetadata?.subject && (
+                          <div className="flex items-center gap-1 text-xs opacity-70 mb-1">
+                            <Mail className="h-3 w-3" />
+                            <span className="font-medium">{message.emailMetadata.subject}</span>
+                          </div>
+                        )}
+                        {message.channel === "email" &&
+                          message.senderType === "visitor" &&
+                          message.emailMetadata?.from && (
+                            <div className="text-xs opacity-70 mb-2">
+                              From: {message.emailMetadata.from}
+                            </div>
+                          )}
+                        <InboxMessageText message={message} />
+                        {message.emailMetadata?.attachments &&
+                          message.emailMetadata.attachments.length > 0 && (
+                            <div className="flex items-center gap-1 text-xs opacity-70 mt-2">
+                              <Paperclip className="h-3 w-3" />
+                              <span>{message.emailMetadata.attachments.length} attachment(s)</span>
+                            </div>
+                          )}
+                        {message.attachments && message.attachments.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            {message.attachments.map((attachment) => (
+                              <div
+                                key={attachment._id}
+                                className={`flex items-center justify-between rounded-lg border px-3 py-2 text-sm ${"border-border bg-surface text-foreground"}`}
+                              >
+                                {attachment.url ? (
+                                  <a
+                                    href={attachment.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex min-w-0 flex-1 items-center justify-between gap-3"
+                                  >
+                                    <span className="flex min-w-0 items-center gap-2">
+                                      <Paperclip className="h-3.5 w-3.5 flex-shrink-0" />
+                                      <span className="truncate">{attachment.fileName}</span>
+                                    </span>
+                                    <span className="flex-shrink-0 text-xs opacity-70">
+                                      {formatSupportAttachmentSize(attachment.size)}
+                                    </span>
+                                  </a>
+                                ) : (
+                                  <>
+                                    <span className="flex min-w-0 items-center gap-2">
+                                      <Paperclip className="h-3.5 w-3.5 flex-shrink-0" />
+                                      <span className="truncate">{attachment.fileName}</span>
+                                    </span>
+                                    <span className="ml-3 flex-shrink-0 text-xs opacity-70">
+                                      {formatSupportAttachmentSize(attachment.size)}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                          <span
+                            className={
+                              message.senderType === "bot"
+                                ? "inline-flex items-center gap-1.5 text-status-ai"
+                                : undefined
+                            }
                           >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        ) : null}
+                            {message.senderType === "bot" && (
+                              <span aria-hidden="true" className="glow-dot-ai" />
+                            )}
+                            {message.channel === "email" && (
+                              <Mail className="h-3 w-3 inline mr-1" />
+                            )}
+                            {message.senderType === "bot"
+                              ? "Bot"
+                              : message.senderType === "agent"
+                                ? "You"
+                                : "Contact"}{" "}
+                            • {new Date(message.createdAt).toLocaleTimeString()}
+                          </span>
+                          {message.channel === "email" &&
+                            message.senderType === "agent" &&
+                            message.deliveryStatus && (
+                              <Badge
+                                variant={
+                                  message.deliveryStatus === "sent" ||
+                                  message.deliveryStatus === "delivered"
+                                    ? "open"
+                                    : message.deliveryStatus === "pending"
+                                      ? "snoozed"
+                                      : "destructive"
+                                }
+                                className="px-1.5 py-0 text-[10px]"
+                              >
+                                {message.deliveryStatus}
+                              </Badge>
+                            )}
+                        </div>
                       </div>
-                      <p className="mt-1 whitespace-pre-wrap text-sm">
-                        <MentionText
-                          content={note.content}
-                          mentions={note.mentions}
-                          currentUserId={currentUserId}
-                        />
-                      </p>
                     </div>
                   );
-                }
-                const { message } = item;
-                return (
-                  <div
-                    key={message._id}
-                    id={`message-${message._id}`}
-                    data-testid={`message-item-${message._id}`}
-                    data-highlighted={highlightedMessageId === message._id ? "true" : "false"}
-                    className={`flex ${
-                      message.senderType === "agent" || message.senderType === "bot"
-                        ? "justify-end"
-                        : "justify-start"
-                    }`}
-                  >
-                    <div
-                      className={`max-w-[72%] border px-3.5 py-2.5 ${
-                        message.senderType === "bot"
-                          ? "rounded-2xl rounded-br-sm border-status-ai/30 bg-status-ai/[0.06]"
-                          : message.senderType === "agent"
-                            ? "rounded-2xl rounded-br-sm border-border-strong/70 bg-surface"
-                            : "terminal-card rounded-2xl rounded-bl-sm"
-                      } ${highlightedMessageId === message._id ? "ring-2 ring-primary/60 ring-offset-1 ring-offset-background" : ""}`}
-                    >
-                      {message.channel === "email" && message.emailMetadata?.subject && (
-                        <div className="flex items-center gap-1 text-xs opacity-70 mb-1">
-                          <Mail className="h-3 w-3" />
-                          <span className="font-medium">{message.emailMetadata.subject}</span>
-                        </div>
-                      )}
-                      {message.channel === "email" &&
-                        message.senderType === "visitor" &&
-                        message.emailMetadata?.from && (
-                          <div className="text-xs opacity-70 mb-2">
-                            From: {message.emailMetadata.from}
-                          </div>
-                        )}
-                      <InboxMessageText message={message} />
-                      {message.emailMetadata?.attachments &&
-                        message.emailMetadata.attachments.length > 0 && (
-                          <div className="flex items-center gap-1 text-xs opacity-70 mt-2">
-                            <Paperclip className="h-3 w-3" />
-                            <span>{message.emailMetadata.attachments.length} attachment(s)</span>
-                          </div>
-                        )}
-                      {message.attachments && message.attachments.length > 0 && (
-                        <div className="mt-3 space-y-2">
-                          {message.attachments.map((attachment) => (
-                            <div
-                              key={attachment._id}
-                              className={`flex items-center justify-between rounded-lg border px-3 py-2 text-sm ${"border-border bg-surface text-foreground"}`}
-                            >
-                              {attachment.url ? (
-                                <a
-                                  href={attachment.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="flex min-w-0 flex-1 items-center justify-between gap-3"
-                                >
-                                  <span className="flex min-w-0 items-center gap-2">
-                                    <Paperclip className="h-3.5 w-3.5 flex-shrink-0" />
-                                    <span className="truncate">{attachment.fileName}</span>
-                                  </span>
-                                  <span className="flex-shrink-0 text-xs opacity-70">
-                                    {formatSupportAttachmentSize(attachment.size)}
-                                  </span>
-                                </a>
-                              ) : (
-                                <>
-                                  <span className="flex min-w-0 items-center gap-2">
-                                    <Paperclip className="h-3.5 w-3.5 flex-shrink-0" />
-                                    <span className="truncate">{attachment.fileName}</span>
-                                  </span>
-                                  <span className="ml-3 flex-shrink-0 text-xs opacity-70">
-                                    {formatSupportAttachmentSize(attachment.size)}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
-                        <span
-                          className={
-                            message.senderType === "bot"
-                              ? "inline-flex items-center gap-1.5 text-status-ai"
-                              : undefined
-                          }
-                        >
-                          {message.senderType === "bot" && (
-                            <span aria-hidden="true" className="glow-dot-ai" />
-                          )}
-                          {message.channel === "email" && <Mail className="h-3 w-3 inline mr-1" />}
-                          {message.senderType === "bot"
-                            ? "Bot"
-                            : message.senderType === "agent"
-                              ? "You"
-                              : "Contact"}{" "}
-                          • {new Date(message.createdAt).toLocaleTimeString()}
-                        </span>
-                        {message.channel === "email" &&
-                          message.senderType === "agent" &&
-                          message.deliveryStatus && (
-                            <Badge
-                              variant={
-                                message.deliveryStatus === "sent" ||
-                                message.deliveryStatus === "delivered"
-                                  ? "open"
-                                  : message.deliveryStatus === "pending"
-                                    ? "snoozed"
-                                    : "destructive"
-                              }
-                              className="px-1.5 py-0 text-[10px]"
-                            >
-                              {message.deliveryStatus}
-                            </Badge>
-                          )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                })
+              )}
+            </div>
 
-          <div className="relative px-5 pb-5">
-            {isSlashMenuOpen && !showKnowledgePicker ? (
-              <InboxSlashSnippetMenu
-                snippets={slashMatches}
-                activeIndex={activeSlashIndex}
-                onSelect={insertSlashSnippet}
-                onHover={setSlashIndex}
-              />
-            ) : null}
-            {showKnowledgePicker && (
-                <div className="absolute bottom-full left-5 right-5 mb-2 overflow-hidden rounded-xl border bg-popover shadow-lg">
-                  <div className="flex items-center gap-3 border-b px-3 py-3">
-                    <BookOpen className="h-4 w-4 text-muted-foreground" />
+            <div className={cn("relative", usesMoreMenu ? "px-3 pb-3" : "px-5 pb-5")}>
+              {isSlashMenuOpen && !showKnowledgePicker ? (
+                <InboxSlashSnippetMenu
+                  snippets={slashMatches}
+                  activeIndex={activeSlashIndex}
+                  onSelect={insertSlashSnippet}
+                  onHover={setSlashIndex}
+                />
+              ) : null}
+              {showKnowledgePicker && (
+                // In the flow above the composer: the thread shrinks instead of being covered
+                <div
+                  className="mb-2 flex max-h-[min(18rem,38vh)] flex-col overflow-hidden rounded-xl border border-border bg-popover transition-colors focus-within:border-primary/50"
+                  data-testid="inbox-knowledge-panel"
+                >
+                  <div className="flex items-center gap-3 border-b border-border/70 px-3 py-2">
+                    <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <input
                       type="text"
                       value={knowledgeSearch}
@@ -1081,21 +1282,21 @@ export function InboxThreadPane({
                         }
                       }}
                       placeholder={`Search articles and snippets... (${modifierKeyLabel}+K)`}
-                      className="flex-1 text-sm outline-none"
+                      className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground"
                       data-testid="inbox-knowledge-search"
                       autoFocus
                     />
                     <button
                       type="button"
                       onClick={onCloseKnowledgePicker}
-                      className="rounded p-1 hover:bg-muted"
+                      className="shrink-0 rounded p-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                       aria-label="Close knowledge picker"
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className="max-h-96 space-y-4 overflow-y-auto p-3">
+                  <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
                     {!isSearchingKnowledge && hasRecentContent ? (
                       <div className="space-y-2">
                         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -1153,134 +1354,199 @@ export function InboxThreadPane({
                   </div>
                 </div>
               )}
-            <input
-              ref={attachmentInputRef}
-              type="file"
-              multiple
-              accept={SUPPORT_ATTACHMENT_ACCEPT}
-              className="hidden"
-              onChange={handleAttachmentInputChange}
-            />
-            <SharedComposer
-              data-testid="inbox-composer"
-              mode={composerMode}
-              onModeChange={onComposerModeChange}
-              value={inputValue}
-              onChange={onInputChange}
-              onTextareaChange={(event) => {
-                mentionPicker?.onCaretChange(event.target.selectionStart);
-              }}
-              onSubmit={onSendMessage}
-              canSubmit={canSendReply}
-              disabled={isSending || isUploadingAttachments}
-              isSubmitting={isSending}
-              replyPlaceholder={`Type a message... (/ or ${modifierKeyLabel}+K for knowledge)`}
-              notePlaceholder="Write an internal note for your team..."
-              textareaRef={replyInputRef}
-              onTextareaKeyDown={handleComposerKeyDown}
-              replyTabTestId="inbox-composer-mode-reply"
-              noteTabTestId="inbox-composer-mode-note"
-              sendTestId="inbox-send-button"
-              sendAriaLabel={isNoteMode ? "Add note" : "Send reply"}
-              overlay={isNoteMode && mentionPicker ? <MentionPicker picker={mentionPicker} /> : null}
-              textareaProps={{
-                "data-testid": "inbox-reply-input",
-                onSelect: (event) => mentionPicker?.onCaretChange(event.currentTarget.selectionStart),
-                ...(isNoteMode ? mentionFieldProps(mentionPicker) : {}),
-              }}
-              topRight={
-                <>
-                  {canDraftWithClaude ? (
+              <input
+                ref={attachmentInputRef}
+                type="file"
+                multiple
+                accept={SUPPORT_ATTACHMENT_ACCEPT}
+                className="hidden"
+                onChange={handleAttachmentInputChange}
+              />
+              <SharedComposer
+                data-testid="inbox-composer"
+                mode={composerMode}
+                onModeChange={onComposerModeChange}
+                value={inputValue}
+                onChange={onInputChange}
+                onTextareaChange={(event) => {
+                  mentionPicker?.onCaretChange(event.target.selectionStart);
+                }}
+                onSubmit={onSendMessage}
+                canSubmit={canSendReply}
+                disabled={isSending || isUploadingAttachments}
+                isSubmitting={isSending}
+                replyPlaceholder={`Type a message... (/ or ${modifierKeyLabel}+K for knowledge)`}
+                notePlaceholder="Write an internal note for your team..."
+                textareaRef={replyInputRef}
+                onTextareaKeyDown={handleComposerKeyDown}
+                replyTabTestId="inbox-composer-mode-reply"
+                noteTabTestId="inbox-composer-mode-note"
+                sendTestId="inbox-send-button"
+                sendAriaLabel={isNoteMode ? "Add note" : "Send reply"}
+                overlay={
+                  isNoteMode && mentionPicker ? <MentionPicker picker={mentionPicker} /> : null
+                }
+                textareaProps={{
+                  "data-testid": "inbox-reply-input",
+                  onSelect: (event) =>
+                    mentionPicker?.onCaretChange(event.currentTarget.selectionStart),
+                  ...(isNoteMode ? mentionFieldProps(mentionPicker) : {}),
+                }}
+                topRight={
+                  <>
+                    {canDraftWithClaude ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          "h-8 shrink-0 whitespace-nowrap",
+                          !layout.showDraftLabel && "w-8 px-0"
+                        )}
+                        onClick={onDraftWithClaude}
+                        disabled={isDraftingWithClaude || isSending}
+                        title="Draft a reply with Claude. Nothing is sent."
+                        data-testid="inbox-draft-with-claude"
+                      >
+                        <Sparkles
+                          className={cn(
+                            "h-4 w-4",
+                            layout.showDraftLabel && "mr-1",
+                            isDraftingWithClaude && "animate-pulse"
+                          )}
+                        />
+                        <span className={layout.showDraftLabel ? undefined : "sr-only"}>
+                          {isDraftingWithClaude ? "Drafting..." : "Draft with Claude"}
+                        </span>
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      onClick={onDraftWithClaude}
-                      disabled={isDraftingWithClaude || isSending}
-                      title="Draft a reply with Claude. Nothing is sent."
-                      data-testid="inbox-draft-with-claude"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => attachmentInputRef.current?.click()}
+                      title={isNoteMode ? "Attachments are for replies only" : "Attach files"}
+                      disabled={isSending || isUploadingAttachments || isNoteMode}
+                      data-testid="inbox-attach-button"
                     >
-                      <Sparkles
-                        className={cn("mr-1 h-4 w-4", isDraftingWithClaude && "animate-pulse")}
-                      />
-                      {isDraftingWithClaude ? "Drafting..." : "Draft with Claude"}
+                      <Paperclip className="h-4 w-4" />
                     </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => attachmentInputRef.current?.click()}
-                    title={isNoteMode ? "Attachments are for replies only" : "Attach files"}
-                    disabled={isSending || isUploadingAttachments || isNoteMode}
-                    data-testid="inbox-attach-button"
-                  >
-                    <Paperclip className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={showKnowledgePicker ? "secondary" : "ghost"}
-                    size="icon"
-                    onClick={onToggleKnowledgePicker}
-                    title={`Search knowledge (${modifierKeyLabel}+K or /)`}
-                    aria-label="Insert from knowledge"
-                  >
-                    <BookOpen className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={onShowShortcuts}
-                    title="Keyboard shortcuts (?)"
-                    aria-label="Keyboard shortcuts"
-                    data-testid="inbox-show-shortcuts"
-                  >
-                    <Keyboard className="h-4 w-4" />
-                  </Button>
-                </>
-              }
-              helper={
-                isNoteMode ? (
-                  <span className="font-mono text-[11px]">Only your team can see notes. Use @ to mention someone.</span>
-                ) : null
-              }
-              attachments={
-                !isNoteMode && pendingAttachments.length > 0 ? (
-                  <div className="flex flex-wrap gap-2" data-testid="inbox-pending-attachments">
-                    {pendingAttachments.map((attachment) => (
-                      <div
-                        key={attachment.attachmentId}
-                        className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1 font-mono text-[11px]"
+                    <Button
+                      type="button"
+                      variant={showKnowledgePicker ? "secondary" : "ghost"}
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      onClick={onToggleKnowledgePicker}
+                      title={`Search knowledge (${modifierKeyLabel}+K or /)`}
+                      aria-label="Insert from knowledge"
+                      aria-pressed={showKnowledgePicker}
+                    >
+                      <BookOpen className="h-4 w-4" />
+                    </Button>
+                    {!isNarrow ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0"
+                        onClick={onShowShortcuts}
+                        title="Keyboard shortcuts (?)"
+                        aria-label="Keyboard shortcuts"
+                        data-testid="inbox-show-shortcuts"
                       >
-                        <Paperclip className="h-3 w-3" />
-                        <span className="max-w-[220px] truncate">{attachment.fileName}</span>
-                        <span className="text-muted-foreground">
-                          {formatSupportAttachmentSize(attachment.size)}
-                        </span>
-                        <button
-                          type="button"
-                          className="text-muted-foreground hover:text-foreground"
-                          onClick={() => onRemovePendingAttachment(attachment.attachmentId)}
-                          aria-label={`Remove ${attachment.fileName}`}
+                        <Keyboard className="h-4 w-4" />
+                      </Button>
+                    ) : null}
+                  </>
+                }
+                helper={
+                  isNoteMode ? (
+                    <span className="font-mono text-[11px]">
+                      Only your team can see notes. Use @ to mention someone.
+                    </span>
+                  ) : null
+                }
+                attachments={
+                  !isNoteMode && pendingAttachments.length > 0 ? (
+                    <div className="flex flex-wrap gap-2" data-testid="inbox-pending-attachments">
+                      {pendingAttachments.map((attachment) => (
+                        <div
+                          key={attachment.attachmentId}
+                          className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1 font-mono text-[11px]"
                         >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : null
-              }
-            />
+                          <Paperclip className="h-3 w-3" />
+                          <span className="max-w-[220px] truncate">{attachment.fileName}</span>
+                          <span className="text-muted-foreground">
+                            {formatSupportAttachmentSize(attachment.size)}
+                          </span>
+                          <button
+                            type="button"
+                            className="text-muted-foreground hover:text-foreground"
+                            onClick={() => onRemovePendingAttachment(attachment.attachmentId)}
+                            aria-label={`Remove ${attachment.fileName}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null
+                }
+              />
+            </div>
           </div>
-          </div>
-          {!isCompactViewport ? (
+          {isContactInline && contactPanelPreferred ? (
             <VisitorContextPanel
               details={visitorDetails}
               history={visitorHistory}
               onSelectHistory={onSelectVisitorHistory}
               className="w-64 shrink-0 overflow-y-auto border-l border-border/70 bg-surface/40 p-4"
             />
+          ) : null}
+          {!isContactInline && isContactOverlayOpen && hasContactPanel ? (
+            <>
+              <button
+                type="button"
+                className="absolute inset-0 z-20 cursor-default bg-background/50"
+                onClick={closeContactOverlay}
+                aria-label="Close contact details"
+                tabIndex={-1}
+                data-testid="inbox-contact-panel-backdrop"
+              />
+              <div
+                role="dialog"
+                aria-label="Contact details"
+                className="absolute inset-y-0 right-0 z-30 flex w-72 max-w-[85%] flex-col border-l border-border bg-background shadow-2xl"
+                data-testid="inbox-contact-panel-drawer"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.stopPropagation();
+                    closeContactOverlay();
+                  }
+                }}
+              >
+                <div className="flex items-center justify-between border-b border-border/70 py-2 pl-4 pr-2">
+                  <p className="label-mono text-muted-foreground">Contact details</p>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={closeContactOverlay}
+                    aria-label="Close contact details"
+                    autoFocus
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                <VisitorContextPanel
+                  details={visitorDetails}
+                  history={visitorHistory}
+                  onSelectHistory={onSelectVisitorHistory}
+                  className="min-h-0 flex-1 overflow-y-auto p-4"
+                />
+              </div>
+            </>
           ) : null}
         </div>
       ) : (
