@@ -193,6 +193,29 @@ export const submitCsatResponse = mutation({
   },
 });
 
+const DEFAULT_RECENT_CSAT_COMMENTS_LIMIT = 50;
+const MAX_RECENT_CSAT_COMMENTS_LIMIT = 100;
+
+export type CsatRecentComment = {
+  _id: Id<"csatResponses">;
+  conversationId: Id<"conversations">;
+  rating: number;
+  comment: string;
+  agentId?: Id<"users">;
+  agentName: string | null;
+  createdAt: number;
+};
+
+const csatRecentCommentValidator = v.object({
+  _id: v.id("csatResponses"),
+  conversationId: v.id("conversations"),
+  rating: v.number(),
+  comment: v.string(),
+  agentId: v.optional(v.id("users")),
+  agentName: v.union(v.string(), v.null()),
+  createdAt: v.number(),
+});
+
 export const getCsatMetrics = query({
   args: {
     workspaceId: v.id("workspaces"),
@@ -200,7 +223,23 @@ export const getCsatMetrics = query({
     endDate: v.number(),
     granularity: v.optional(v.union(v.literal("day"), v.literal("week"), v.literal("month"))),
     scanLimit: v.optional(v.number()),
+    commentsLimit: v.optional(v.number()),
   },
+  returns: v.object({
+    totalResponses: v.number(),
+    averageRating: v.number(),
+    ratingDistribution: v.record(v.string(), v.number()),
+    satisfactionRate: v.number(),
+    trendByPeriod: v.array(
+      v.object({
+        period: v.string(),
+        averageRating: v.number(),
+        count: v.number(),
+      })
+    ),
+    recentComments: v.array(csatRecentCommentValidator),
+    truncated: v.boolean(),
+  }),
   handler: async (ctx, args) => {
     await requireReportingReadAccess(ctx, args.workspaceId);
     const granularity = args.granularity ?? "day";
@@ -208,6 +247,11 @@ export const getCsatMetrics = query({
       args.scanLimit,
       DEFAULT_REPORTING_SCAN_LIMIT,
       MAX_REPORTING_SCAN_LIMIT
+    );
+    const commentsLimit = clampLimit(
+      args.commentsLimit,
+      DEFAULT_RECENT_CSAT_COMMENTS_LIMIT,
+      MAX_RECENT_CSAT_COMMENTS_LIMIT
     );
 
     const responses = await ctx.db
@@ -224,9 +268,10 @@ export const getCsatMetrics = query({
       return {
         totalResponses: 0,
         averageRating: 0,
-        ratingDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        ratingDistribution: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 },
         satisfactionRate: 0,
         trendByPeriod: [],
+        recentComments: [],
         truncated: responses.length >= scanLimit,
       };
     }
@@ -234,9 +279,10 @@ export const getCsatMetrics = query({
     const sum = filtered.reduce((accumulator, response) => accumulator + response.rating, 0);
     const averageRating = sum / filtered.length;
 
-    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    const distribution: Record<string, number> = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 };
     for (const response of filtered) {
-      distribution[response.rating] = (distribution[response.rating] || 0) + 1;
+      const key = String(response.rating);
+      distribution[key] = (distribution[key] || 0) + 1;
     }
 
     const satisfied = filtered.filter((response) => response.rating >= 4).length;
@@ -260,12 +306,47 @@ export const getCsatMetrics = query({
       }))
       .sort((a, b) => a.period.localeCompare(b.period));
 
+    const responsesWithComments = filtered
+      .filter((response) => (response.feedback?.trim().length ?? 0) > 0)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, commentsLimit);
+
+    const uniqueAgentIds = [
+      ...new Set(
+        responsesWithComments
+          .map((response) => response.agentId)
+          .filter((agentId): agentId is Id<"users"> => agentId !== undefined)
+      ),
+    ];
+
+    const agentNameById = new Map<Id<"users">, string>();
+    if (uniqueAgentIds.length > 0) {
+      const agents = await Promise.all(uniqueAgentIds.map((agentId) => ctx.db.get(agentId)));
+      for (let i = 0; i < uniqueAgentIds.length; i += 1) {
+        const agent = agents[i] as Doc<"users"> | null;
+        if (agent) {
+          agentNameById.set(uniqueAgentIds[i], agent.name ?? agent.email ?? "Unknown");
+        }
+      }
+    }
+
+    const recentComments: CsatRecentComment[] = responsesWithComments.map((response) => ({
+      _id: response._id,
+      conversationId: response.conversationId,
+      rating: response.rating,
+      comment: response.feedback!.trim(),
+      ...(response.agentId !== undefined ? { agentId: response.agentId } : {}),
+      agentName: response.agentId ? (agentNameById.get(response.agentId) ?? "Unknown") : null,
+      createdAt: response.createdAt,
+    }));
+
     return {
       totalResponses: filtered.length,
       averageRating,
       ratingDistribution: distribution,
       satisfactionRate,
       trendByPeriod,
+      recentComments,
       truncated: responses.length >= scanLimit,
     };
   },

@@ -4,7 +4,7 @@ import { ensureAuthenticatedInPage, gotoWithAuthRecovery } from "./auth-refresh"
 import { openWidgetChat } from "./widget-helpers";
 
 export const getWidgetDemoRoute = (workspaceId?: string) =>
-  workspaceId ? `/widget-demo?workspaceId=${workspaceId}` : "/widget-demo";
+  workspaceId ? `/widget-demo?workspaceId=${workspaceId}&e2e=1` : "/widget-demo?e2e=1";
 
 export function createUniqueLabel(prefix: string): string {
   return `${prefix} ${Date.now()}`;

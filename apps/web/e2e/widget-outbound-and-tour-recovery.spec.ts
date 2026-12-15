@@ -19,7 +19,7 @@ function requireWorkspaceId(): Id<"workspaces"> {
 }
 
 function widgetDemoUrl(workspaceId: Id<"workspaces">, fixture?: string): string {
-  const params = new URLSearchParams({ workspaceId });
+  const params = new URLSearchParams({ workspaceId, e2e: "1" });
   if (fixture) {
     params.set("fixture", fixture);
   }

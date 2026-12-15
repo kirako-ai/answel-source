@@ -253,6 +253,17 @@ describe("InboxThreadPane", () => {
           translation: { text: "My invoice is wrong", sourceLanguage: "de", targetLanguage: "en" },
         },
         {
+          _id: messageId("bot-fr"),
+          senderType: "bot",
+          content: "Je vous mets en relation avec une personne de l'équipe.",
+          createdAt: now - 2500,
+          translation: {
+            text: "Let me connect you with a human agent.",
+            sourceLanguage: "fr",
+            targetLanguage: "en",
+          },
+        },
+        {
           _id: messageId("reply-sent"),
           senderType: "agent",
           content: "We are refunding you today.",
@@ -285,6 +296,17 @@ describe("InboxThreadPane", () => {
     fireEvent.click(screen.getByTestId("message-translation-toggle-visitor-de"));
     expect(screen.getByTestId("message-text-visitor-de")).toHaveTextContent(
       "Meine Rechnung ist falsch"
+    );
+
+    expect(screen.getByTestId("message-text-bot-fr")).toHaveTextContent(
+      "Let me connect you with a human agent."
+    );
+    expect(screen.getByTestId("message-translation-toggle-bot-fr")).toHaveTextContent(
+      "Translated from FR · Show original"
+    );
+    fireEvent.click(screen.getByTestId("message-translation-toggle-bot-fr"));
+    expect(screen.getByTestId("message-text-bot-fr")).toHaveTextContent(
+      "Je vous mets en relation avec une personne de l'équipe."
     );
 
     expect(screen.getByTestId("message-text-reply-sent")).toHaveTextContent(

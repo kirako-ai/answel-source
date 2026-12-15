@@ -23,6 +23,16 @@ const DASHBOARD_SUMMARY_QUERY_REF = webQueryRef<
     avgResolutionTimeMs: number;
   } | null
 >("reporting:getDashboardSummary");
+export type CsatRecentComment = {
+  _id: Id<"csatResponses">;
+  conversationId: Id<"conversations">;
+  rating: number;
+  comment: string;
+  agentId?: Id<"users">;
+  agentName: string | null;
+  createdAt: number;
+};
+
 const CSAT_METRICS_QUERY_REF = webQueryRef<
   GranularDateRangeArgs,
   {
@@ -31,6 +41,7 @@ const CSAT_METRICS_QUERY_REF = webQueryRef<
     satisfactionRate: number;
     ratingDistribution: Record<number, number>;
     trendByPeriod: Array<{ period: string; averageRating: number; count: number }>;
+    recentComments?: CsatRecentComment[];
   } | null
 >("reporting:getCsatMetrics");
 const AI_AGENT_METRICS_QUERY_REF = webQueryRef<

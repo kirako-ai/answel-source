@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle, Button, Card, Input, PageHeader } 
 import { AppLayout } from "@/components/AppLayout";
 import { ErrorFeedbackBanner } from "@/components/ErrorFeedbackBanner";
 import { AuditLogViewer } from "./AuditLogViewer";
+import { AutomationSettingsSection } from "./AutomationSettingsSection";
 import { BillingSettingsSection } from "./BillingSettingsSection";
 import { EmailChannelSection } from "./EmailChannelSection";
 import { EmailDomainsSection } from "./EmailDomainsSection";
@@ -173,7 +174,7 @@ function SettingsContent(): React.JSX.Element | null {
             <SettingsSectionContainer
               id="messenger"
               title="Messenger & Home"
-              description="Branding, theme, launcher, home cards, and live preview."
+              description="Branding, theme, launcher, home cards, CSAT rating, and self-serve rules."
               statusLabel={statusBySection.messenger?.label}
               statusTone={statusBySection.messenger?.tone}
             >
@@ -183,6 +184,9 @@ function SettingsContent(): React.JSX.Element | null {
                 </div>
                 <div id="messenger-home" tabIndex={-1}>
                   <HomeSettingsSection workspaceId={activeWorkspace._id} />
+                </div>
+                <div id="messenger-automation" tabIndex={-1}>
+                  <AutomationSettingsSection workspaceId={activeWorkspace._id} />
                 </div>
               </div>
             </SettingsSectionContainer>

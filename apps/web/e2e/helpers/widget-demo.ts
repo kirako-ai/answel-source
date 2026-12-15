@@ -16,7 +16,7 @@ import { gotoWithAuthRecovery } from "./auth-refresh";
  */
 
 export function getWidgetDemoUrl(workspaceId: string, visitorKey?: string): string {
-  const params = new URLSearchParams({ workspaceId });
+  const params = new URLSearchParams({ workspaceId, e2e: "1" });
   if (visitorKey) {
     params.set("visitorKey", visitorKey);
   }

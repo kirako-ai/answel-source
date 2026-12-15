@@ -33,7 +33,7 @@ import {
 } from "./format";
 import { AiLogsBoundary } from "./AiLogsBoundary";
 
-type NavigateTarget = "overview" | "playground" | "logs" | "support" | "visitor" | "rules";
+type NavigateTarget = "overview" | "playground" | "logs" | "support" | "visitor";
 
 interface AiAgentOverviewTabProps {
   workspaceId: Id<"workspaces">;

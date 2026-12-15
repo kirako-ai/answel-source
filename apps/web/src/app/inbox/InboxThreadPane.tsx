@@ -38,7 +38,7 @@ import {
 import type { Id } from "@answel/convex/dataModel";
 import { useModifierKeyLabel } from "@/lib/keyboardShortcuts";
 import { SharedComposer } from "@/components/SharedComposer";
-import { InboxMessageText, stripMarkdown } from "./InboxMessageText";
+import { InboxMessageText, inboxPreviewText, stripMarkdown } from "./InboxMessageText";
 import { InboxAssigneePicker } from "./InboxAssignee";
 import {
   InboxSlashSnippetMenu,
@@ -1303,7 +1303,7 @@ export function InboxThreadPane({
                     const label = getConversationIdentityLabel(conversation);
                     const preview =
                       conversation.subject?.trim() ||
-                      conversation.lastMessage?.content?.trim() ||
+                      (conversation.lastMessage ? inboxPreviewText(conversation.lastMessage) : "") ||
                       "No messages yet";
                     return (
                       <li key={conversation._id}>

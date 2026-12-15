@@ -57,6 +57,7 @@ import {
   type ConversationUiPatch,
 } from "./hooks/useInboxMessageActions";
 import { InboxConversationListPane } from "./InboxConversationListPane";
+import { inboxPreviewText } from "./InboxMessageText";
 import { InboxThreadPane, type InboxVisitorHistoryItem } from "./InboxThreadPane";
 import { InboxAiReviewPanel } from "./InboxAiReviewPanel";
 import { InboxShortcutsOverlay } from "./InboxShortcutsOverlay";
@@ -361,7 +362,9 @@ function InboxContent(): React.JSX.Element | null {
         continue;
       }
       seen.add(conversation._id);
-      const preview = conversation.lastMessage?.content?.trim();
+      const preview = conversation.lastMessage
+        ? inboxPreviewText(conversation.lastMessage)
+        : undefined;
       items.push({
         id: conversation._id,
         preview:

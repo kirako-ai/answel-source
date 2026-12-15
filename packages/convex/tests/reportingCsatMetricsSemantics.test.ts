@@ -25,13 +25,19 @@ type CsatResponseRecord = {
   _id: Id<"csatResponses">;
   workspaceId: Id<"workspaces">;
   conversationId: Id<"conversations">;
+  agentId?: Id<"users">;
   rating: number;
+  feedback?: string;
   createdAt: number;
 };
 
-function makeCsatMetricsContext(responses: CsatResponseRecord[]) {
+function makeCsatMetricsContext(
+  responses: CsatResponseRecord[],
+  usersById: Record<string, { name?: string; email?: string }> = {}
+) {
   return {
     db: {
+      get: async (id: string) => usersById[id] ?? null,
       query: (table: string) => {
         if (table !== "csatResponses") {
           throw new Error(`Unexpected table: ${table}`);
@@ -118,5 +124,83 @@ describe("reporting CSAT metrics semantics", () => {
     expect(after.ratingDistribution[5]).toBe(1);
     expect(after.satisfactionRate).toBe(0.5);
     expect(after.trendByPeriod.length).toBeGreaterThan(0);
+    expect(after.recentComments).toEqual([]);
+  });
+
+  it("returns trimmed recent comments newest first with resolved agent names (#387)", async () => {
+    const workspaceId = "workspace_reporting_comments" as Id<"workspaces">;
+    const agentId = "user_agent_alice" as Id<"users">;
+    const now = Date.now();
+
+    const context = makeCsatMetricsContext(
+      [
+        {
+          _id: "csat_older" as Id<"csatResponses">,
+          workspaceId,
+          conversationId: "conv_older" as Id<"conversations">,
+          agentId,
+          rating: 4,
+          feedback: "  Helpful agent  ",
+          createdAt: now - 10_000,
+        },
+        {
+          _id: "csat_blank" as Id<"csatResponses">,
+          workspaceId,
+          conversationId: "conv_blank" as Id<"conversations">,
+          rating: 5,
+          feedback: "   ",
+          createdAt: now - 5_000,
+        },
+        {
+          _id: "csat_newest" as Id<"csatResponses">,
+          workspaceId,
+          conversationId: "conv_newest" as Id<"conversations">,
+          rating: 2,
+          feedback: "Took too long to reply.",
+          createdAt: now - 1_000,
+        },
+      ],
+      {
+        [agentId]: { name: "Alice Martin", email: "alice@example.com" },
+      }
+    );
+
+    const metrics = await getCsatMetrics._handler(context as any, {
+      workspaceId,
+      startDate: now - 60_000,
+      endDate: now + 60_000,
+      granularity: "day",
+    });
+
+    expect(metrics.recentComments).toEqual([
+      {
+        _id: "csat_newest",
+        conversationId: "conv_newest",
+        rating: 2,
+        comment: "Took too long to reply.",
+        agentName: null,
+        createdAt: now - 1_000,
+      },
+      {
+        _id: "csat_older",
+        conversationId: "conv_older",
+        rating: 4,
+        comment: "Helpful agent",
+        agentId,
+        agentName: "Alice Martin",
+        createdAt: now - 10_000,
+      },
+    ]);
+
+    const limited = await getCsatMetrics._handler(context as any, {
+      workspaceId,
+      startDate: now - 60_000,
+      endDate: now + 60_000,
+      granularity: "day",
+      commentsLimit: 1,
+    });
+
+    expect(limited.recentComments).toHaveLength(1);
+    expect(limited.recentComments[0]._id).toBe("csat_newest");
   });
 });

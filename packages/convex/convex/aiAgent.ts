@@ -834,15 +834,32 @@ export const handoffToHuman = mutation({
     // Get AI settings for handoff message
     const settings = await getWorkspaceAISettings(ctx, conversation.workspaceId);
 
-    // The default message is worded in the visitor's language (#303). A message the client wrote
-    // is in the team's language: it is translated like the team's other messages (#69).
+    // The default message is worded in the visitor's language (#303). When the team works in
+    // another language, store the team's default wording in `translation` so the inbox shows it
+    // translated with the original one click away, like visitor messages (#387). A message the
+    // client wrote is in the team's language: it is translated like the team's other messages (#69).
     const isDefaultMessage = isDefaultHandoffMessage(settings?.handoffMessage);
+    const visitorLanguage = isDefaultMessage
+      ? await resolveVisitorLanguage(ctx, conversation)
+      : null;
     const handoffMessage = isDefaultMessage
-      ? defaultHandoffMessage(await resolveVisitorLanguage(ctx, conversation))
+      ? defaultHandoffMessage(visitorLanguage!)
       : settings!.handoffMessage!;
     const translation = isDefaultMessage
       ? null
       : await getOutgoingTranslation(ctx, conversation, handoffMessage);
+    const teamLanguage =
+      isDefaultMessage && settings?.translationEnabled !== false
+        ? (toWidgetLanguage(settings?.teamLanguage) ?? DEFAULT_WIDGET_LANGUAGE)
+        : null;
+    const defaultHandoffTranslation =
+      isDefaultMessage && visitorLanguage && teamLanguage && visitorLanguage !== teamLanguage
+        ? {
+            text: defaultHandoffMessage(teamLanguage),
+            sourceLanguage: visitorLanguage,
+            targetLanguage: teamLanguage,
+          }
+        : undefined;
 
     const now = Date.now();
 
@@ -852,6 +869,7 @@ export const handoffToHuman = mutation({
       senderId: "ai-agent",
       content: handoffMessage,
       senderType: "bot",
+      ...(defaultHandoffTranslation ? { translation: defaultHandoffTranslation } : {}),
       // Hidden from the visitor until translated
       ...(translation ? { translationStatus: "pending" as const } : {}),
       createdAt: now,
@@ -887,7 +905,7 @@ export const handoffToHuman = mutation({
       actorType: "bot",
       conversationId: args.conversationId,
       title: "AI handoff",
-      body: handoffMessage,
+      body: defaultHandoffTranslation?.text ?? handoffMessage,
       data: {
         conversationId: args.conversationId,
         type: "ai_handoff",

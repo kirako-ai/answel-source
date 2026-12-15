@@ -74,7 +74,7 @@ async function openAnalyticsTab(page: Page): Promise<void> {
 }
 
 async function submitSurveyViaWidget(page: Page, workspaceId: string): Promise<void> {
-  await gotoWithAuthRecovery(page, `/widget-demo?workspaceId=${workspaceId}`);
+  await gotoWithAuthRecovery(page, `/widget-demo?workspaceId=${workspaceId}&e2e=1`);
   await expect(page).not.toHaveURL(AUTH_ROUTE_RE);
   const widget = await waitForWidgetLoad(page, 20000);
   await widget.locator(".answel-launcher").first().click();

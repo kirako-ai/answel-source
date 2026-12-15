@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Script from "next/script";
 import { useAuthOptional } from "@/contexts/AuthContext";
+import { resolveWidgetDemoUser } from "./widgetDemoConfig";
 
 /**
  * Widget Demo Page - Used for E2E testing of the widget
@@ -21,16 +22,25 @@ function WidgetDemoContent() {
   const searchParams = useSearchParams();
   const auth = useAuthOptional();
   const activeWorkspace = auth?.activeWorkspace;
-  const e2eVisitorKey = searchParams.get("visitorKey") || "default";
-  const visitorEmail = `e2e_test_visitor_${e2eVisitorKey}@test.example.com`;
-  const visitorName = `E2E Test Visitor ${e2eVisitorKey}`;
+  const e2eParam = searchParams.get("e2e");
+  const visitorKeyParam = searchParams.get("visitorKey");
+  const testWorkspaceId = process.env.NEXT_PUBLIC_TEST_WORKSPACE_ID;
+  const demoUser = useMemo(
+    () =>
+      resolveWidgetDemoUser({
+        e2eParam,
+        visitorKeyParam,
+        testWorkspaceId,
+      }),
+    [e2eParam, visitorKeyParam, testWorkspaceId]
+  );
 
   // Get configuration from URL params, environment, or defaults
   const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL || "";
   // Priority: URL param > env var > active workspace from auth session
   const workspaceId =
     searchParams.get("workspaceId") ||
-    process.env.NEXT_PUBLIC_TEST_WORKSPACE_ID ||
+    testWorkspaceId ||
     activeWorkspace?._id;
 
   useEffect(() => {
@@ -40,21 +50,14 @@ function WidgetDemoContent() {
       convexUrl,
       workspaceId,
       trackPageViews: true,
-      user: {
-        email: visitorEmail,
-        name: visitorName,
-        customAttributes: {
-          plan: "test",
-          source: "e2e-test",
-        },
-      },
+      ...(demoUser ? { user: demoUser } : {}),
     });
 
     // Destroy widget when navigating away from this page
     return () => {
       window.AnswelWidget?.destroy();
     };
-  }, [widgetLoaded, convexUrl, workspaceId, visitorEmail, visitorName]);
+  }, [widgetLoaded, convexUrl, workspaceId, demoUser]);
 
   const handleTrackEvent = () => {
     if (window.AnswelWidget) {

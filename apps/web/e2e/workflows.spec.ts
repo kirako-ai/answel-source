@@ -7,7 +7,7 @@ import {
 
 async function openSettingsReady(page: import("@playwright/test").Page): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    await gotoWithAuthRecovery(page, "/ai-agent?tab=rules");
+    await gotoWithAuthRecovery(page, "/settings?section=messenger#messenger-automation");
 
     const saveButton = page.getByRole("button", { name: /save automation settings/i });
     const ready = await saveButton.isVisible({ timeout: 8000 }).catch(() => false);
@@ -30,7 +30,7 @@ test.describe("Web Admin - Automation Settings", () => {
   test.describe.configure({ timeout: 120000 });
 
   // Auth is handled by global setup via storageState in playwright.config.ts
-  // Automation lives on /ai-agent?tab=automation
+  // Automation lives in Settings > Messenger & Home (/settings?section=messenger#messenger-automation)
   test.beforeAll(async () => {
     await refreshAuthState();
   });
@@ -42,10 +42,13 @@ test.describe("Web Admin - Automation Settings", () => {
     expect(authed).toBe(true);
   });
 
-  test("should display Automation section on AI Agent hub", async ({ page }) => {
+  test("should display Automation section in Settings > Messenger & Home", async ({ page }) => {
     await openSettingsReady(page);
 
     await expect(page.getByText("Suggest Articles")).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.getByText("Ask for Rating")).toBeVisible({
       timeout: 15000,
     });
   });

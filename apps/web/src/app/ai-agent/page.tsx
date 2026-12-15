@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, Bot, FlaskConical } from "lucide-react";
@@ -20,7 +20,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { AIAgentSection } from "@/app/settings/AIAgentSection";
 import { VisitorAgentSection } from "@/app/settings/VisitorAgentSection";
-import { AutomationSettingsSection } from "@/app/settings/AutomationSettingsSection";
 import { AiAgentOverviewTab } from "./AiAgentOverviewTab";
 import { AiAgentPlaygroundTab } from "./AiAgentPlaygroundTab";
 import { AiAgentLogsTab } from "./AiAgentLogsTab";
@@ -28,7 +27,7 @@ import { AiLogsBoundary } from "./AiLogsBoundary";
 import { formatQuota } from "./format";
 import { useAiAgentHubConvex, type PlaygroundMode } from "./hooks/useAiAgentHubConvex";
 
-const TABS = ["overview", "playground", "logs", "support", "visitor", "rules"] as const;
+const TABS = ["overview", "playground", "logs", "support", "visitor"] as const;
 type HubTab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<HubTab, string> = {
@@ -37,7 +36,6 @@ const TAB_LABELS: Record<HubTab, string> = {
   logs: "Logs",
   support: "Support",
   visitor: "Visitor",
-  rules: "Rules",
 };
 
 function isHubTab(value: string | null): value is HubTab {
@@ -66,6 +64,13 @@ function AiAgentHubContent(): React.JSX.Element | null {
 
   const tabParam = searchParams.get("tab");
   const activeTab: HubTab = isHubTab(tabParam) ? tabParam : "overview";
+
+  // Automation & Self-Serve toggles moved to Settings > Messenger & Home (#387).
+  useEffect(() => {
+    if (tabParam === "rules" || tabParam === "automation") {
+      router.replace("/settings?section=messenger#messenger-automation", { scroll: false });
+    }
+  }, [router, tabParam]);
   const modeParam = searchParams.get("mode");
   const playgroundMode: PlaygroundMode = modeParam === "visitor" ? "visitor" : "support";
 
@@ -183,14 +188,6 @@ function AiAgentHubContent(): React.JSX.Element | null {
             <VisitorAgentSection workspaceId={workspaceId} />
           ) : (
             <AdminOnlyNotice what="visitor agent settings" />
-          )}
-        </TabsContent>
-
-        <TabsContent value="rules" className="pt-6">
-          {isAdmin ? (
-            <AutomationSettingsSection workspaceId={workspaceId} />
-          ) : (
-            <AdminOnlyNotice what="automation rules" />
           )}
         </TabsContent>
       </Tabs>

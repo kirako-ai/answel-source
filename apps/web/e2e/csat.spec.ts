@@ -48,7 +48,7 @@ function widgetSessionId(visitorKey: string): string {
 }
 
 function widgetDemoUrl(workspaceId: Id<"workspaces">, visitorKey: string): string {
-  return `/widget-demo?workspaceId=${workspaceId}&visitorKey=${visitorKey}`;
+  return `/widget-demo?workspaceId=${workspaceId}&e2e=1&visitorKey=${visitorKey}`;
 }
 
 function isAuthRoute(page: Page): boolean {
@@ -247,6 +247,11 @@ test.describe("CSAT deterministic lifecycle", () => {
         { timeout: 30000 }
       )
       .toBeGreaterThan(0);
+
+    await expect(page.getByTestId("csat-recent-comments-card")).toContainText(
+      "Great support and quick response.",
+      { timeout: 15000 }
+    );
   });
 
   test("disabled Ask for Rating suppresses prompt", async ({ page }) => {

@@ -8,7 +8,7 @@ import type { Id } from "@answel/convex/dataModel";
 
 // Widget demo URL with workspace ID injected via query param
 const getWidgetDemoUrl = (workspaceId?: string) =>
-  workspaceId ? `/widget-demo?workspaceId=${workspaceId}` : "/widget-demo";
+  workspaceId ? `/widget-demo?workspaceId=${workspaceId}&e2e=1` : "/widget-demo?e2e=1";
 const WIDGET_CONVEX_URL = resolveE2EBackendUrl();
 
 async function gotoWidgetDemoOrSkip(

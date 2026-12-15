@@ -223,6 +223,45 @@ describe("handoff message in the visitor's language (#303)", () => {
     expect(result.handoffMessage).toBe(DEFAULT_HANDOFF_MESSAGE.es);
   });
 
+  it("attaches the team-language translation on the default handoff message for the inbox (#387)", async () => {
+    const s = await seed({ visitorLanguage: "fr" });
+
+    const result = await visitorHandsOff(s);
+
+    const visitorMessage = (await visitorView(s)).find((m) => m._id === result.messageId);
+    expect(visitorMessage?.content).toBe(DEFAULT_HANDOFF_MESSAGE.fr);
+    expect(visitorMessage).not.toHaveProperty("translation");
+
+    const teamMessage = (await teamView(s)).find((m) => m._id === result.messageId);
+    expect(teamMessage).toMatchObject({
+      content: DEFAULT_HANDOFF_MESSAGE.fr,
+      translation: {
+        text: DEFAULT_HANDOFF_MESSAGE.en,
+        sourceLanguage: "fr",
+        targetLanguage: "en",
+      },
+    });
+    expect(mockParse).not.toHaveBeenCalled();
+  });
+
+  it("does not attach a translation on the default handoff message when translation is off (#387)", async () => {
+    const disabled = await seed({ visitorLanguage: "fr", translationEnabled: false });
+    const disabledResult = await visitorHandsOff(disabled);
+    const disabledTeamMsg = (await teamView(disabled)).find(
+      (m) => m._id === disabledResult.messageId
+    );
+    expect(disabledTeamMsg?.translation).toBeUndefined();
+  });
+
+  it("does not attach a translation on the default handoff message when languages match (#387)", async () => {
+    const sameLang = await seed({ visitorLanguage: "en" });
+    const sameLangResult = await visitorHandsOff(sameLang);
+    const sameLangTeamMsg = (await teamView(sameLang)).find(
+      (m) => m._id === sameLangResult.messageId
+    );
+    expect(sameLangTeamMsg?.translation).toBeUndefined();
+  });
+
   it("translates a message the client wrote, holding it until the translation is ready", async () => {
     translateLikeHaiku();
     const s = await seed({ visitorLanguage: "fr", handoffMessage: CUSTOM_HANDOFF });

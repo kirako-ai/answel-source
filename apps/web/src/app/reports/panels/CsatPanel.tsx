@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Star } from "lucide-react";
 import {
+  Badge,
   Card,
   CardDescription,
   CardHeader,
@@ -13,6 +16,7 @@ import {
   SkeletonRows,
 } from "@answel/ui";
 import { useAuth } from "@/contexts/AuthContext";
+import { formatMediumDateTime } from "@/lib/formatDate";
 import { useCsatReportConvex } from "../hooks/useReportsConvex";
 import {
   downloadCsv,
@@ -72,6 +76,7 @@ export function CsatPanel({
   if (!activeWorkspace) return <WorkspaceRequired />;
 
   const trend = csatMetrics?.trendByPeriod ?? [];
+  const recentComments = csatMetrics?.recentComments ?? [];
   const ratingDelta = computeTrendDelta(trend.map((item) => item.averageRating));
   const total = csatMetrics?.totalResponses ?? 0;
   const detractors = csatMetrics
@@ -256,6 +261,79 @@ export function CsatPanel({
             <EmptyState
               title="No agent CSAT data available"
               description="Ratings linked to resolved conversations will show per teammate."
+            />
+          )}
+        </div>
+      </Card>
+
+      <Card data-testid="csat-recent-comments-card">
+        <CardHeader>
+          <CardTitle>Recent comments</CardTitle>
+          <CardDescription>Latest written feedback left with CSAT ratings</CardDescription>
+        </CardHeader>
+        <div className="px-6 pb-6">
+          {recentComments.length > 0 ? (
+            <DataTableShell data-testid="csat-recent-comments-list">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Rating</th>
+                    <th>Comment</th>
+                    <th>Agent</th>
+                    <th>Date</th>
+                    <th className="text-right">Conversation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentComments.map((item) => (
+                    <tr
+                      key={item._id}
+                      data-testid={`csat-comment-row-${item._id}`}
+                      className="terminal-card-interactive"
+                    >
+                      <td className="whitespace-nowrap">
+                        <Badge
+                          variant={
+                            item.rating >= 4
+                              ? "open"
+                              : item.rating === 3
+                                ? "secondary"
+                                : "destructive"
+                          }
+                          className="font-mono tabular-nums"
+                        >
+                          <Star className="mr-1 h-3 w-3 fill-current" aria-hidden="true" />
+                          {item.rating}/5
+                        </Badge>
+                      </td>
+                      <td className="max-w-md whitespace-pre-wrap break-words text-sm text-foreground">
+                        {item.comment}
+                      </td>
+                      <td className="whitespace-nowrap text-sm text-muted-foreground">
+                        {item.agentName ?? "Unassigned"}
+                      </td>
+                      <td className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                        {formatMediumDateTime(item.createdAt)}
+                      </td>
+                      <td className="whitespace-nowrap text-right">
+                        <Link
+                          href={`/inbox?conversationId=${item.conversationId}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          data-testid={`csat-comment-conversation-link-${item._id}`}
+                        >
+                          View conversation
+                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </DataTableShell>
+          ) : (
+            <EmptyState
+              title="No comments for the selected period"
+              description="Written feedback submitted alongside CSAT ratings will appear here."
             />
           )}
         </div>
