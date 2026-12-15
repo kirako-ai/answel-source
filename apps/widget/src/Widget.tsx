@@ -16,7 +16,7 @@ import { TourOverlay } from "./TourOverlay";
 import { OutboundOverlay } from "./OutboundOverlay";
 import { TooltipOverlay } from "./TooltipOverlay";
 import { SurveyOverlay } from "./SurveyOverlay";
-import { canDisplaySurvey } from "./utils/surveyTourGate";
+import { canDisplaySurvey, isSurveyHiddenByBlockingExperience } from "./utils/surveyTourGate";
 import { useWidgetSession } from "./hooks/useWidgetSession";
 import { useWidgetSettings } from "./hooks/useWidgetSettings";
 import { useEventTracking } from "./hooks/useEventTracking";
@@ -331,16 +331,21 @@ export function Widget({
   const [debugWorkspaceId, setDebugWorkspaceId] = useState(_workspaceId || "");
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(_workspaceId);
   const [forcedTourId, setForcedTourId] = useState<Id<"tours"> | null>(null);
+  const [dismissedTourIds, setDismissedTourIds] = useState<Set<string>>(new Set());
   const [sessionShownSurveyIds, setSessionShownSurveyIds] = useState<Set<string>>(new Set());
   const [completedSurveyIds, setCompletedSurveyIds] = useState<Set<string>>(new Set());
   const [surveyEligibilityUnavailable, setSurveyEligibilityUnavailable] = useState(false);
+  const [toursEligibilityUnavailable, setToursEligibilityUnavailable] = useState(false);
+  const [outboundEligibilityUnavailable, setOutboundEligibilityUnavailable] = useState(false);
   const [tourBlockingActive, setTourBlockingActive] = useState(false);
   const [outboundBlockingState, setOutboundBlockingState] = useState<{
     hasPendingPost: boolean;
     hasActivePost: boolean;
+    hasResolved: boolean;
   }>({
     hasPendingPost: false,
     hasActivePost: false,
+    hasResolved: false,
   });
   const locationFetchedRef = useRef(false);
 
@@ -773,7 +778,9 @@ export function Widget({
     forcedTours?.some((tourData) => tourData.tour._id === forcedTourId && tourData.steps.length > 0)
   );
   const hasRegularTourCandidate = Boolean(
-    availableTours?.some((tourData) => tourData.steps.length > 0)
+    availableTours?.some(
+      (tourData) => tourData.steps.length > 0 && !dismissedTourIds.has(String(tourData.tour._id))
+    )
   );
   const hasTourBlockingCandidate = Boolean(
     visitorId &&
@@ -781,8 +788,15 @@ export function Widget({
     isValidIdFormat &&
     (hasRegularTourCandidate || hasForcedTourCandidate)
   );
+  const toursReady = Boolean(
+    toursEligibilityUnavailable ||
+    (availableTours !== undefined && (!forcedTourId || forcedTours !== undefined))
+  );
   const hasOutboundPostBlockingCandidate = outboundBlockingState.hasPendingPost;
   const hasOutboundPostBlockingActive = outboundBlockingState.hasActivePost;
+  const outboundPostsReady = Boolean(
+    outboundEligibilityUnavailable || outboundBlockingState.hasResolved
+  );
   const hasLargeSurveyBlockingCandidate = Boolean(
     candidateSurvey && candidateSurvey.format === "large" && !displayedSurvey
   );
@@ -796,12 +810,28 @@ export function Widget({
     hasAnyPendingBlockingCandidate,
   } = useBlockingExperienceArbitration({
     hasTourBlockingCandidate,
+    toursReady,
     hasOutboundPostBlockingCandidate,
     hasOutboundPostBlockingActive,
+    outboundPostsReady,
     hasLargeSurveyBlockingCandidate,
     hasLargeSurveyBlockingActive,
     tourBlockingActive,
   });
+
+  useEffect(() => {
+    setDismissedTourIds((prev) => {
+      if (prev.size === 0 || !availableTours) {
+        return prev;
+      }
+      const availableIds = new Set(availableTours.map((tourData) => String(tourData.tour._id)));
+      const retained = Array.from(prev).filter((id) => availableIds.has(id));
+      if (retained.length === prev.size) {
+        return prev;
+      }
+      return new Set(retained);
+    });
+  }, [availableTours]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -855,6 +885,54 @@ export function Widget({
     return () => clearTimeout(timeout);
   }, [isValidIdFormat, visitorId, sessionToken, activeWorkspaceId, activeSurveys]);
 
+  useEffect(() => {
+    if (!(isValidIdFormat && visitorId && sessionToken && activeWorkspaceId)) {
+      setToursEligibilityUnavailable(false);
+      return;
+    }
+    if (availableTours !== undefined && (!forcedTourId || forcedTours !== undefined)) {
+      setToursEligibilityUnavailable(false);
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      setToursEligibilityUnavailable(true);
+    }, 5000);
+
+    return () => clearTimeout(timeout);
+  }, [
+    isValidIdFormat,
+    visitorId,
+    sessionToken,
+    activeWorkspaceId,
+    availableTours,
+    forcedTourId,
+    forcedTours,
+  ]);
+
+  useEffect(() => {
+    if (!(isValidIdFormat && visitorId && sessionToken && activeWorkspaceId)) {
+      setOutboundEligibilityUnavailable(false);
+      return;
+    }
+    if (outboundBlockingState.hasResolved) {
+      setOutboundEligibilityUnavailable(false);
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      setOutboundEligibilityUnavailable(true);
+    }, 5000);
+
+    return () => clearTimeout(timeout);
+  }, [
+    isValidIdFormat,
+    visitorId,
+    sessionToken,
+    activeWorkspaceId,
+    outboundBlockingState.hasResolved,
+  ]);
+
   const handleOpenConversationFromCue = useCallback(
     (id: Id<"conversations">) => {
       setActiveTab("messages");
@@ -882,6 +960,10 @@ export function Widget({
         allowLargeSurveyBlocking,
         hasTourBlockingCandidate,
         tourBlockingActive,
+        hasOutboundPostBlockingCandidate,
+        hasOutboundPostBlockingActive,
+        toursReady,
+        outboundPostsReady,
       })
     ) {
       return;
@@ -905,15 +987,18 @@ export function Widget({
     hasAnyPendingBlockingCandidate,
     hasTourBlockingCandidate,
     tourBlockingActive,
+    hasOutboundPostBlockingCandidate,
+    hasOutboundPostBlockingActive,
+    toursReady,
+    outboundPostsReady,
   ]);
 
   useEffect(() => {
     setDisplayedSurvey(null);
     setSessionShownSurveyIds(new Set());
     setCompletedSurveyIds(new Set());
+    setDismissedTourIds(new Set());
     setActiveBlockingExperience(null);
-    setTourBlockingActive(false);
-    setOutboundBlockingState({ hasPendingPost: false, hasActivePost: false });
     setSelectedHelpCollectionKey(null);
     clearArticlePresentation();
   }, [
@@ -943,6 +1028,14 @@ export function Widget({
   // Tour API callbacks
   const handleStartTour = useCallback((tourId: string) => {
     setView("launcher");
+    setDismissedTourIds((prev) => {
+      if (!prev.has(tourId)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.delete(tourId);
+      return next;
+    });
     setForcedTourId(tourId as Id<"tours">);
   }, []);
 
@@ -962,13 +1055,35 @@ export function Widget({
     onGetAvailableTours: handleGetAvailableTours,
   });
 
-  const handleTourComplete = useCallback(() => {
+  const markTourFinished = useCallback((tourId?: Id<"tours">) => {
     setForcedTourId(null);
+    if (!tourId) {
+      return;
+    }
+    const key = String(tourId);
+    setDismissedTourIds((prev) => {
+      if (prev.has(key)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
   }, []);
 
-  const handleTourDismiss = useCallback(() => {
-    setForcedTourId(null);
-  }, []);
+  const handleTourComplete = useCallback(
+    (tourId?: Id<"tours">) => {
+      markTourFinished(tourId);
+    },
+    [markTourFinished]
+  );
+
+  const handleTourDismiss = useCallback(
+    (tourId?: Id<"tours">) => {
+      markTourFinished(tourId);
+    },
+    [markTourFinished]
+  );
 
   const handleTourBlockingActiveChange = useCallback((isActive: boolean) => {
     setTourBlockingActive(isActive);
@@ -981,15 +1096,21 @@ export function Widget({
   }, [tourBlockingActive, view]);
 
   const handleOutboundBlockingStateChange = useCallback(
-    (state: { hasPendingPost: boolean; hasActivePost: boolean }) => {
+    (state: { hasPendingPost: boolean; hasActivePost: boolean; hasResolved?: boolean }) => {
+      const normalized = {
+        hasPendingPost: state.hasPendingPost,
+        hasActivePost: state.hasActivePost,
+        hasResolved: state.hasResolved ?? true,
+      };
       setOutboundBlockingState((prev) => {
         if (
-          prev.hasPendingPost === state.hasPendingPost &&
-          prev.hasActivePost === state.hasActivePost
+          prev.hasPendingPost === normalized.hasPendingPost &&
+          prev.hasActivePost === normalized.hasActivePost &&
+          prev.hasResolved === normalized.hasResolved
         ) {
           return prev;
         }
-        return state;
+        return normalized;
       });
     },
     []
@@ -1362,6 +1483,7 @@ export function Widget({
           isValidIdFormat &&
           ((availableTours && availableTours.length > 0) || (forcedTourId && forcedTours)) && (
             <TourOverlay
+              key={`tour:${activeWorkspaceId}:${visitorId}:${sessionId}`}
               workspaceId={activeWorkspaceId as Id<"workspaces">}
               visitorId={visitorId}
               sessionToken={sessionToken}
@@ -1388,6 +1510,7 @@ export function Widget({
         {/* Outbound Messages Overlay */}
         {visitorId && activeWorkspaceId && isValidIdFormat && (
           <OutboundOverlay
+            key={`outbound:${activeWorkspaceId}:${visitorId}:${sessionId}`}
             workspaceId={activeWorkspaceId as Id<"workspaces">}
             visitorId={visitorId}
             sessionToken={sessionToken}
@@ -1418,29 +1541,39 @@ export function Widget({
         )}
 
         {/* Survey Overlay */}
-        {visitorId && activeWorkspaceId && isValidIdFormat && displayedSurvey && (
-          // A small survey shown before a tour started stays mounted (answers kept) but hidden
-          // until the tour ends, so it never sits under the tour's backdrop (#88)
-          <div
-            data-testid="survey-overlay-gate"
-            style={
-              displayedSurvey.format !== "large" &&
-              (tourBlockingActive || activeBlockingExperience === "tour")
-                ? { display: "none" }
-                : undefined
-            }
-          >
-            <SurveyOverlay
-              survey={displayedSurvey}
-              visitorId={visitorId}
-              sessionId={sessionId}
-              sessionToken={sessionToken ?? undefined}
-              onComplete={handleSurveyComplete}
-              onDismiss={handleSurveyDismiss}
-              primaryColor={messengerSettings.primaryColor}
-            />
-          </div>
-        )}
+        {visitorId &&
+          activeWorkspaceId &&
+          isValidIdFormat &&
+          displayedSurvey &&
+          (() => {
+            const isSurveyHiddenByBlocker = isSurveyHiddenByBlockingExperience(
+              displayedSurvey.format,
+              {
+                activeBlockingExperience,
+                tourBlockingActive,
+                hasOutboundPostBlockingActive,
+              }
+            );
+            return (
+              // A small survey shown before a tour or post started stays mounted (answers kept)
+              // but hidden until the blocking experience ends (#88, #396)
+              <div
+                data-testid="survey-overlay-gate"
+                style={isSurveyHiddenByBlocker ? { display: "none" } : undefined}
+              >
+                <SurveyOverlay
+                  survey={displayedSurvey}
+                  visitorId={visitorId}
+                  sessionId={sessionId}
+                  sessionToken={sessionToken ?? undefined}
+                  isVisible={!isSurveyHiddenByBlocker}
+                  onComplete={handleSurveyComplete}
+                  onDismiss={handleSurveyDismiss}
+                  primaryColor={messengerSettings.primaryColor}
+                />
+              </div>
+            );
+          })()}
       </div>
     </WidgetLanguageProvider>
   );

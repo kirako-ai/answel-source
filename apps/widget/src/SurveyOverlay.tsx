@@ -38,6 +38,7 @@ export function SurveyOverlay({
   visitorId,
   sessionId,
   sessionToken,
+  isVisible = true,
   onComplete,
   onDismiss,
   primaryColor,
@@ -50,6 +51,8 @@ export function SurveyOverlay({
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showThankYou, setShowThankYou] = useState(false);
+  // "shown" is recorded once per survey instance, only when actually visible on screen (#396)
+  const shownSurveyIdRef = useRef<string | null>(null);
   // "started" is recorded once: on leaving the intro step, or on the first answer without one
   const hasStartedRef = useRef(false);
 
@@ -62,6 +65,14 @@ export function SurveyOverlay({
   const currentQuestion = isQuestionStep ? survey.questions[currentStep] : null;
 
   useEffect(() => {
+    if (!isVisible) {
+      return;
+    }
+    const surveyKey = String(survey._id);
+    if (shownSurveyIdRef.current === surveyKey) {
+      return;
+    }
+    shownSurveyIdRef.current = surveyKey;
     void recordImpression({
       surveyId: survey._id,
       visitorId,
@@ -69,7 +80,7 @@ export function SurveyOverlay({
       sessionToken,
       action: "shown",
     });
-  }, [recordImpression, survey._id, visitorId, sessionId, sessionToken]);
+  }, [isVisible, recordImpression, survey._id, visitorId, sessionId, sessionToken]);
 
   const recordStarted = () => {
     if (hasStartedRef.current) return;

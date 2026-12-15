@@ -28,9 +28,62 @@ describe("SurveyOverlay started impression", () => {
     return mutationMock.mock.calls.filter(([args]) => args?.action === "started");
   }
 
+  function shownCalls() {
+    return mutationMock.mock.calls.filter(([args]) => args?.action === "shown");
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     (useMutation as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => mutationMock);
+  });
+
+  it("records shown only when visible and does not double-count across visibility toggles or token refreshes", () => {
+    const { rerender } = render(
+      <SurveyOverlay
+        survey={survey}
+        visitorId={visitorId}
+        sessionToken="wst_1"
+        isVisible={false}
+        onComplete={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    );
+
+    expect(shownCalls()).toHaveLength(0);
+
+    rerender(
+      <SurveyOverlay
+        survey={survey}
+        visitorId={visitorId}
+        sessionToken="wst_1"
+        isVisible
+        onComplete={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    );
+    expect(shownCalls()).toHaveLength(1);
+
+    rerender(
+      <SurveyOverlay
+        survey={survey}
+        visitorId={visitorId}
+        sessionToken="wst_2"
+        isVisible={false}
+        onComplete={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    );
+    rerender(
+      <SurveyOverlay
+        survey={survey}
+        visitorId={visitorId}
+        sessionToken="wst_2"
+        isVisible
+        onComplete={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    );
+    expect(shownCalls()).toHaveLength(1);
   });
 
   it("records started on the first answer when the survey has no intro step", () => {

@@ -59,8 +59,8 @@ export interface TourOverlayProps {
   forcedTourId?: Id<"tours"> | null;
   allowBlockingTour?: boolean;
   onBlockingActiveChange?: (isActive: boolean) => void;
-  onTourComplete?: () => void;
-  onTourDismiss?: () => void;
+  onTourComplete?: (tourId?: Id<"tours">) => void;
+  onTourDismiss?: (tourId?: Id<"tours">) => void;
 }
 
 export interface ElementPosition {

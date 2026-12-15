@@ -4,8 +4,10 @@ export type BlockingExperience = "tour" | "outbound_post" | "survey_large";
 
 interface UseBlockingExperienceArbitrationOptions {
   hasTourBlockingCandidate: boolean;
+  toursReady?: boolean;
   hasOutboundPostBlockingCandidate: boolean;
   hasOutboundPostBlockingActive: boolean;
+  outboundPostsReady?: boolean;
   hasLargeSurveyBlockingCandidate: boolean;
   hasLargeSurveyBlockingActive: boolean;
   tourBlockingActive: boolean;
@@ -13,15 +15,16 @@ interface UseBlockingExperienceArbitrationOptions {
 
 export function useBlockingExperienceArbitration({
   hasTourBlockingCandidate,
+  toursReady = true,
   hasOutboundPostBlockingCandidate,
   hasOutboundPostBlockingActive,
+  outboundPostsReady = true,
   hasLargeSurveyBlockingCandidate,
   hasLargeSurveyBlockingActive,
   tourBlockingActive,
 }: UseBlockingExperienceArbitrationOptions) {
-  const [activeBlockingExperience, setActiveBlockingExperience] = useState<BlockingExperience | null>(
-    null
-  );
+  const [activeBlockingExperience, setActiveBlockingExperience] =
+    useState<BlockingExperience | null>(null);
 
   useEffect(() => {
     if (activeBlockingExperience !== null) {
@@ -29,13 +32,22 @@ export function useBlockingExperienceArbitration({
     }
 
     // Priority order: tours, then outbound posts, then large surveys.
+    // Wait for higher-priority eligibility queries to settle before granting lower-priority blockers.
     if (hasTourBlockingCandidate) {
       setActiveBlockingExperience("tour");
       return;
     }
 
+    if (!toursReady) {
+      return;
+    }
+
     if (hasOutboundPostBlockingCandidate) {
       setActiveBlockingExperience("outbound_post");
+      return;
+    }
+
+    if (!outboundPostsReady) {
       return;
     }
 
@@ -45,7 +57,9 @@ export function useBlockingExperienceArbitration({
   }, [
     activeBlockingExperience,
     hasTourBlockingCandidate,
+    toursReady,
     hasOutboundPostBlockingCandidate,
+    outboundPostsReady,
     hasLargeSurveyBlockingCandidate,
   ]);
 
@@ -90,7 +104,9 @@ export function useBlockingExperienceArbitration({
 
   const hasAnyPendingBlockingCandidate = useMemo(
     () =>
-      hasTourBlockingCandidate || hasOutboundPostBlockingCandidate || hasLargeSurveyBlockingCandidate,
+      hasTourBlockingCandidate ||
+      hasOutboundPostBlockingCandidate ||
+      hasLargeSurveyBlockingCandidate,
     [hasTourBlockingCandidate, hasOutboundPostBlockingCandidate, hasLargeSurveyBlockingCandidate]
   );
 

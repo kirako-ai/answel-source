@@ -44,6 +44,7 @@ export interface SurveyOverlayProps {
   visitorId: Id<"visitors">;
   sessionId?: string;
   sessionToken?: string;
+  isVisible?: boolean;
   onComplete: () => void;
   onDismiss: () => void;
   primaryColor?: string;

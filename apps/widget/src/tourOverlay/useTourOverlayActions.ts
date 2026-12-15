@@ -26,7 +26,7 @@ interface UseTourOverlayActionsOptions {
   suppressTour: (tourId: Id<"tours">) => void;
   unsuppressTour: (tourId: Id<"tours">) => void;
   moveToStepOrComplete: (nextStepIndex: number, status?: string) => void;
-  closeTourLocally: () => void;
+  closeTourLocally: (dismissedTourId?: Id<"tours">) => void;
   checkpointStepRef: MutableRefObject<string | null>;
   pendingStepScrollRef: MutableRefObject<boolean>;
   skipInFlightRef: MutableRefObject<boolean>;
@@ -215,7 +215,7 @@ export function useTourOverlayActions({
 
       const tourId = activeTour.tour._id;
       suppressTour(tourId);
-      closeTourLocally();
+      closeTourLocally(tourId);
       try {
         await persistAction(tourId);
       } catch (error) {

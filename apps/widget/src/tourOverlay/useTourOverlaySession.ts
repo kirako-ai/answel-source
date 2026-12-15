@@ -52,8 +52,8 @@ interface UseTourOverlaySessionOptions extends OverlayUiSetters, OverlayRefs {
   forcedTourId?: Id<"tours"> | null;
   allowBlockingTour: boolean;
   onBlockingActiveChange?: (isActive: boolean) => void;
-  onTourComplete?: () => void;
-  onTourDismiss?: () => void;
+  onTourComplete?: (tourId?: Id<"tours">) => void;
+  onTourDismiss?: (tourId?: Id<"tours">) => void;
 }
 
 function clearScrollTimers(
@@ -231,6 +231,9 @@ export function useTourOverlaySession({
       return;
     }
 
+    const completedTourId = activeTour.tour._id;
+    suppressTour(completedTourId);
+
     if (activeTour.tour.showConfetti) {
       setShowConfetti(true);
       setTimeout(() => setShowConfetti(false), 3000);
@@ -241,11 +244,11 @@ export function useTourOverlaySession({
         setActiveTour(null);
         setCurrentStepIndex(0);
         resetFeedback();
-        onTourComplete?.();
+        onTourComplete?.(completedTourId);
       },
       activeTour.tour.showConfetti ? 3000 : 0
     );
-  }, [activeTour, onTourComplete, resetFeedback, setShowConfetti]);
+  }, [activeTour, onTourComplete, resetFeedback, setShowConfetti, suppressTour]);
 
   const moveToStepOrComplete = useCallback(
     (nextStepIndex: number, status?: string) => {
@@ -287,28 +290,31 @@ export function useTourOverlaySession({
     ]
   );
 
-  const closeTourLocally = useCallback(() => {
-    clearScrollTimers(scrollSettleTimerRef, scrollForceRecomputeTimerRef);
-    programmaticScrollInFlightRef.current = false;
-    pendingStepScrollRef.current = false;
-    setActiveTour(null);
-    setCurrentStepIndex(0);
-    setElementPosition(null);
-    setTooltipPosition(null);
-    resetFeedback();
-    setShowMoreMenu(false);
-    onTourDismiss?.();
-  }, [
-    onTourDismiss,
-    pendingStepScrollRef,
-    programmaticScrollInFlightRef,
-    resetFeedback,
-    scrollForceRecomputeTimerRef,
-    scrollSettleTimerRef,
-    setElementPosition,
-    setShowMoreMenu,
-    setTooltipPosition,
-  ]);
+  const closeTourLocally = useCallback(
+    (dismissedTourId?: Id<"tours">) => {
+      clearScrollTimers(scrollSettleTimerRef, scrollForceRecomputeTimerRef);
+      programmaticScrollInFlightRef.current = false;
+      pendingStepScrollRef.current = false;
+      setActiveTour(null);
+      setCurrentStepIndex(0);
+      setElementPosition(null);
+      setTooltipPosition(null);
+      resetFeedback();
+      setShowMoreMenu(false);
+      onTourDismiss?.(dismissedTourId);
+    },
+    [
+      onTourDismiss,
+      pendingStepScrollRef,
+      programmaticScrollInFlightRef,
+      resetFeedback,
+      scrollForceRecomputeTimerRef,
+      scrollSettleTimerRef,
+      setElementPosition,
+      setShowMoreMenu,
+      setTooltipPosition,
+    ]
+  );
 
   useEffect(() => {
     if (!currentStep) {

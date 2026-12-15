@@ -220,6 +220,7 @@ describe("OutboundOverlay", () => {
       expect(onBlockingStateChange).toHaveBeenCalledWith({
         hasPendingPost: true,
         hasActivePost: false,
+        hasResolved: true,
       });
     });
     expect(screen.queryByText("Queued post")).not.toBeInTheDocument();
@@ -238,6 +239,34 @@ describe("OutboundOverlay", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Queued post")).toBeVisible();
+    });
+  });
+
+  it("reports hasResolved=false while eligible messages are still loading", async () => {
+    const onBlockingStateChange = vi.fn();
+    const mockedUseQuery = useQuery as unknown as ReturnType<typeof vi.fn>;
+    const mockedUseMutation = useMutation as unknown as ReturnType<typeof vi.fn>;
+    mockedUseQuery.mockReturnValue(undefined);
+    mockedUseMutation.mockImplementation(() => vi.fn().mockResolvedValue(undefined));
+
+    render(
+      <OutboundOverlay
+        workspaceId={workspaceId}
+        visitorId={visitorId}
+        sessionToken="wst_test"
+        sessionId="session_1"
+        currentUrl="http://localhost:4000/"
+        allowBlockingPost={false}
+        onBlockingStateChange={onBlockingStateChange}
+      />
+    );
+
+    await waitFor(() => {
+      expect(onBlockingStateChange).toHaveBeenCalledWith({
+        hasPendingPost: false,
+        hasActivePost: false,
+        hasResolved: false,
+      });
     });
   });
 

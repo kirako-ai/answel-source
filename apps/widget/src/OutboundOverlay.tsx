@@ -60,7 +60,11 @@ interface OutboundOverlayProps {
   sessionId: string;
   currentUrl: string;
   allowBlockingPost?: boolean;
-  onBlockingStateChange?: (state: { hasPendingPost: boolean; hasActivePost: boolean }) => void;
+  onBlockingStateChange?: (state: {
+    hasPendingPost: boolean;
+    hasActivePost: boolean;
+    hasResolved?: boolean;
+  }) => void;
   onStartTour?: (tourId: Id<"tours">) => void;
   onOpenMessenger?: () => void;
   onStartConversation?: (prefillMessage?: string) => void;
@@ -181,16 +185,17 @@ export function OutboundOverlay({
     };
   }, [eligibleMessages, shownMessageIds, isTriggerReady]);
 
+  const hasResolved = eligibleMessages !== undefined;
   const hasActivePost = Boolean(visibleMessages.post);
   const hasPendingPost = Boolean(nextMessages.post && !visibleMessages.post);
 
   useEffect(() => {
-    onBlockingStateChange?.({ hasPendingPost, hasActivePost });
-  }, [onBlockingStateChange, hasPendingPost, hasActivePost]);
+    onBlockingStateChange?.({ hasPendingPost, hasActivePost, hasResolved });
+  }, [onBlockingStateChange, hasPendingPost, hasActivePost, hasResolved]);
 
   useEffect(() => {
     return () => {
-      onBlockingStateChange?.({ hasPendingPost: false, hasActivePost: false });
+      onBlockingStateChange?.({ hasPendingPost: false, hasActivePost: false, hasResolved: false });
     };
   }, [onBlockingStateChange]);
 
