@@ -68,7 +68,7 @@ export const offer = {
     "Help center and tickets",
     "Product tours, surveys, checklists",
     "Email, in-app and push campaigns",
-    "iOS and Android apps",
+    "iOS and Android apps (coming soon)",
     "REST API, webhooks and MCP server",
     "Open source, AGPL-3.0",
   ],
