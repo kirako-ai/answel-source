@@ -1,6 +1,13 @@
 import { makeFunctionReference, type FunctionReference } from "convex/server";
 import { v } from "convex/values";
-import { query, internalMutation } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import {
+  query,
+  mutation,
+  internalMutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getAuthenticatedUserFromSession } from "./auth";
 import { sendEmail, emailTemplates } from "./email";
@@ -19,6 +26,11 @@ import { revokeMemberGrants } from "./oauth";
 import { createError } from "./utils/errors";
 import { scheduleSeatSync } from "./billing/seats";
 import { isReviewDemoEmail } from "./reviewDemo";
+import {
+  generateInvitationToken,
+  hashInvitationToken,
+  isWellFormedInvitationToken,
+} from "./lib/invitationTokens";
 
 // The store review account stays in its demo workspace (#36, reviewDemo.ts)
 function assertNotReviewDemo(email: string | undefined) {
@@ -37,6 +49,7 @@ type CreateInvitationArgs = {
   workspaceId: Id<"workspaces">;
   email: string;
   role: Role;
+  tokenHash?: string;
 };
 
 type CreateInvitationResult = {
@@ -301,6 +314,7 @@ export const createInvitation = internalMutation({
     workspaceId: v.id("workspaces"),
     email: v.string(),
     role: assignableRoleValidator,
+    tokenHash: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.inviterId);
@@ -385,6 +399,7 @@ export const createInvitation = internalMutation({
       invitedBy: user._id,
       status: "pending",
       createdAt: Date.now(),
+      ...(args.tokenHash ? { tokenHash: args.tokenHash } : {}),
     });
 
     await logAudit(ctx, {
@@ -419,11 +434,14 @@ export const inviteToWorkspace = authAction({
   permission: "users.invite",
   handler: async (ctx, args): Promise<{ status: "added" | "invited" }> => {
     const runMutation = getShallowRunMutation(ctx);
+    // The link carries a secret so the sign-up page can show which workspace invites (#380)
+    const token = generateInvitationToken();
     const result = await runMutation(CREATE_INVITATION_REF, {
       inviterId: ctx.user._id,
       workspaceId: args.workspaceId,
       email: args.email,
       role: args.role,
+      tokenHash: await hashInvitationToken(token),
     });
 
     if (result.status === "added") {
@@ -433,7 +451,7 @@ export const inviteToWorkspace = authAction({
       );
       await sendEmail(result.targetEmail, template.subject, template.html);
     } else {
-      const acceptLink = `${args.baseUrl}/invite/accept?email=${encodeURIComponent(result.targetEmail)}`;
+      const acceptLink = `${args.baseUrl}/invite/accept?invitation=${token}`;
       const template = emailTemplates.invitation(
         result.workspaceName,
         result.inviterName ?? "A team member",
@@ -446,22 +464,40 @@ export const inviteToWorkspace = authAction({
   },
 });
 
-export const acceptInvitation = authMutation({
+// The signed-in account with a proven address, whether or not it has a workspace yet: an
+// invited person who signed up has none before accepting (#380).
+async function getSessionUser(ctx: QueryCtx | MutationCtx) {
+  const userId = await getAuthUserId(ctx);
+  if (!userId) {
+    return null;
+  }
+  const user = await ctx.db.get(userId);
+  if (!user?.email) {
+    return null;
+  }
+  return user;
+}
+
+export const acceptInvitation = mutation({
   args: {
     invitationId: v.id("workspaceInvitations"),
   },
   handler: async (ctx, args) => {
+    const user = await getSessionUser(ctx);
+    if (!user) {
+      throw createError("NOT_AUTHENTICATED", "Not authenticated");
+    }
+
     const invitation = await ctx.db.get(args.invitationId);
     if (!invitation) {
       throw createError("NOT_FOUND", "Invitation not found");
     }
 
-    if (invitation.email !== ctx.user.email) {
+    if (invitation.email !== user.email) {
       throw createError("PERMISSION_DENIED", "This invitation is not for you");
     }
 
-    const userDoc = await ctx.db.get(ctx.user._id);
-    if (userDoc?.emailVerificationTime === undefined) {
+    if (user.emailVerificationTime === undefined) {
       throw createError("CONFLICT", "Verify your email address before accepting this invitation");
     }
 
@@ -470,7 +506,7 @@ export const acceptInvitation = authMutation({
     }
 
     await ctx.db.insert("workspaceMembers", {
-      userId: ctx.user._id,
+      userId: user._id,
       workspaceId: invitation.workspaceId,
       role: invitation.role,
       createdAt: Date.now(),
@@ -479,9 +515,17 @@ export const acceptInvitation = authMutation({
     await ctx.db.patch(args.invitationId, { status: "accepted" });
     await scheduleSeatSync(ctx, invitation.workspaceId);
 
+    // An account without a workspace of its own opens in the one it just joined
+    if (!user.workspaceId || !user.role) {
+      await ctx.db.patch(user._id, {
+        workspaceId: invitation.workspaceId,
+        role: invitation.role === "admin" ? "admin" : "agent",
+      });
+    }
+
     await logAudit(ctx, {
       workspaceId: invitation.workspaceId,
-      actorId: ctx.user._id,
+      actorId: user._id,
       actorType: "user",
       action: "user.invited",
       resourceType: "workspaceInvitation",
@@ -500,18 +544,15 @@ export const acceptInvitation = authMutation({
 export const getPendingInvitations = query({
   args: {},
   handler: async (ctx) => {
-    const user = await getAuthenticatedUserFromSession(ctx);
-    if (!user) {
+    const user = await getSessionUser(ctx);
+    if (!user?.email || user.emailVerificationTime === undefined) {
       return [];
     }
-    const userDoc = await ctx.db.get(user._id);
-    if (userDoc?.emailVerificationTime === undefined) {
-      return [];
-    }
+    const email = user.email;
 
     const invitations = await ctx.db
       .query("workspaceInvitations")
-      .withIndex("by_email", (q) => q.eq("email", user.email))
+      .withIndex("by_email", (q) => q.eq("email", email))
       .filter((q) => q.eq(q.field("status"), "pending"))
       .collect();
 
@@ -520,7 +561,9 @@ export const getPendingInvitations = query({
         const workspace = await ctx.db.get(inv.workspaceId);
         const inviter = await ctx.db.get(inv.invitedBy);
         return {
-          ...inv,
+          _id: inv._id,
+          workspaceId: inv.workspaceId,
+          role: inv.role,
           workspaceName: workspace?.name,
           inviterName: inviter?.name || inviter?.email,
         };
@@ -528,6 +571,38 @@ export const getPendingInvitations = query({
     );
 
     return withWorkspaces;
+  },
+});
+
+// What the invitation link shows before signing in (#380): only to whoever holds the link's
+// secret, which only the invited inbox received. Null for an unknown or used invitation.
+export const getInvitationPreview = query({
+  args: {
+    token: v.string(),
+  },
+  handler: async (ctx, args) => {
+    if (!isWellFormedInvitationToken(args.token)) {
+      return null;
+    }
+    const tokenHash = await hashInvitationToken(args.token);
+    const invitation = await ctx.db
+      .query("workspaceInvitations")
+      .withIndex("by_token_hash", (q) => q.eq("tokenHash", tokenHash))
+      .unique();
+    if (!invitation || invitation.status !== "pending") {
+      return null;
+    }
+    const workspace = await ctx.db.get(invitation.workspaceId);
+    if (!workspace) {
+      return null;
+    }
+    const inviter = await ctx.db.get(invitation.invitedBy);
+    return {
+      email: invitation.email,
+      workspaceName: workspace.name,
+      inviterName: inviter?.name || inviter?.email || null,
+      role: invitation.role,
+    };
   },
 });
 
@@ -557,8 +632,16 @@ export const getWorkspacePendingInvitations = query({
     const withInviters = await Promise.all(
       invitations.map(async (inv) => {
         const inviter = await ctx.db.get(inv.invitedBy);
+        // Everything but the link's token hash
         return {
-          ...inv,
+          _id: inv._id,
+          _creationTime: inv._creationTime,
+          workspaceId: inv.workspaceId,
+          email: inv.email,
+          role: inv.role,
+          invitedBy: inv.invitedBy,
+          status: inv.status,
+          createdAt: inv.createdAt,
           inviterName: inviter?.name || inviter?.email,
         };
       })

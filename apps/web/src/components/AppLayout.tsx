@@ -237,6 +237,8 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
   const user = auth?.user ?? null;
   const authLoading = auth?.isLoading ?? false;
   const needsWorkspaceSelection = auth?.needsWorkspaceSelection ?? false;
+  // An invited account has no workspace until it accepts its invitation (#380)
+  const hasNoWorkspace = !!user && (auth?.workspaces.length ?? 0) === 0;
 
   useEffect(() => {
     if (!isCompactViewport && mobileNavOpen) {
@@ -300,8 +302,10 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
 
     if (!authLoading && !user) {
       router.push("/login");
+    } else if (!authLoading && hasNoWorkspace) {
+      router.replace("/invite/accept");
     }
-  }, [authLoading, hasAuthProvider, user, router]);
+  }, [authLoading, hasAuthProvider, hasNoWorkspace, user, router]);
 
   if (backendLoading) {
     return (
@@ -339,6 +343,14 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
 
   if (!user) {
     return null;
+  }
+
+  if (hasNoWorkspace) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   const userLabel = user.name || user.email || "User";

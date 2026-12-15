@@ -77,3 +77,36 @@ export function useAuthHomeRouteConvex(
     ),
   };
 }
+
+// An invited account has no workspace until it accepts (#380).
+export type MobilePendingInvitation = {
+  _id: Id<"workspaceInvitations">;
+  workspaceId: Id<"workspaces">;
+  role: string;
+  workspaceName?: string;
+  inviterName?: string;
+};
+
+const PENDING_INVITATIONS_QUERY_REF = makeFunctionReference<
+  "query",
+  Record<string, never>,
+  MobilePendingInvitation[]
+>("workspaceMembers:getPendingInvitations");
+const ACCEPT_INVITATION_MUTATION_REF = makeFunctionReference<
+  "mutation",
+  { invitationId: Id<"workspaceInvitations"> },
+  { success: boolean }
+>("workspaceMembers:acceptInvitation");
+const CREATE_FIRST_WORKSPACE_MUTATION_REF = makeFunctionReference<
+  "mutation",
+  { name?: string },
+  { workspaceId: Id<"workspaces"> }
+>("auth:createFirstWorkspace");
+
+export function useInvitationsConvex(enabled: boolean) {
+  return {
+    pendingInvitations: useMobileQuery(PENDING_INVITATIONS_QUERY_REF, enabled ? {} : "skip"),
+    acceptInvitation: useMobileMutation(ACCEPT_INVITATION_MUTATION_REF),
+    createFirstWorkspace: useMobileMutation(CREATE_FIRST_WORKSPACE_MUTATION_REF),
+  };
+}

@@ -14,7 +14,7 @@ import {
   type OAuthSignInOutcome,
 } from "../utils/oauthSignIn";
 
-type HomePath = "/workspace" | "/onboarding" | "/inbox";
+type HomePath = "/invitations" | "/workspace" | "/onboarding" | "/inbox";
 
 interface AuthContextType {
   user: User | null;
@@ -151,11 +151,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     shouldResolveHostedOnboarding
   );
   const isHomeRouteLoading = shouldResolveHostedOnboarding && hostedOnboardingState === undefined;
-  const defaultHomePath: HomePath = shouldRequireWorkspaceSelection
-    ? "/workspace"
-    : hostedOnboardingState && !hostedOnboardingState.isWidgetVerified
-      ? "/onboarding"
-      : "/inbox";
+  // An invited account has no workspace until it accepts its invitation (#380)
+  const hasNoWorkspace = isAuthenticated && workspaces.length === 0;
+  const defaultHomePath: HomePath = hasNoWorkspace
+    ? "/invitations"
+    : shouldRequireWorkspaceSelection
+      ? "/workspace"
+      : hostedOnboardingState && !hostedOnboardingState.isWidgetVerified
+        ? "/onboarding"
+        : "/inbox";
   const isLoading = convexAuthUser === undefined || (!!user && isWorkspaceLoading);
 
   const loginWithOTP = useCallback(

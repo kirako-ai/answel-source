@@ -28,8 +28,27 @@ import {
   type AuthUiError,
 } from "@/lib/authUi";
 import { AlertCircle, Mail } from "lucide-react";
+import { readInvitationToken, useInvitationPreview } from "@/app/invite/useInvitationPreview";
 
 type EmailCodeStep = "details" | "code";
+
+const INVITE_ACCEPT_PATH = "/invite/accept";
+
+type InvitationLink = {
+  /** The secret of the e-mail link, which alone may reveal the inviting workspace (#380). */
+  token: string | null;
+  /** The invited address of an older link (no secret): prefilled, nothing looked up. */
+  email: string;
+};
+
+/** The invitation this sign-up comes from, or null for an ordinary sign-up. */
+function readInvitationLink(search: string): InvitationLink | null {
+  const token = readInvitationToken(search);
+  if (!token && getPostAuthPath(search) !== INVITE_ACCEPT_PATH) {
+    return null;
+  }
+  return { token, email: new URLSearchParams(search).get("email")?.trim() ?? "" };
+}
 
 /** Terminal 2.0 entry canvas: dot grid, top beam and the centered answel mark. */
 function AuthShell({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -75,6 +94,10 @@ function SignupForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [emailCodeStep, setEmailCodeStep] = useState<EmailCodeStep>("details");
+  const [invitationLink, setInvitationLink] = useState<InvitationLink | null>(null);
+  const invitation = useInvitationPreview(invitationLink?.token ?? null);
+  // The address the invitation was sent to: the account must use it to join.
+  const invitedEmail = invitation?.email ?? (invitationLink?.email || null);
   // Name and workspace name to save once the new session is active on the server.
   const [pendingProfile, setPendingProfile] = useState<{
     email: string;
@@ -82,6 +105,17 @@ function SignupForm() {
     workspaceName: string;
   } | null>(null);
   const sessionEmail = auth?.user?.email?.trim().toLowerCase() ?? null;
+
+  // Read once in the browser: the static page is rendered without a query string.
+  useEffect(() => {
+    setInvitationLink(readInvitationLink(window.location.search));
+  }, []);
+
+  useEffect(() => {
+    if (invitedEmail) {
+      setEmail(invitedEmail);
+    }
+  }, [invitedEmail]);
 
   // The code sign-in resolves before the Convex client sends the new session token, so the
   // profile is saved only once the user query sees the new account's session. Checking the
@@ -109,7 +143,8 @@ function SignupForm() {
     setOtpCode("");
   };
 
-  // The account and its default workspace are created on the server when the provider returns.
+  // The account (and, unless an invitation waits for its address, its own workspace) is
+  // created on the server when the provider returns.
   const handleProviderSignUp = async (provider: OAuthProvider) => {
     if (isLoading || isRedirecting) {
       return;
@@ -171,7 +206,12 @@ function SignupForm() {
     setIsLoading(true);
     try {
       await withAuthRequestTimeout(() => loginWithOTP(email, otpCode.trim()));
-      setPendingProfile({ email: email.trim().toLowerCase(), name, workspaceName });
+      setPendingProfile({
+        email: email.trim().toLowerCase(),
+        name,
+        // An invited account joins the inviting workspace: no workspace of its own to name
+        workspaceName: invitationLink ? "" : workspaceName,
+      });
     } catch (err) {
       setError(mapOtpVerifyError(err));
       setIsLoading(false);
@@ -179,6 +219,10 @@ function SignupForm() {
   };
 
   const errorMessage = error?.message;
+  const loginHref = invitationLink
+    ? `/login?next=${encodeURIComponent(INVITE_ACCEPT_PATH)}`
+    : "/login";
+  const invitationLinkExpired = Boolean(invitationLink?.token) && invitation === null;
 
   if (emailCodeStep === "code") {
     return (
@@ -272,7 +316,7 @@ function SignupForm() {
           <div className="mt-4 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link
-              href="/login"
+              href={loginHref}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               Sign in
@@ -286,11 +330,39 @@ function SignupForm() {
   return (
     <Card className="w-full">
       <CardHeader className="items-center text-center">
-        <p className="label-mono text-muted-foreground/80">Get started</p>
-        <CardTitle className="text-2xl tracking-[-0.025em]">Create your account</CardTitle>
-        <CardDescription>Set up your answel workspace in a minute.</CardDescription>
+        <p className="label-mono text-muted-foreground/80">
+          {invitationLink ? "Invitation" : "Get started"}
+        </p>
+        <CardTitle className="text-2xl tracking-[-0.025em]">
+          {invitation
+            ? `Join ${invitation.workspaceName}`
+            : invitationLink
+              ? "Join your team"
+              : "Create your account"}
+        </CardTitle>
+        <CardDescription>
+          {invitation ? (
+            <>
+              {invitation.inviterName ? (
+                <>
+                  <strong>{invitation.inviterName}</strong> invited you to{" "}
+                </>
+              ) : (
+                <>You&apos;re invited to </>
+              )}
+              <strong>{invitation.workspaceName}</strong>. Create your account to join.
+            </>
+          ) : invitationLink ? (
+            "Create your account, then accept the invitation."
+          ) : (
+            "Set up your answel workspace in a minute."
+          )}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {invitationLinkExpired && (
+          <AuthError message="This invitation link is no longer valid. Ask your team for a new one." />
+        )}
         {errorMessage && <AuthError message={errorMessage} />}
 
         <OAuthSignInButtons
@@ -323,22 +395,32 @@ function SignupForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
+              readOnly={invitedEmail !== null}
+              aria-describedby={invitedEmail ? "invited-email-hint" : undefined}
               required
             />
+            {invitedEmail ? (
+              <p id="invited-email-hint" className="text-xs text-muted-foreground">
+                The invitation was sent to this address. Use it, or the Google, GitHub or Apple
+                account with the same address, to join.
+              </p>
+            ) : null}
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor="workspace-name" className="text-sm font-medium text-foreground">
-              Workspace name (optional)
-            </label>
-            <Input
-              id="workspace-name"
-              type="text"
-              value={workspaceName}
-              onChange={(e) => setWorkspaceName(e.target.value)}
-              placeholder="Acme Support"
-            />
-          </div>
+          {invitationLink ? null : (
+            <div className="space-y-2">
+              <label htmlFor="workspace-name" className="text-sm font-medium text-foreground">
+                Workspace name (optional)
+              </label>
+              <Input
+                id="workspace-name"
+                type="text"
+                value={workspaceName}
+                onChange={(e) => setWorkspaceName(e.target.value)}
+                placeholder="Acme Support"
+              />
+            </div>
+          )}
 
           <p className="text-sm text-muted-foreground">
             We&apos;ll send a 6-digit verification code to create your account.
@@ -352,7 +434,7 @@ function SignupForm() {
         <div className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link
-            href="/login"
+            href={loginHref}
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
             Sign in

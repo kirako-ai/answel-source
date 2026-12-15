@@ -39,18 +39,27 @@ function AuthNavigationGuard({ children }: { children: React.ReactNode }) {
     const onAppRoot = inAppGroup && segments.length === 1;
     const currentAppRoute = segments.at(1) ?? "";
     const onWorkspaceRoute = inAppGroup && currentAppRoute === "workspace";
+    const onInvitationsRoute = inAppGroup && currentAppRoute === "invitations";
     const onOnboardingRoute = inAppGroup && currentAppRoute === "onboarding";
     const onHomeEntryRoute = inAppGroup && (onAppRoot || (currentAppRoute as string) === "index");
 
     const homeRoute =
-      defaultHomePath === "/workspace"
-        ? "/workspace"
-        : defaultHomePath === "/onboarding"
-          ? "/onboarding"
-          : "/inbox";
+      defaultHomePath === "/invitations"
+        ? "/invitations"
+        : defaultHomePath === "/workspace"
+          ? "/workspace"
+          : defaultHomePath === "/onboarding"
+            ? "/onboarding"
+            : "/inbox";
 
     if (isAuthenticated && inAuthGroup && !onBackendScreen) {
       // User is authenticated but on login/signup screen - redirect to home.
+      router.replace(homeRoute as never);
+    } else if (isAuthenticated && defaultHomePath === "/invitations" && !onInvitationsRoute) {
+      // An account in no workspace yet (invited, #380) accepts its invitation first.
+      router.replace("/invitations" as never);
+    } else if (isAuthenticated && defaultHomePath !== "/invitations" && onInvitationsRoute) {
+      // It joined or created a workspace: route to the new default home.
       router.replace(homeRoute as never);
     } else if (isAuthenticated && defaultHomePath === "/workspace" && !onWorkspaceRoute) {
       // If a first-time user has multiple workspaces, force explicit workspace choice first.

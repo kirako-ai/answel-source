@@ -20,6 +20,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Mail } from "lucide-react";
 import { AnswelLogo } from "@/components/AnswelLogo";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { useWebMutation, useWebQuery, webMutationRef, webQueryRef } from "@/lib/convex/hooks";
+import { readInvitationToken, useInvitationPreview } from "../useInvitationPreview";
 
 type PendingInvitation = {
   _id: Id<"workspaceInvitations">;
@@ -36,6 +37,10 @@ const ACCEPT_INVITATION_REF = webMutationRef<
   { invitationId: Id<"workspaceInvitations"> },
   { success: boolean }
 >("workspaceMembers:acceptInvitation");
+const CREATE_FIRST_WORKSPACE_REF = webMutationRef<
+  { name?: string },
+  { workspaceId: Id<"workspaces"> }
+>("auth:createFirstWorkspace");
 
 const NEXT_PARAM = `next=${encodeURIComponent("/invite/accept")}`;
 
@@ -76,7 +81,51 @@ function InvitationsSkeleton(): React.JSX.Element {
   );
 }
 
-function PendingInvitations({ email }: { email: string }): React.JSX.Element {
+// An account in no workspace (its invitation was revoked before it accepted, #380) starts its
+// own, as a sign-up without invitation would have.
+function CreateFirstWorkspace(): React.JSX.Element {
+  const router = useRouter();
+  const createFirstWorkspace = useWebMutation(CREATE_FIRST_WORKSPACE_REF);
+  const [isCreating, setIsCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCreate = async () => {
+    if (isCreating) {
+      return;
+    }
+    setError(null);
+    setIsCreating(true);
+    try {
+      await createFirstWorkspace({});
+      router.push("/");
+    } catch {
+      setError("We couldn't create your workspace. Please try again.");
+      setIsCreating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertDescription className="text-foreground">{error}</AlertDescription>
+        </Alert>
+      )}
+      <Button className="w-full" onClick={handleCreate} disabled={isCreating}>
+        {isCreating ? "Creating..." : "Create my own workspace"}
+      </Button>
+    </div>
+  );
+}
+
+function PendingInvitations({
+  email,
+  hasWorkspace,
+}: {
+  email: string;
+  hasWorkspace: boolean;
+}): React.JSX.Element {
   const router = useRouter();
   const auth = useAuthOptional();
   const invitations = useWebQuery(PENDING_INVITATIONS_QUERY_REF, {});
@@ -140,11 +189,15 @@ function PendingInvitations({ email }: { email: string }): React.JSX.Element {
           No pending invitation for <strong>{email}</strong>. An invitation can only be accepted
           from the address it was sent to.
         </p>
-        <Link href="/">
-          <Button variant="outline" className="w-full">
-            Go to my workspace
-          </Button>
-        </Link>
+        {hasWorkspace ? (
+          <Link href="/">
+            <Button variant="outline" className="w-full">
+              Go to my workspace
+            </Button>
+          </Link>
+        ) : (
+          <CreateFirstWorkspace />
+        )}
       </div>
     );
   }
@@ -189,17 +242,24 @@ function PendingInvitations({ email }: { email: string }): React.JSX.Element {
 export default function InviteAcceptPage(): React.JSX.Element {
   const searchParams = useSearchParams();
   const auth = useAuthOptional();
-  const [email, setEmail] = useState<string | null>(null);
+  const [emailParam, setEmailParam] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  // Only the link's secret reveals the inviting workspace (#380)
+  const invitation = useInvitationPreview(token);
 
   useEffect(() => {
-    const emailParam = searchParams.get("email");
-    if (emailParam) {
-      setEmail(emailParam);
-    }
+    setEmailParam(searchParams.get("email"));
+    setToken(readInvitationToken(searchParams.toString()));
   }, [searchParams]);
 
+  const email = invitation?.email ?? emailParam;
   const signedInUser = auth?.user ?? null;
   const authLoading = auth?.isLoading ?? false;
+  const signupHref = token
+    ? `/signup?invitation=${token}&${NEXT_PARAM}`
+    : email
+      ? `/signup?email=${encodeURIComponent(email)}&${NEXT_PARAM}`
+      : `/signup?${NEXT_PARAM}`;
 
   return (
     <AuthShell>
@@ -209,11 +269,24 @@ export default function InviteAcceptPage(): React.JSX.Element {
             <Mail className="h-[18px] w-[18px]" />
           </span>
           <p className="label-mono text-muted-foreground/80">Invitation</p>
-          <CardTitle className="text-2xl tracking-[-0.025em]">You&apos;ve been invited</CardTitle>
+          <CardTitle className="text-2xl tracking-[-0.025em]">
+            {invitation ? `Join ${invitation.workspaceName}` : "You've been invited"}
+          </CardTitle>
           <CardDescription>
             {signedInUser ? (
               <>
                 Signed in as <strong>{signedInUser.email}</strong>
+              </>
+            ) : invitation ? (
+              <>
+                {invitation.inviterName ? (
+                  <>
+                    <strong>{invitation.inviterName}</strong> invited{" "}
+                  </>
+                ) : (
+                  <>Invitation for </>
+                )}
+                <strong>{invitation.email}</strong>. Sign up or sign in with this address to join.
               </>
             ) : email ? (
               <>
@@ -232,7 +305,10 @@ export default function InviteAcceptPage(): React.JSX.Element {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : signedInUser ? (
-            <PendingInvitations email={signedInUser.email} />
+            <PendingInvitations
+              email={signedInUser.email}
+              hasWorkspace={(auth?.workspaces.length ?? 0) > 0}
+            />
           ) : (
             <>
               <p className="text-sm text-muted-foreground text-center">
@@ -240,13 +316,7 @@ export default function InviteAcceptPage(): React.JSX.Element {
               </p>
 
               <div className="flex flex-col gap-2">
-                <Link
-                  href={
-                    email
-                      ? `/signup?email=${encodeURIComponent(email)}&${NEXT_PARAM}`
-                      : `/signup?${NEXT_PARAM}`
-                  }
-                >
+                <Link href={signupHref}>
                   <Button className="w-full">
                     Create Account
                     <ArrowRight className="h-4 w-4 ml-2" />

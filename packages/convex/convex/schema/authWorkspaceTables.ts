@@ -89,10 +89,14 @@ export const authWorkspaceTables = {
     invitedBy: v.id("users"),
     status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("declined")),
     createdAt: v.number(),
+    // SHA-256 of the secret carried by the e-mail link (#380). The link alone may show which
+    // workspace invites the address; the token itself is never stored.
+    tokenHash: v.optional(v.string()),
   })
     .index("by_workspace", ["workspaceId"])
     .index("by_email", ["email"])
-    .index("by_email_workspace", ["email", "workspaceId"]),
+    .index("by_email_workspace", ["email", "workspaceId"])
+    .index("by_token_hash", ["tokenHash"]),
 
   // Workspace API keys (#32). The key itself is shown once at creation and never stored:
   // only its SHA-256 fingerprint, and a short prefix to recognize it in the list.

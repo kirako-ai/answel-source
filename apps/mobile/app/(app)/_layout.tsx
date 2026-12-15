@@ -51,6 +51,7 @@ function AppLayoutContent() {
           contentStyle: { backgroundColor: theme.colors.bg },
         }}
       >
+        <Stack.Screen name="invitations" options={{ title: "Invitations" }} />
         <Stack.Screen name="workspace" options={{ title: "Select Workspace" }} />
         <Stack.Screen name="onboarding" options={{ title: "Onboarding" }} />
         <Stack.Screen name="index" options={{ title: "Inbox", headerShown: true }} />

@@ -10,6 +10,7 @@ const {
   loginWithOTPMock,
   completeSignupProfileMock,
   signInWithProviderMock,
+  useWebQueryMock,
 } = vi.hoisted(() => ({
   useAuthOptionalMock: vi.fn(),
   useBackendMock: vi.fn(),
@@ -18,6 +19,12 @@ const {
   loginWithOTPMock: vi.fn(),
   completeSignupProfileMock: vi.fn(),
   signInWithProviderMock: vi.fn(),
+  useWebQueryMock: vi.fn(),
+}));
+
+vi.mock("@/lib/convex/hooks", () => ({
+  webQueryRef: (name: string) => name,
+  useWebQuery: (ref: string, args: unknown) => useWebQueryMock(ref, args),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -84,6 +91,8 @@ function fillDetails(name: string, email: string, workspaceName?: string) {
 describe("signup page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, "", "/signup");
+    useWebQueryMock.mockReturnValue(undefined);
     sendOTPCodeMock.mockResolvedValue(undefined);
     loginWithOTPMock.mockResolvedValue(undefined);
     completeSignupProfileMock.mockResolvedValue(undefined);
@@ -256,6 +265,112 @@ describe("signup page", () => {
 
     await waitFor(() => {
       expect(completeSignupProfileMock).toHaveBeenCalledWith("New User", "New Workspace");
+    });
+  });
+
+  describe("from an invitation (#380)", () => {
+    const token = "a".repeat(43);
+
+    async function verifyCode(view: ReturnType<typeof renderSignupPage>, email: string) {
+      fireEvent.click(screen.getByRole("button", { name: /^send verification code$/i }));
+      await waitFor(() => {
+        expect(sendOTPCodeMock).toHaveBeenCalledWith(email);
+      });
+      fireEvent.change(await screen.findByPlaceholderText("000000"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /^verify & create account$/i }));
+      await waitFor(() => {
+        expect(loginWithOTPMock).toHaveBeenCalledWith(email, "123456");
+      });
+      useAuthOptionalMock.mockReturnValue({
+        ...useAuthOptionalMock.mock.results.at(-1)?.value,
+        isAuthenticated: true,
+        user: { email },
+      });
+      view.rerender(<SignupPage />);
+    }
+
+    it("names the inviting workspace, binds the address and asks no workspace name", async () => {
+      window.history.replaceState(null, "", `/signup?invitation=${token}&next=%2Finvite%2Faccept`);
+      useWebQueryMock.mockImplementation((ref: string, args: unknown) =>
+        ref === "workspaceMembers:getInvitationPreview" && args !== "skip"
+          ? {
+              email: "invitee@example.com",
+              workspaceName: "Acme Support",
+              inviterName: "Grace",
+              role: "agent",
+            }
+          : undefined
+      );
+      const view = renderSignupPage();
+
+      expect(await screen.findByRole("heading", { name: "Join Acme Support" })).toBeInTheDocument();
+      expect(screen.getByText("Grace")).toBeInTheDocument();
+      expect(useWebQueryMock).toHaveBeenCalledWith("workspaceMembers:getInvitationPreview", {
+        token,
+      });
+      const emailInput = screen.getByLabelText("Email", { exact: true });
+      await waitFor(() => {
+        expect(emailInput).toHaveValue("invitee@example.com");
+      });
+      expect(emailInput).toHaveAttribute("readonly");
+      expect(screen.queryByLabelText(/workspace name/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute(
+        "href",
+        "/login?next=%2Finvite%2Faccept"
+      );
+
+      fireEvent.change(screen.getByLabelText("Name", { exact: true }), {
+        target: { value: "Ada" },
+      });
+      await verifyCode(view, "invitee@example.com");
+
+      await waitFor(() => {
+        expect(completeSignupProfileMock).toHaveBeenCalledWith("Ada", "");
+        expect(routerPushMock).toHaveBeenCalledWith("/invite/accept");
+      });
+    });
+
+    it("signs up with a provider from the invitation link", async () => {
+      window.history.replaceState(null, "", `/signup?invitation=${token}&next=%2Finvite%2Faccept`);
+      renderSignupPage();
+
+      fireEvent.click(screen.getByRole("button", { name: /continue with google/i }));
+
+      await waitFor(() => {
+        expect(signInWithProviderMock).toHaveBeenCalledWith("google");
+      });
+    });
+
+    it("prefills an older link's address without revealing any workspace", async () => {
+      window.history.replaceState(
+        null,
+        "",
+        "/signup?email=old-link%40example.com&next=%2Finvite%2Faccept"
+      );
+      renderSignupPage();
+
+      expect(await screen.findByRole("heading", { name: "Join your team" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Email", { exact: true })).toHaveValue("old-link@example.com");
+      expect(screen.queryByLabelText(/workspace name/i)).not.toBeInTheDocument();
+      // Without the link's secret, nothing is looked up
+      expect(useWebQueryMock).not.toHaveBeenCalledWith(
+        "workspaceMembers:getInvitationPreview",
+        expect.objectContaining({ token: expect.any(String) })
+      );
+    });
+
+    it("says so when the invitation link is no longer valid", async () => {
+      window.history.replaceState(null, "", `/signup?invitation=${token}`);
+      useWebQueryMock.mockImplementation((_ref: string, args: unknown) =>
+        args === "skip" ? undefined : null
+      );
+      renderSignupPage();
+
+      expect(
+        await screen.findByText(/this invitation link is no longer valid/i)
+      ).toBeInTheDocument();
     });
   });
 });

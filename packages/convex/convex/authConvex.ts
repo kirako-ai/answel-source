@@ -10,8 +10,7 @@ import { alphabet, generateRandomString } from "oslo/crypto";
 import { Resend as ResendAPI } from "resend";
 import type { DatabaseWriter } from "./_generated/server";
 import { createError } from "./utils/errors";
-import { startWorkspaceTrial } from "./billing/access";
-import { generateUniqueHelpCenterSlug } from "./lib/helpCenterSlug";
+import { createOwnWorkspace, defaultWorkspaceName, hasPendingInvitation } from "./lib/signupWorkspace";
 import { REVIEW_DEMO_PROVIDER_ID, authorizeReviewDemo, reviewDemoCrypto } from "./reviewDemo";
 
 const EMAIL_CODE_MAX_AGE_SECONDS = 60 * 10; // 10 minutes
@@ -208,7 +207,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         process.env.ALLOW_TEST_DATA === "true"
       );
     },
-    // Create workspace and membership when a new user signs up.
+    // Create workspace and membership when a new user signs up, unless an invitation waits.
     // E-mail code: called when the code is requested (address not proven yet), and again
     // with `emailVerified` once the code has been entered; no session exists before that.
     // Google, GitHub, Apple: called once, with the address the provider has verified.
@@ -274,45 +273,31 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         return existingUserByEmail._id;
       }
 
-      // New user - create workspace and membership
+      // New user
       const now = Date.now();
-      const defaultWorkspaceName = name
-        ? `${name}'s Workspace`
-        : `${normalizedEmail.split("@")[0]}'s Workspace`;
-      const resolvedWorkspaceName =
-        workspaceName && workspaceName.length > 0 ? workspaceName : defaultWorkspaceName;
-
-      // Create workspace
-      const workspaceId = await db.insert("workspaces", {
-        name: resolvedWorkspaceName,
-        createdAt: now,
-        helpCenterAccessPolicy: "public",
-        helpCenterSlug: await generateUniqueHelpCenterSlug(db, resolvedWorkspaceName),
-      });
-
-      // Create user
       const image = args.profile.image as string | undefined;
       const userId = await db.insert("users", {
         email: normalizedEmail,
         name,
         ...(image ? { image } : {}),
         ...(emailVerified ? { emailVerificationTime: now } : {}),
-        workspaceId,
-        role: "admin",
         createdAt: now,
       });
 
-      // Create workspace membership
-      await db.insert("workspaceMembers", {
-        userId,
-        workspaceId,
-        role: "admin",
-        createdAt: now,
-      });
-      await startWorkspaceTrial({ db }, workspaceId, now);
+      // Invited address (#380): no workspace of its own. Once signed in with the address
+      // proven, the person accepts the invitation (workspaceMembers.acceptInvitation) and
+      // lands in the inviting workspace. Skipping the workspace grants nothing: an e-mail code
+      // account has no session before its owner enters the code, and invitations still
+      // require a verified address.
+      if (await hasPendingInvitation(db, normalizedEmail)) {
+        return userId;
+      }
 
-      // Pending invitations are not accepted here: the address is not proven yet.
-      // The user accepts them explicitly once signed in (workspaceMembers.acceptInvitation).
+      const resolvedWorkspaceName =
+        workspaceName && workspaceName.length > 0
+          ? workspaceName
+          : defaultWorkspaceName(name, normalizedEmail);
+      await createOwnWorkspace(db, userId, resolvedWorkspaceName, now);
 
       return userId;
     },

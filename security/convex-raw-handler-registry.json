@@ -246,8 +246,8 @@
     },
     {
       "file": "packages/convex/convex/workspaceMembers.ts",
-      "handlerCount": 5,
-      "digest": "b800c9bd6183e84c96353dd05ef3a91983577847ff5cbef434280a297120d4a8",
+      "handlerCount": 4,
+      "digest": "f755432ba13e2fd936bbbf88e146134af309ad27110b0f08729fc411faf08a58",
       "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
     },
     {

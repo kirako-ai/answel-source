@@ -3,6 +3,7 @@ import { mutation, query, QueryCtx, MutationCtx, internalMutation } from "./_gen
 import { Doc, Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { createError } from "./utils/errors";
+import { createOwnWorkspace, defaultWorkspaceName } from "./lib/signupWorkspace";
 
 // Re-export Convex Auth functions so they're available as api.auth.signIn, api.auth.signOut
 export { signIn, signOut, store, isAuthenticated } from "./authConvex";
@@ -155,10 +156,11 @@ export const completeSignupProfile = mutation({
     }
 
     const user = await ctx.db.get(userId);
-    if (!user || !user.email || !user.workspaceId) {
+    if (!user || !user.email) {
       throw createError("NOT_FOUND", "User not found");
     }
-    const workspaceId = user.workspaceId as Id<"workspaces">;
+    // An invited account has no workspace until it accepts (#380): only its name is saved
+    const workspaceId = user.workspaceId;
 
     const trimmedName = args.name?.trim();
     const trimmedWorkspaceName = args.workspaceName?.trim();
@@ -170,7 +172,7 @@ export const completeSignupProfile = mutation({
       userNameUpdated = true;
     }
 
-    if (trimmedWorkspaceName && trimmedWorkspaceName.length > 0) {
+    if (workspaceId && trimmedWorkspaceName && trimmedWorkspaceName.length > 0) {
       const membership = await ctx.db
         .query("workspaceMembers")
         .withIndex("by_user_workspace", (q) =>
@@ -203,6 +205,47 @@ export const completeSignupProfile = mutation({
     }
 
     return { success: true, userNameUpdated, workspaceNameUpdated };
+  },
+});
+
+const MAX_WORKSPACE_NAME_LENGTH = 100;
+
+// A signed-in account that belongs to no workspace (an invitation revoked before it was
+// accepted, #380) creates its own, as a sign-up would have.
+export const createFirstWorkspace = mutation({
+  args: {
+    name: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw createError("NOT_AUTHENTICATED", "Not authenticated");
+    }
+    const user = await ctx.db.get(userId);
+    if (!user || !user.email) {
+      throw createError("NOT_FOUND", "User not found");
+    }
+    if (user.emailVerificationTime === undefined) {
+      throw createError("CONFLICT", "Verify your email address first");
+    }
+    const membership = await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    if (membership) {
+      throw createError("CONFLICT", "You already belong to a workspace");
+    }
+
+    const trimmedName = args.name?.trim();
+    if (trimmedName && trimmedName.length > MAX_WORKSPACE_NAME_LENGTH) {
+      throw createError(
+        "INVALID_INPUT",
+        `Workspace name must be ${MAX_WORKSPACE_NAME_LENGTH} characters or less`
+      );
+    }
+    const workspaceName = trimmedName || defaultWorkspaceName(user.name, user.email);
+    const workspaceId = await createOwnWorkspace(ctx.db, userId, workspaceName, Date.now());
+    return { workspaceId };
   },
 });
 
