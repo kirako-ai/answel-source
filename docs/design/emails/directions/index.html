@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-mails answel, directions</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0a0a; --surface:#111; --border:#262626; --text:#ededed; --muted:#a1a1a1; --accent:#5ce1e6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Geist, system-ui, sans-serif; }
+  header { padding:40px 24px 8px; max-width:1500px; margin:0 auto; }
+  h1 { font-size:28px; letter-spacing:-0.02em; margin:0 0 8px; font-weight:600; }
+  p.lead { color:var(--muted); margin:0 0 20px; max-width:760px; line-height:1.55; }
+  .mono { font-family:"Geist Mono", ui-monospace, monospace; }
+  .toggle { display:inline-flex; border:1px solid var(--border); border-radius:999px; padding:3px; gap:2px; }
+  .toggle button { background:none; border:0; color:var(--muted); font:500 13px "Geist Mono", monospace; padding:6px 14px; border-radius:999px; cursor:pointer; }
+  .toggle button[aria-pressed="true"] { background:var(--text); color:var(--bg); }
+  main { max-width:1500px; margin:0 auto; padding:16px 24px 64px; }
+  .heads, .row { display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; align-items:start; }
+  .heads { position:sticky; top:0; background:var(--bg); padding:14px 0; z-index:2; border-bottom:1px solid var(--border); }
+  .heads div h2 { font-size:16px; margin:0 0 4px; }
+  .heads div p { margin:0; color:var(--muted); font-size:13px; line-height:1.45; }
+  section h3 { font:500 12px "Geist Mono", monospace; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:36px 0 12px; }
+  figure { margin:0; background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  figure img { display:block; width:100%; height:auto; }
+  figcaption { padding:10px 14px; font-size:12px; color:var(--muted); border-top:1px solid var(--border); }
+  figcaption a { color:var(--accent); }
+  .visitor { display:grid; grid-template-columns:minmax(0, 520px) 1fr; gap:28px; align-items:start; }
+  .visitor p { color:var(--muted); line-height:1.6; margin:0 0 12px; }
+  @media (max-width: 900px) {
+    .heads { display:none; }
+    .row { grid-template-columns:1fr; }
+    .row figure::before { content:attr(data-dir); display:block; padding:10px 14px; font:500 12px "Geist Mono", monospace; color:var(--muted); border-bottom:1px solid var(--border); }
+    .visitor { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>E-mails answel : trois directions</h1>
+  <p class="lead">Issue #391, phase 1. Trois e-mails représentatifs envoyés aux membres d'un espace, dans trois directions, puis l'e-mail envoyé à un visiteur au nom d'un client. Données fictives (espace de démonstration "Lumen"). Captures rendues par Chromium : le mode sombre montre ce qu'affichent Apple Mail et Outlook.com, Gmail applique sa propre inversion.</p>
+  <div class="toggle" role="group" aria-label="Thème">
+    <button type="button" data-scheme="light" aria-pressed="true">Clair</button>
+    <button type="button" data-scheme="dark" aria-pressed="false">Sombre</button>
+  </div>
+</header>
+<main>
+  <div class="heads">
+    <div><h2>A. Console</h2><p>Sombre d'abord, carte en relief, étiquettes en Geist Mono, bouton cyan. Le prolongement direct de l'app et du site.</p></div>
+    <div><h2>B. Editorial</h2><p>Clair, sans carte, grand titre, filets fins, bouton noir. Le cyan seulement sur les liens.</p></div>
+    <div><h2>C. Texte</h2><p>Comme un e-mail écrit à la main : aucune boîte, un lien souligné, signé. Le plus sûr en délivrabilité.</p></div>
+  </div>
+
+  <section><h3>1. Code de connexion</h3><div class="row" data-email="sign-in-code"></div></section>
+  <section><h3>2. Nouveau message d'un visiteur</h3><div class="row" data-email="new-message"></div></section>
+  <section><h3>3. Fin d'essai (e-mail proposé, n'existe pas encore)</h3><div class="row" data-email="trial-ending"></div></section>
+
+  <section>
+    <h3>4. Réponse à un visiteur, au nom du client</h3>
+    <div class="visitor">
+      <figure><img data-visitor alt="Réponse de l'équipe Lumen à une visiteuse" src="visiteur/agent-reply-light.png"><figcaption><a href="visiteur/agent-reply.html">Ouvrir le HTML</a></figcaption></figure>
+      <div>
+        <p>Commun aux trois directions : cet e-mail appartient au client, pas à answel. Nom et couleur du client (ici un carré "L" orange, son logo en production), polices système, aucune carte, citation du message d'origine comme un vrai fil e-mail.</p>
+        <p>Seule trace d'answel : "via answel" en gris clair dans le pied, à décider (on peut le retirer, ou le réserver à l'essai).</p>
+        <p>Il remplace la notification actuelle "New message from support", envoyée aujourd'hui depuis noreply@answel.com sous le nom answel.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  const DIRS = [["a", "A. Console"], ["b", "B. Editorial"], ["c", "C. Texte"]];
+  let scheme = "light";
+  function render() {
+    document.querySelectorAll(".row").forEach((row) => {
+      const email = row.dataset.email;
+      row.innerHTML = DIRS.map(([d, name]) =>
+        `<figure data-dir="${name}"><img loading="lazy" alt="${name}, ${email}" src="${d}/${email}-${scheme}.png"><figcaption><a href="${d}/${email}.html">Ouvrir le HTML</a></figcaption></figure>`
+      ).join("");
+    });
+    document.querySelector("[data-visitor]").src = `visiteur/agent-reply-${scheme}.png`;
+    document.querySelectorAll(".toggle button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scheme === scheme)));
+  }
+  document.querySelectorAll(".toggle button").forEach((b) => b.addEventListener("click", () => { scheme = b.dataset.scheme; render(); }));
+  render();
+</script>
+</body>
+</html>
