@@ -173,16 +173,13 @@ jobs:
   # (4 slices in parallel on pull requests), and e2e merges the slices into one report
   # and one pass/fail result.
   #
-  # Until launch, the suite runs only on main, after the merge: pull requests only need
-  # "checks" and merge without waiting for it (docs/decisions.md, 2026-12-10, #155).
-  # From Day 1, remove `github.event_name != 'pull_request'` from the conditions of e2e-backend and
-  # e2e, and add "e2e" back to the required checks of main: the pull request path below
-  # (preview backend, 4 slices) is kept for that.
+  # Since the launch (2026-12-16, #157), the suite runs on every pull request (preview backend,
+  # 4 slices) and on main, and "e2e" is a required check of main.
   e2e-backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: checks
-    if: github.event_name != 'pull_request' && needs.checks.outputs.code == 'true'
+    if: needs.checks.outputs.code == 'true'
     outputs:
       # Pull requests only. On main the shards read the E2E_BACKEND_URL secret directly:
       # GitHub drops job outputs that contain a secret.
@@ -337,7 +334,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [checks, e2e-backend, e2e-shard]
-    if: always() && github.event_name != 'pull_request' && needs.checks.outputs.code == 'true'
+    if: always() && needs.checks.outputs.code == 'true'
     env:
       E2E_SUMMARY_PATH: artifacts/e2e-summary.json
       E2E_RELIABILITY_REPORT_PATH: artifacts/e2e-reliability-report.json
