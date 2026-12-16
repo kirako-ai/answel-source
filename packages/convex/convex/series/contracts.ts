@@ -18,6 +18,8 @@ export const WAIT_RETRY_BASE_DELAY_MS = 30_000;
 
 export const SERIES_READINESS_BLOCKED_ERROR_CODE = "SERIES_READINESS_BLOCKED";
 export const SERIES_ORCHESTRATION_GUARD_ERROR_CODE = "SERIES_ORCHESTRATION_DISABLED_BY_GUARD";
+export const SERIES_TAG_NO_CONVERSATION_ERROR =
+  "Contact has no conversation to tag. Tags only apply to conversations.";
 
 export const seriesEntryTriggerValidator = v.object({
   source: v.union(
@@ -97,6 +99,8 @@ export type BlockExecutionResult = {
   waitUntil?: number;
   waitEventName?: string;
   error?: string;
+  reason?: string;
+  retryable?: boolean;
   deliveryAttempted?: boolean;
   deliveryFailed?: boolean;
   telemetryPatch?: BlockTelemetryPatch;

@@ -263,6 +263,20 @@ export function SeriesEditorSidebar({
               <span className="text-muted-foreground">Failed</span>
               <span className="font-medium text-foreground">{stats.failed}</span>
             </div>
+            {stats.failureReasons && stats.failureReasons.length > 0 && (
+              <div
+                className="mt-2 space-y-1 border-t border-border pt-2 text-xs"
+                data-testid="series-failure-reasons"
+              >
+                <p className="font-medium text-status-error">Failure reasons</p>
+                {stats.failureReasons.map((entry) => (
+                  <div key={entry.reason} className="flex justify-between gap-2 text-muted-foreground">
+                    <span>{entry.reason}</span>
+                    <span className="shrink-0 font-medium text-foreground">{entry.count}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

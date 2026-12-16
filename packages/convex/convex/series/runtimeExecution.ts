@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { evaluateRule, type AudienceRule, validateAudienceRule } from "../audienceRules";
-import type { BlockExecutionResult } from "./contracts";
+import { SERIES_TAG_NO_CONVERSATION_ERROR, type BlockExecutionResult } from "./contracts";
 import { queueSeriesEmail } from "../emailDelivery";
 import {
   hasTextContent,
@@ -68,16 +68,25 @@ async function resolveLatestConversationIdForVisitor(
   return conversations[0]?._id;
 }
 
+type TagBlockApplyResult =
+  | { applied: true }
+  | { applied: false; reason: "no_conversation" | "empty_tag" };
+
 async function applyTagBlockMutation(
   ctx: MutationCtx,
   series: Doc<"series">,
   visitor: Doc<"visitors">,
   action: "add" | "remove",
   tagName: string
-): Promise<void> {
+): Promise<TagBlockApplyResult> {
   const normalizedTag = normalizeTagName(tagName);
   if (!normalizedTag) {
-    return;
+    return { applied: false, reason: "empty_tag" };
+  }
+
+  const conversationId = await resolveLatestConversationIdForVisitor(ctx, visitor._id);
+  if (!conversationId) {
+    return { applied: false, reason: "no_conversation" };
   }
 
   const existingTag = await ctx.db
@@ -87,6 +96,10 @@ async function applyTagBlockMutation(
     )
     .first();
 
+  if (action === "remove" && !existingTag) {
+    return { applied: true };
+  }
+
   const tagId =
     existingTag?._id ??
     (await ctx.db.insert("tags", {
@@ -95,11 +108,6 @@ async function applyTagBlockMutation(
       createdAt: nowTs(),
       updatedAt: nowTs(),
     }));
-
-  const conversationId = await resolveLatestConversationIdForVisitor(ctx, visitor._id);
-  if (!conversationId) {
-    return;
-  }
 
   const existingConversationTag = await ctx.db
     .query("conversationTags")
@@ -120,6 +128,8 @@ async function applyTagBlockMutation(
   if (action === "remove" && existingConversationTag) {
     await ctx.db.delete(existingConversationTag._id);
   }
+
+  return { applied: true };
 }
 
 async function runContentBlockAdapter(
@@ -294,7 +304,24 @@ export async function executeCurrentBlock(
       };
     }
 
-    await applyTagBlockMutation(ctx, series, visitor, tagAction, tagName!);
+    const tagResult = await applyTagBlockMutation(ctx, series, visitor, tagAction, tagName!);
+    if (!tagResult.applied) {
+      if (tagResult.reason === "no_conversation") {
+        return {
+          status: "failed",
+          reason: "no_conversation",
+          error: SERIES_TAG_NO_CONVERSATION_ERROR,
+          retryable: false,
+        };
+      }
+      return {
+        status: "failed",
+        reason: tagResult.reason,
+        error: "Tag block requires a valid tag name.",
+        retryable: false,
+      };
+    }
+
     const nextConnection = selectNextConnection(outgoing, "default");
     return {
       status: "completed",

@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 /** Series editor (#318): entry triggers and rules are edited with forms, not JSON. */
 
 const { hookState, updateSeriesMock, updateBlockMock, activateSeriesMock } = vi.hoisted(() => ({
-  hookState: { seriesData: null as unknown },
+  hookState: { seriesData: null as unknown, stats: null as unknown },
   updateSeriesMock: vi.fn(),
   updateBlockMock: vi.fn(),
   activateSeriesMock: vi.fn(),
@@ -104,7 +104,7 @@ vi.mock("../../hooks/useSeriesEditorConvex", () => ({
     removeBlock: vi.fn(),
     removeConnection: vi.fn(),
     seriesData: hookState.seriesData,
-    stats: null,
+    stats: hookState.stats,
     updateBlock: updateBlockMock,
     updateSeries: updateSeriesMock,
   }),
@@ -133,6 +133,7 @@ describe("series editor: entry triggers and rules", () => {
     updateSeriesMock.mockResolvedValue(null);
     activateSeriesMock.mockResolvedValue(null);
     hookState.seriesData = series();
+    hookState.stats = null;
   });
 
   it("no longer shows raw JSON fields", () => {
@@ -334,5 +335,45 @@ describe("series editor: entry triggers and rules", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Series settings" }));
     expect(screen.getByTestId("series-settings")).toBeInTheDocument();
+  });
+
+  it("explains that tag blocks apply to conversations and shows failure reasons in analytics", () => {
+    hookState.seriesData = series({
+      blocks: [
+        {
+          _id: "block_tag",
+          type: "tag",
+          position: { x: 0, y: 0 },
+          config: { tagAction: "add", tagName: "vip" },
+        },
+      ],
+    });
+    hookState.stats = {
+      total: 2,
+      active: 0,
+      waiting: 0,
+      completed: 1,
+      exited: 0,
+      goalReached: 0,
+      failed: 1,
+      failureReasons: [
+        {
+          reason: "Contact has no conversation to tag. Tags only apply to conversations.",
+          count: 1,
+        },
+      ],
+    };
+
+    render(<SeriesPage />);
+
+    const failureReasons = screen.getByTestId("series-failure-reasons");
+    expect(failureReasons).toHaveTextContent(
+      "Contact has no conversation to tag. Tags only apply to conversations."
+    );
+
+    const canvasBlock = screen.getAllByText("tag").find((element) => element.closest(".absolute"));
+    fireEvent.click(canvasBlock!);
+    const editor = within(screen.getByTestId("series-tag-block-editor"));
+    expect(editor.getByText(/Tags apply to the contact's latest conversation/i)).toBeInTheDocument();
   });
 });

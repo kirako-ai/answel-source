@@ -298,7 +298,11 @@ export function SeriesEditorInspector({
           )}
 
           {selectedBlock.type === "tag" && (
-            <div className="space-y-4">
+            <div className="space-y-4" data-testid="series-tag-block-editor">
+              <p className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+                Tags apply to the contact&apos;s latest conversation. If a contact has no conversation
+                yet, this step fails and is counted under Failed instead of Completed.
+              </p>
               <div>
                 <label className="mb-1 block text-sm font-medium text-foreground">Action</label>
                 <select

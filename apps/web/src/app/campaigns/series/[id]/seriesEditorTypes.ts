@@ -41,6 +41,7 @@ export interface SeriesStats {
   exited: number;
   goalReached: number;
   failed: number;
+  failureReasons?: Array<{ reason: string; count: number }>;
 }
 
 export function tryParseActivationError(error: unknown): {

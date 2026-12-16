@@ -195,16 +195,21 @@ export async function processProgressRecord(
         ? { defaultBranchCount: telemetryPatch.defaultBranchCount }
         : {}),
       lastResult: execution.error
-        ? { status: execution.status, error: execution.error }
+        ? {
+            status: execution.status,
+            error: execution.error,
+            ...(execution.reason ? { reason: execution.reason } : {}),
+          }
         : { status: execution.status },
     });
 
     if (execution.status === "failed") {
       await appendProgressHistory(ctx, progress._id, block._id, "failed", {
         error: execution.error ?? "Unknown error",
+        ...(execution.reason ? { reason: execution.reason } : {}),
       });
 
-      if (attemptCount >= MAX_BLOCK_EXECUTION_ATTEMPTS) {
+      if (execution.retryable === false || attemptCount >= MAX_BLOCK_EXECUTION_ATTEMPTS) {
         await transitionProgressStatus(ctx, progress, "failed", {
           attemptCount,
           failedAt: now,
@@ -217,7 +222,7 @@ export async function processProgressRecord(
         return {
           processed: true,
           status: "failed",
-          reason: "max_attempts_exceeded",
+          reason: execution.reason ?? "max_attempts_exceeded",
         };
       }
 

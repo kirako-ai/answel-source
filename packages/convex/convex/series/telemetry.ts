@@ -181,6 +181,20 @@ export const getStats = query({
       .take(scanLimit);
     const truncated = progressRecords.length >= scanLimit;
 
+    const failureReasonCounts = new Map<string, number>();
+    for (const record of progressRecords) {
+      if (record.status === "failed" && record.lastExecutionError) {
+        failureReasonCounts.set(
+          record.lastExecutionError,
+          (failureReasonCounts.get(record.lastExecutionError) ?? 0) + 1
+        );
+      }
+    }
+    const failureReasons = Array.from(failureReasonCounts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 5)
+      .map(([reason, count]) => ({ reason, count }));
+
     return {
       total: progressRecords.length,
       active: progressRecords.filter((p) => p.status === "active").length,
@@ -189,6 +203,7 @@ export const getStats = query({
       exited: progressRecords.filter((p) => p.status === "exited").length,
       goalReached: progressRecords.filter((p) => p.status === "goal_reached").length,
       failed: progressRecords.filter((p) => p.status === "failed").length,
+      failureReasons,
       completionRate:
         progressRecords.length > 0
           ? (progressRecords.filter((p) => p.status === "completed").length / progressRecords.length) *
