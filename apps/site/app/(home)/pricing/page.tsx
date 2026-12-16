@@ -5,7 +5,7 @@ import { PricingPlans } from "@/components/site/pricing-plans";
 import { FounderBar } from "@/components/site/founder/founder-bar";
 import { Check } from "@/components/site/section";
 import { formatCount, pricing } from "@/lib/pricing";
-import { links } from "@/lib/shared";
+import { links, supportReplyPromise } from "@/lib/shared";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -93,7 +93,7 @@ export default function PricingPage() {
               <a href={links.support} className="text-a-accent underline underline-offset-2">
                 {links.supportEmail}
               </a>
-              .
+              . {supportReplyPromise}
             </p>
           </div>
           <div className="home-faq">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SiteLink as Link } from "@/components/site/site-link";
-import { links, siteUrl } from "@/lib/shared";
+import { links, siteUrl, supportReplyPromise } from "@/lib/shared";
 import { formatCount, formatPrice, pricing } from "@/lib/pricing";
 import { comparedOn, competitors } from "@/lib/competitors";
 import { Check } from "@/components/site/section";
@@ -934,7 +934,7 @@ export default function HomePage() {
               <Link href="/docs" className="text-a-accent underline underline-offset-2">
                 documentation
               </Link>
-              .
+              . {supportReplyPromise}
             </p>
           </div>
           <div className="home-faq home-reveal">

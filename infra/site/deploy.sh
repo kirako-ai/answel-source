@@ -22,6 +22,11 @@ EOF
   export PATH="$shim:$PATH"
 fi
 
+# Public identifiers inlined into the browser bundle at build time (apps/site/components/site/support-widget.tsx,
+# founder counter). Not secrets. Override from the environment to build against another backend.
+export NEXT_PUBLIC_ANSWEL_CONVEX_URL="${NEXT_PUBLIC_ANSWEL_CONVEX_URL:-https://colorless-pigeon-374.convex.cloud}"
+export NEXT_PUBLIC_ANSWEL_SUPPORT_WORKSPACE_ID="${NEXT_PUBLIC_ANSWEL_SUPPORT_WORKSPACE_ID:-wh764gfrj7hvf4aysebfqwkh118m0ftq}"
+
 corepack pnpm build:site
 node --test infra/site/worker.test.mjs
 

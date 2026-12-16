@@ -24,3 +24,6 @@ export const gitConfig = {
   branch: "main",
   contentDir: "apps/site/content/docs",
 };
+
+// What we promise for support (decision of 2026-12-06, #56): a goal, not a contractual SLA.
+export const supportReplyPromise = "Human reply within 1 business day, no contractual SLA.";

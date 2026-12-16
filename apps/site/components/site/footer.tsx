@@ -1,5 +1,5 @@
 import { SiteLink as Link } from "@/components/site/site-link";
-import { links } from "@/lib/shared";
+import { links, supportReplyPromise } from "@/lib/shared";
 import { isFounderOfferOpen } from "@/lib/pricing";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -48,6 +48,13 @@ export function SiteFooter() {
         <div className="flex max-w-xs flex-col gap-3">
           <Logo className="h-5 self-start" />
           <p className="text-a-muted">Kirako, Paris.</p>
+          <p className="text-a-muted">
+            <a href={links.support} className="site-link">
+              {links.supportEmail}
+            </a>
+            <br />
+            {supportReplyPromise}
+          </p>
           <div className="mt-2 self-start">
             <ThemeToggle />
           </div>

@@ -89,3 +89,17 @@ export async function runServerMutation<Args extends ServerArgs, Result>(
   const client = new ConvexHttpClient(await resolveServerConvexUrl());
   return (await client.mutation(mutationRef as never, args as never)) as Result;
 }
+
+/**
+ * Runs a public query as the signed-in user whose Convex Auth token is given. The backend
+ * checks the token: this is how a route handler learns who is calling, never from the body.
+ */
+export async function runServerQueryAsUser<Args extends ServerArgs, Result>(
+  queryRef: ServerQueryRef<Args, Result>,
+  args: Args,
+  authToken: string
+): Promise<Result> {
+  const client = new ConvexHttpClient(await resolveServerConvexUrl());
+  client.setAuth(authToken);
+  return (await client.query(queryRef as never, args as never)) as Result;
+}

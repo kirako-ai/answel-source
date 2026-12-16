@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, PanelLeft, Search, Settings, UserCircle } from "lucide-react";
+import { LifeBuoy, LogOut, Menu, PanelLeft, Search, Settings, UserCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +25,7 @@ import { GlobalShortcutsDialog } from "./GlobalShortcutsDialog";
 import { AnswelLogo } from "./AnswelLogo";
 import { BackendUnavailable } from "./BackendUnavailable";
 import { BillingBanner } from "./BillingBanner";
+import { SupportWidget, openSupport } from "./SupportWidget";
 import { UserProfileDialog } from "./UserProfileDialog";
 import { WorkspaceSelectionModal } from "./WorkspaceSelectionModal";
 import {
@@ -195,6 +196,10 @@ function TopBar({
                 <Settings />
                 Settings
               </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={openSupport} data-testid="app-contact-support">
+              <LifeBuoy />
+              Contact support
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onLogout}>
@@ -443,6 +448,7 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
         />
         <GlobalShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
         <UserProfileDialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen} />
+        <SupportWidget />
       </div>
     </TooltipProvider>
   );
