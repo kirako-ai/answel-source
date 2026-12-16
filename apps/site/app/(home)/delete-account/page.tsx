@@ -6,7 +6,7 @@ import { Check, PageHero, Section } from "@/components/site/section";
 export const metadata: Metadata = {
   title: "Delete your answel account",
   description:
-    "How to delete your answel account and its data, from the mobile app or by email, and what is kept.",
+    "How to delete your answel account and its data, from the web app, the mobile app or by email, and what is kept.",
   alternates: { canonical: "/delete-account" },
 };
 
@@ -34,7 +34,20 @@ export default function DeleteAccountPage() {
         lead="answel is published by Kirako. You can delete your account and its data at any time, from the app or by email."
       />
 
-      <Section label="01 · In the app" title="From the answel mobile app.">
+      <Section label="01 · In the app" title="From the answel web or mobile app.">
+        <p className="max-w-[640px] text-a-muted">
+          On the web, at{" "}
+          <a href={links.login} className="text-a-accent underline underline-offset-2">
+            app.answel.com
+          </a>
+          :
+        </p>
+        <ol className="flex max-w-[640px] list-decimal flex-col gap-2 pl-5 text-a-muted">
+          <li>Sign in, then open your account menu, top right.</li>
+          <li>Choose Edit profile &amp; photo, then Delete account.</li>
+          <li>Check what happens to each workspace, type your email address, and confirm.</li>
+        </ol>
+        <p className="max-w-[640px] text-a-muted">In the mobile app:</p>
         <ol className="flex max-w-[640px] list-decimal flex-col gap-2 pl-5 text-a-muted">
           <li>Open the app and sign in.</li>
           <li>Tap Settings, then Delete Account.</li>

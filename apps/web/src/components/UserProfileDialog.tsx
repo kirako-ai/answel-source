@@ -19,6 +19,7 @@ import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { getPersonInitials } from "@/lib/personIdentity";
+import { DeleteAccountSection } from "./DeleteAccountSection";
 import { useUserProfileConvex } from "./hooks/useUserProfileConvex";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -253,6 +254,8 @@ export function UserProfileDialog({
             </Button>
           </DialogFooter>
         </form>
+
+        <DeleteAccountSection />
       </DialogContent>
     </Dialog>
   );
