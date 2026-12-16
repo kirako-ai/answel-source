@@ -52,8 +52,13 @@ export function evaluateRouteMatch(
     return { matches: false, invalidRoute: false };
   }
 
-  const currentAbsolute = `${parsedCurrent.origin}${parsedCurrent.pathname}${parsedCurrent.search}`;
-  const currentPath = `${parsedCurrent.pathname}${parsedCurrent.search}`;
+  const includesQuery = normalizedRoute.includes("?");
+  const currentAbsolute = includesQuery
+    ? `${parsedCurrent.origin}${parsedCurrent.pathname}${parsedCurrent.search}`
+    : `${parsedCurrent.origin}${parsedCurrent.pathname}`;
+  const currentPath = includesQuery
+    ? `${parsedCurrent.pathname}${parsedCurrent.search}`
+    : parsedCurrent.pathname;
 
   if (/^https?:\/\//i.test(normalizedRoute)) {
     const parsedRoute = safeParseUrl(normalizedRoute);
