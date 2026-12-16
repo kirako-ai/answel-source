@@ -409,10 +409,11 @@ test.describe("Widget Email Capture", () => {
       }
     }
 
-    // Fill and submit email
+    // Fill and submit email with Enter: a survey from parallel tests can cover the save button,
+    // and a click would land on the survey, while the key press goes to the focused input.
     const emailInput = widget.locator(".answel-email-input");
     await emailInput.fill(`visitor+${Date.now()}@example.com`);
-    await widget.locator(".answel-email-submit").click({ force: true });
+    await emailInput.press("Enter");
 
     // Prompt should disappear after submission; retry submit once if UI lagged.
     const capturePrompt = widget.locator(".answel-email-capture");
@@ -420,10 +421,7 @@ test.describe("Widget Email Capture", () => {
       if (!(await capturePrompt.isVisible({ timeout: 1500 }).catch(() => false))) {
         break;
       }
-      await widget
-        .locator(".answel-email-submit")
-        .click({ timeout: 5000 })
-        .catch(() => {});
+      await emailInput.press("Enter", { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(800);
     }
     await expect(capturePrompt).not.toBeVisible({ timeout: 20000 });
