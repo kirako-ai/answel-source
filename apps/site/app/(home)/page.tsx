@@ -638,7 +638,7 @@ export default function HomePage() {
             <div className="home-iphone">
               <Shot
                 name="mobile"
-                alt="The native answel iOS app: a visitor conversation about webhooks, on the App Store review demo account"
+                alt="The native answel iOS app showing a visitor conversation about webhooks"
                 sizes="300px"
               />
             </div>
