@@ -35,6 +35,13 @@ async function setup() {
       stripeCustomerId: "cus_test",
       stripeSubscriptionId: "sub_test",
     } as never);
+    await ctx.db.insert("aiUsagePeriods", {
+      workspaceId,
+      periodStart: now - 5 * 86_400_000,
+      periodEnd: now + 25 * 86_400_000,
+      responses: 2,
+      updatedAt: now,
+    });
     // QA leftovers the seed must remove
     const qaVisitor = await ctx.db.insert("visitors", {
       sessionId: "qa-widget-demo",
@@ -197,6 +204,43 @@ describe("Apple Support demo seed", () => {
         .first();
       expect(messenger).toMatchObject({ primaryColor: "#0071E3", backgroundColor: "#F5F5F7", themeMode: "light" });
       expect(messenger?.logoStorageId).toBeDefined();
+      // One active outbound message at a time
+      const outbound = await ctx.db
+        .query("outboundMessages")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect();
+      expect(outbound.filter((message) => message.status === "active").map((message) => message.type)).toEqual(["chat"]);
+      expect(outbound).toHaveLength(3);
+      // Setup card: widget seen, AI enabled, a live (inert) key, onboarding completed
+      const now = Date.now();
+      const sessions = await ctx.db
+        .query("widgetSessions")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect();
+      expect(sessions.filter((session) => session.expiresAt > now)).toHaveLength(1);
+      const keys = await ctx.db
+        .query("apiKeys")
+        .withIndex("by_workspace_and_kind_and_revoked_at", (q) =>
+          q.eq("workspaceId", workspaceId).eq("kind", undefined).eq("revokedAt", undefined)
+        )
+        .collect();
+      expect(keys).toHaveLength(1);
+      expect(keys[0].keyHash).toBeUndefined();
+      expect(workspace).toMatchObject({ hostedOnboardingStatus: "completed" });
+      // AI usage counter equals the seeded AI replies of the current period
+      const usage = await ctx.db
+        .query("aiUsagePeriods")
+        .withIndex("by_workspace_and_period_start", (q) => q.eq("workspaceId", workspaceId))
+        .collect();
+      expect(usage).toHaveLength(1);
+      let expected = 0;
+      for (const response of await ctx.db.query("aiResponses").collect()) {
+        if (!response.handedOff && response.createdAt >= usage[0].periodStart && response.createdAt < usage[0].periodEnd) {
+          expected++;
+        }
+      }
+      expect(usage[0].responses).toBe(expected);
+      expect(expected).toBeGreaterThan(0);
       // Nothing scheduled
       expect(await ctx.db.system.query("_scheduled_functions").collect()).toHaveLength(0);
       // Translations point to real articles

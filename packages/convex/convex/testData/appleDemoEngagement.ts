@@ -89,17 +89,25 @@ export const DEMO_TOOLTIP = {
 export const DEMO_OUTBOUND: Array<{
   name: string;
   type: "chat" | "post" | "banner";
-  status: "active" | "draft";
+  status: "active" | "paused";
   text?: string;
   title?: string;
   body?: string;
   button?: string;
   articleKey?: string;
 }> = [
+  // Only one message is active at a time, so the widget never shows a banner, a post and the
+  // messenger together. The banner and the post stay paused, ready to switch on for a demo.
+  {
+    name: "Welcome chat",
+    type: "chat",
+    status: "active",
+    text: "Hi, need a hand with a device or a subscription? Ask us here, in your language.",
+  },
   {
     name: "Repair booking banner",
     type: "banner",
-    status: "active",
+    status: "paused",
     text: "Book a repair online and skip the queue at the store.",
     button: "Book a repair",
     articleKey: "book-repair",
@@ -107,19 +115,16 @@ export const DEMO_OUTBOUND: Array<{
   {
     name: "iCloud storage tips",
     type: "post",
-    status: "active",
+    status: "paused",
     title: "Running out of iCloud storage?",
     body: "Check what takes space and free it up in a minute, or pick a plan that fits your photos.",
     button: "See how",
     articleKey: "icloud-full",
   },
-  {
-    name: "Check in after repair",
-    type: "chat",
-    status: "draft",
-    text: "Your device is back with you. Is everything working as expected? Reply here if anything seems off.",
-  },
 ];
+
+/** Names of earlier versions of this seed, still removed on a re-run. */
+export const LEGACY_OUTBOUND_NAMES = ["Check in after repair"];
 
 export const DEMO_SURVEY_NAME = "Support NPS";
 

@@ -9,6 +9,8 @@ import {
   type QueryCtx,
 } from "../_generated/server";
 import { dayKey } from "../articleStats";
+import { currentWindow, usageAnchor } from "../billing/aiUsage";
+import { HOSTED_ONBOARDING_WIDGET_STEP } from "../workspaceHostedOnboardingShared";
 import { formatReadableVisitorId } from "../visitorReadableId";
 import { createError } from "../utils/errors";
 import {
@@ -34,6 +36,7 @@ import {
   DEMO_CHECKLIST,
   DEMO_NPS_COMMENTS,
   DEMO_OUTBOUND,
+  LEGACY_OUTBOUND_NAMES,
   DEMO_SEARCHES,
   DEMO_SERIES,
   DEMO_SURVEY_NAME,
@@ -62,6 +65,8 @@ const AVATAR_SVG =
   '<text x="128" y="128" text-anchor="middle" dominant-baseline="central" ' +
   'font-family="-apple-system, \'SF Pro Text\', \'Helvetica Neue\', Helvetica, Arial, sans-serif" ' +
   'font-size="104" font-weight="600" fill="#6E6E73">AS</text></svg>';
+
+const SETUP_KEY_NAME = "Support desk integration";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -141,7 +146,7 @@ function isQaName(name: string): boolean {
 
 const seededNames = {
   tours: new Set(DEMO_TOURS.map((tour) => tour.name)),
-  outbound: new Set(DEMO_OUTBOUND.map((message) => message.name)),
+  outbound: new Set([...DEMO_OUTBOUND.map((message) => message.name), ...LEGACY_OUTBOUND_NAMES]),
   campaigns: new Set(DEMO_CAMPAIGNS.map((campaign) => campaign.name)),
   series: new Set(DEMO_SERIES.map((series) => series.name)),
   tags: new Set(DEMO_TAGS.map((tag) => tag.name)),
@@ -586,6 +591,18 @@ export const cleanupContent = internalMutation({
       if (form.name !== DEMO_TICKET_FORM.name) continue;
       await ctx.db.delete(form._id);
       count("ticketForms");
+    }
+
+    // Inert key of the setup card (no hash: it can never authenticate)
+    for (const key of await ctx.db
+      .query("apiKeys")
+      .withIndex("by_workspace_and_kind_and_revoked_at", (q) =>
+        q.eq("workspaceId", workspaceId).eq("kind", undefined).eq("revokedAt", undefined)
+      )
+      .collect()) {
+      if (key.name !== SETUP_KEY_NAME || key.keyHash !== undefined) continue;
+      await ctx.db.delete(key._id);
+      count("apiKeys");
     }
 
     // Aggregates derived from the content above: rebuilt by seedStats
@@ -1454,7 +1471,7 @@ export const seedEngagement = internalMutation({
         createdAt: now - 14 * DAY,
         updatedAt: now - 3 * DAY,
       });
-      if (message.status === "active") {
+      {
         for (let n = 0; n < 22; n++) {
           const visitorId = visitorList[n % visitorList.length];
           const at = now - Math.floor(random() * 13) * DAY - Math.floor(random() * 10) * HOUR;
@@ -1678,6 +1695,94 @@ export const seedStats = internalMutation({
   },
 });
 
+// ── Seed: setup card and AI usage counter ────────────────────────────────
+
+/**
+ * The sidebar "Setup" card has no server-side dismissal: it shows while one of its three steps
+ * is undone (widget seen recently, AI agent enabled, live API key or app). So the steps are
+ * made true: a widget session valid for a year, and an inert API key (no hash, it can never
+ * authenticate). The hosted onboarding of the workspace is marked completed. The current-period
+ * AI usage counter is set to the seeded AI replies of that period (same rule as the reports:
+ * replies that were not handed off). The billing anchor, packs and Stripe are only read.
+ */
+export const seedSetup = internalMutation({
+  args: targetArgs,
+  handler: async (ctx, args) => {
+    const target = await loadTarget(ctx, args);
+    const { workspaceId } = args;
+    const now = Date.now();
+    const visitors = await visitorsByKey(ctx, workspaceId);
+    const visitorId = visitors.get(DEMO_CONTACTS[0].key);
+    if (!visitorId) {
+      throw createError("CONFLICT", "Contacts are missing: run seedContacts first");
+    }
+
+    const token = Array.from({ length: 4 }, () => Math.random().toString(36).slice(2)).join("");
+    await ctx.db.insert("widgetSessions", {
+      token,
+      visitorId,
+      workspaceId,
+      identityVerified: false,
+      clientType: "web_widget",
+      origin: "https://support.example.com",
+      currentUrl: "https://support.example.com/help",
+      expiresAt: now + 365 * DAY,
+      createdAt: now - DAY,
+    });
+    await ctx.db.insert("apiKeys", {
+      workspaceId,
+      name: SETUP_KEY_NAME,
+      prefix: "sk_support",
+      scope: "read",
+      createdBy: target.owner,
+      createdAt: now - 20 * DAY,
+    });
+    await ctx.db.patch(workspaceId, {
+      hostedOnboardingStatus: "completed",
+      hostedOnboardingCurrentStep: 1,
+      hostedOnboardingCompletedSteps: [HOSTED_ONBOARDING_WIDGET_STEP],
+      hostedOnboardingWidgetVerifiedAt: now - DAY,
+      hostedOnboardingUpdatedAt: now,
+    });
+
+    // AI usage of the current period
+    const subscription = await ctx.db
+      .query("workspaceSubscriptions")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .first();
+    const last = await ctx.db
+      .query("aiUsagePeriods")
+      .withIndex("by_workspace_and_period_start", (q) => q.eq("workspaceId", workspaceId))
+      .order("desc")
+      .first();
+    const window = currentWindow(last, usageAnchor(subscription), now);
+    let replies = 0;
+    for (const conversation of await ctx.db
+      .query("conversations")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect()) {
+      for (const response of await ctx.db
+        .query("aiResponses")
+        .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
+        .collect()) {
+        if (
+          !response.handedOff &&
+          response.createdAt >= window.periodStart &&
+          response.createdAt < window.periodEnd
+        ) {
+          replies++;
+        }
+      }
+    }
+    if (last && last.periodStart === window.periodStart) {
+      await ctx.db.patch(last._id, { responses: replies, updatedAt: now });
+    } else {
+      await ctx.db.insert("aiUsagePeriods", { workspaceId, ...window, responses: replies, updatedAt: now });
+    }
+    return { aiRepliesInPeriod: replies, periodStart: window.periodStart, periodEnd: window.periodEnd };
+  },
+});
+
 // ── Orchestration ────────────────────────────────────────────────────────
 
 type StepArgs = { workspaceId: Id<"workspaces">; confirmOwnerEmail: string };
@@ -1698,6 +1803,7 @@ const SEED_CONVERSATIONS = mutationRef<
   { conversations: number; messages: number; tickets: number; done: boolean }
 >("seedConversations");
 const SEED_ENGAGEMENT = mutationRef<StepArgs, Record<string, number>>("seedEngagement");
+const SEED_SETUP = mutationRef<StepArgs, Record<string, number>>("seedSetup");
 const SEED_STATS = mutationRef<StepArgs, Record<string, number>>("seedStats");
 const BATCH_COUNT = queryRef<Record<string, never>, number>("conversationBatchCount");
 
@@ -1742,6 +1848,7 @@ export const run = internalAction({
     summary.conversations = { conversations, messages, tickets };
     summary.engagement = await ctx.runMutation(SEED_ENGAGEMENT, args);
     summary.stats = await ctx.runMutation(SEED_STATS, args);
+    summary.setup = await ctx.runMutation(SEED_SETUP, args);
     return summary;
   },
 });
