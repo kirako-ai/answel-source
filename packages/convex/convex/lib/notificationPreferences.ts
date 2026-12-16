@@ -3,9 +3,12 @@ export const DEFAULT_NEW_VISITOR_MESSAGE_PUSH = true;
 // A mention is addressed to one member: on by default on both channels (#187)
 export const DEFAULT_MENTION_EMAIL = true;
 export const DEFAULT_MENTION_PUSH = true;
+// An assignment is addressed to one member: on by default on both channels (#390)
+export const DEFAULT_ASSIGNMENT_EMAIL = true;
+export const DEFAULT_ASSIGNMENT_PUSH = true;
 
 /** Events a member can turn on or off per channel. */
-export type NotificationPreferenceEvent = "newVisitorMessage" | "mention";
+export type NotificationPreferenceEvent = "newVisitorMessage" | "mention" | "assignment";
 
 export type ChannelPreference = {
   email: boolean;
@@ -38,6 +41,7 @@ const BUILT_IN_DEFAULTS: Record<NotificationPreferenceEvent, ChannelPreference> 
     push: DEFAULT_NEW_VISITOR_MESSAGE_PUSH,
   },
   mention: { email: DEFAULT_MENTION_EMAIL, push: DEFAULT_MENTION_PUSH },
+  assignment: { email: DEFAULT_ASSIGNMENT_EMAIL, push: DEFAULT_ASSIGNMENT_PUSH },
 };
 
 export function resolveWorkspaceEventDefaults(

@@ -29,12 +29,16 @@ export function NotificationSettingsSection({
   const [myPushEnabled, setMyPushEnabled] = useState(true);
   const [myMentionEmailEnabled, setMyMentionEmailEnabled] = useState(true);
   const [myMentionPushEnabled, setMyMentionPushEnabled] = useState(true);
+  const [myAssignmentEmailEnabled, setMyAssignmentEmailEnabled] = useState(true);
+  const [myAssignmentPushEnabled, setMyAssignmentPushEnabled] = useState(true);
   const [savingMine, setSavingMine] = useState(false);
 
   const [defaultEmailEnabled, setDefaultEmailEnabled] = useState(true);
   const [defaultPushEnabled, setDefaultPushEnabled] = useState(true);
   const [defaultMentionEmailEnabled, setDefaultMentionEmailEnabled] = useState(true);
   const [defaultMentionPushEnabled, setDefaultMentionPushEnabled] = useState(true);
+  const [defaultAssignmentEmailEnabled, setDefaultAssignmentEmailEnabled] = useState(true);
+  const [defaultAssignmentPushEnabled, setDefaultAssignmentPushEnabled] = useState(true);
   const [savingDefaults, setSavingDefaults] = useState(false);
   const [browserNotificationsEnabled, setBrowserNotificationsEnabled] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -47,6 +51,8 @@ export function NotificationSettingsSection({
       setMyPushEnabled(myPreferences.effective.newVisitorMessagePush);
       setMyMentionEmailEnabled(myPreferences.effective.mentionEmail);
       setMyMentionPushEnabled(myPreferences.effective.mentionPush);
+      setMyAssignmentEmailEnabled(myPreferences.effective.assignmentEmail);
+      setMyAssignmentPushEnabled(myPreferences.effective.assignmentPush);
     }
   }, [myPreferences]);
 
@@ -56,6 +62,8 @@ export function NotificationSettingsSection({
       setDefaultPushEnabled(workspaceDefaults.newVisitorMessagePush);
       setDefaultMentionEmailEnabled(workspaceDefaults.mentionEmail);
       setDefaultMentionPushEnabled(workspaceDefaults.mentionPush);
+      setDefaultAssignmentEmailEnabled(workspaceDefaults.assignmentEmail);
+      setDefaultAssignmentPushEnabled(workspaceDefaults.assignmentPush);
     }
   }, [workspaceDefaults]);
 
@@ -86,6 +94,8 @@ export function NotificationSettingsSection({
         newVisitorMessagePush: myPushEnabled,
         mentionEmail: myMentionEmailEnabled,
         mentionPush: myMentionPushEnabled,
+        assignmentEmail: myAssignmentEmailEnabled,
+        assignmentPush: myAssignmentPushEnabled,
       });
     } catch (error) {
       setErrorFeedback(
@@ -113,6 +123,8 @@ export function NotificationSettingsSection({
         newVisitorMessagePush: defaultPushEnabled,
         mentionEmail: defaultMentionEmailEnabled,
         mentionPush: defaultMentionPushEnabled,
+        assignmentEmail: defaultAssignmentEmailEnabled,
+        assignmentPush: defaultAssignmentPushEnabled,
       });
     } catch (error) {
       setErrorFeedback(
@@ -199,6 +211,28 @@ export function NotificationSettingsSection({
             data-testid="notification-mention-push"
           />
         </SettingRow>
+        <SettingRow
+          label="Email me when a conversation or ticket is assigned to me"
+          htmlFor="notify-assignment-email"
+        >
+          <Switch
+            id="notify-assignment-email"
+            checked={myAssignmentEmailEnabled}
+            onCheckedChange={setMyAssignmentEmailEnabled}
+            data-testid="notification-assignment-email"
+          />
+        </SettingRow>
+        <SettingRow
+          label="Send push when a conversation or ticket is assigned to me"
+          htmlFor="notify-assignment-push"
+        >
+          <Switch
+            id="notify-assignment-push"
+            checked={myAssignmentPushEnabled}
+            onCheckedChange={setMyAssignmentPushEnabled}
+            data-testid="notification-assignment-push"
+          />
+        </SettingRow>
         <div className="flex justify-end px-5 py-4">
           <Button onClick={handleSaveMyPreferences} disabled={savingMine}>
             {savingMine ? "Saving..." : "Save My Preferences"}
@@ -260,6 +294,20 @@ export function NotificationSettingsSection({
               id="notify-default-mention-push"
               checked={defaultMentionPushEnabled}
               onCheckedChange={setDefaultMentionPushEnabled}
+            />
+          </SettingRow>
+          <SettingRow label="Default: email on assignments" htmlFor="notify-default-assignment-email">
+            <Switch
+              id="notify-default-assignment-email"
+              checked={defaultAssignmentEmailEnabled}
+              onCheckedChange={setDefaultAssignmentEmailEnabled}
+            />
+          </SettingRow>
+          <SettingRow label="Default: push on assignments" htmlFor="notify-default-assignment-push">
+            <Switch
+              id="notify-default-assignment-push"
+              checked={defaultAssignmentPushEnabled}
+              onCheckedChange={setDefaultAssignmentPushEnabled}
             />
           </SettingRow>
           <div className="flex justify-end px-5 py-4">

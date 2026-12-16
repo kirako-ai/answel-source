@@ -2,7 +2,11 @@ import { v } from "convex/values";
 import { internalAction, internalMutation } from "../_generated/server";
 import { jsonRecordValidator } from "../validators";
 import { sendEmail } from "../email";
-import { notificationChannelValidator, notificationRecipientTypeValidator } from "./contracts";
+import {
+  notificationChannelValidator,
+  notificationEmailDeliveryValidator,
+  notificationRecipientTypeValidator,
+} from "./contracts";
 import {
   getShallowRunAction,
   getShallowRunMutation,
@@ -57,13 +61,33 @@ export const sendNotificationEmail = internalAction({
     text: v.optional(v.string()),
     // Display name of the sender: the customer's name on e-mails to its visitors (#391)
     fromName: v.optional(v.string()),
+    // Delivery context recorded in notificationDeliveries (#390)
+    delivery: v.optional(notificationEmailDeliveryValidator),
   },
-  handler: async (_ctx, args) => {
-    return await sendEmail(
+  handler: async (ctx, args) => {
+    const result = await sendEmail(
       args.to,
       { subject: args.subject, html: args.html, text: args.text },
       { fromName: args.fromName }
     );
+
+    if (args.delivery) {
+      const runMutation = getShallowRunMutation(ctx);
+      await runMutation(logDeliveryOutcomeRef, {
+        workspaceId: args.delivery.workspaceId,
+        eventId: args.delivery.eventId,
+        eventKey: args.delivery.eventKey,
+        dedupeKey: args.delivery.dedupeKey,
+        channel: "email",
+        recipientType: args.delivery.recipientType,
+        userId: args.delivery.userId,
+        visitorId: args.delivery.visitorId,
+        status: result.success ? "delivered" : "failed",
+        ...(result.success ? {} : { error: result.error ?? "Email transport error" }),
+      });
+    }
+
+    return result;
   },
 });
 
@@ -84,9 +108,17 @@ export const logDeliveryOutcome = internalMutation({
     metadata: v.optional(jsonRecordValidator),
   },
   handler: async (ctx, args) => {
+    const eventId =
+      args.eventId ??
+      (
+        await ctx.db
+          .query("notificationEvents")
+          .withIndex("by_event_key", (q) => q.eq("eventKey", args.eventKey))
+          .first()
+      )?._id;
     await ctx.db.insert("notificationDeliveries", {
       workspaceId: args.workspaceId,
-      eventId: args.eventId,
+      eventId,
       eventKey: args.eventKey,
       dedupeKey: args.dedupeKey,
       channel: args.channel,

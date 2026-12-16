@@ -11,6 +11,8 @@ const messageNotificationEventsValidator = v.object({
   newVisitorMessage: v.optional(messageNotificationChannelPreferenceValidator),
   // A teammate mentions the member in an internal note (#187)
   mention: v.optional(messageNotificationChannelPreferenceValidator),
+  // A conversation or ticket is assigned to the member (#390)
+  assignment: v.optional(messageNotificationChannelPreferenceValidator),
 });
 
 export const inboxNotificationRoutingTables = {

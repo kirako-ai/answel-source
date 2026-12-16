@@ -10,8 +10,19 @@ import {
   buildEmailThread,
   buildVisitorWebsiteUrl,
   isSupportSenderType,
+  truncatePreview,
 } from "../helpers";
-import { buildNewVisitorMessageEmail, buildSupportReplyEmail } from "../emails";
+import {
+  buildAssignmentEmail,
+  buildNewVisitorMessageEmail,
+  buildSupportReplyEmail,
+} from "../emails";
+import { memberDisplayName } from "../../lib/mentions";
+import {
+  resolveMemberEventPreference,
+  resolveWorkspaceEventDefaults,
+} from "../../lib/notificationPreferences";
+import { getWorkspaceMembership } from "../../permissions";
 import {
   getMemberRecipientsForNewVisitorMessageRef,
   getShallowRunAfter,
@@ -125,7 +136,11 @@ export const notifyNewMessage = internalMutation({
           workspaceId: conversation.workspaceId,
         });
 
-        if (recipients.emailRecipients.length === 0) {
+        const emailTargets = recipients.decisions.filter(
+          (decision): decision is (typeof recipients.decisions)[number] & { emailAddress: string } =>
+            decision.emailEnabled && Boolean(decision.emailAddress)
+        );
+        if (emailTargets.length === 0) {
           return;
         }
 
@@ -148,13 +163,25 @@ export const notifyNewMessage = internalMutation({
           settingsUrl: buildAdminAppUrl("/settings?section=notifications"),
         });
 
+        const triggerMessageId = args.messageId ?? batchMessages[batchMessages.length - 1]?._id;
+        const eventKey = triggerMessageId
+          ? `chat_message:${triggerMessageId}`
+          : `chat_message:${args.conversationId}:${triggerSentAt}`;
+
         const runAfter = getShallowRunAfter(ctx);
-        for (const recipient of recipients.emailRecipients) {
+        for (const target of emailTargets) {
           await runAfter(0, sendNotificationEmailRef, {
-            to: recipient,
+            to: target.emailAddress,
             subject: email.subject,
             html: email.html,
             text: email.text,
+            delivery: {
+              workspaceId: conversation.workspaceId,
+              eventKey,
+              dedupeKey: `${eventKey}:agent:${target.userId}:email`,
+              recipientType: "agent",
+              userId: target.userId,
+            },
           });
         }
 
@@ -197,6 +224,11 @@ export const notifyNewMessage = internalMutation({
         websiteUrl: buildVisitorWebsiteUrl(visitor),
       });
 
+      const triggerMessageId = args.messageId ?? batchMessages[batchMessages.length - 1]?._id;
+      const eventKey = triggerMessageId
+        ? `chat_message:${triggerMessageId}`
+        : `chat_message:${args.conversationId}:${triggerSentAt}`;
+
       const runAfter = getShallowRunAfter(ctx);
       await runAfter(0, sendNotificationEmailRef, {
         to: visitorRecipients.emailRecipient,
@@ -204,6 +236,13 @@ export const notifyNewMessage = internalMutation({
         html: email.html,
         text: email.text,
         fromName: brandName,
+        delivery: {
+          workspaceId: conversation.workspaceId,
+          eventKey,
+          dedupeKey: `${eventKey}:visitor:${conversation.visitorId}:email`,
+          recipientType: "visitor",
+          visitorId: conversation.visitorId,
+        },
       });
 
       return;
@@ -351,6 +390,10 @@ export const notifyAssignment = internalMutation({
     actorUserId: v.optional(v.id("users")),
   },
   handler: async (ctx, args) => {
+    if (args.actorUserId && args.assignedAgentId === args.actorUserId) {
+      return;
+    }
+
     const conversation = (await ctx.db.get(args.conversationId)) as Doc<"conversations"> | null;
     if (!conversation) return;
 
@@ -364,6 +407,7 @@ export const notifyAssignment = internalMutation({
       }
     }
 
+    const eventKey = `assignment:${args.conversationId}:${args.assignedAgentId}`;
     const runAfter = getShallowRunAfter(ctx);
     await runAfter(0, routeEventRef, {
       eventType: "assignment",
@@ -380,7 +424,71 @@ export const notifyAssignment = internalMutation({
         type: "assignment",
       },
       recipientUserIds: [args.assignedAgentId],
-      eventKey: `assignment:${args.conversationId}:${args.assignedAgentId}`,
+      eventKey,
+    });
+
+    // A read-only workspace sends no e-mail, to visitors or to its team (#112)
+    const { access } = await getEffectiveWorkspaceAccess(ctx, conversation.workspaceId);
+    if (access === "read_only") {
+      return;
+    }
+
+    if (!(await getWorkspaceMembership(ctx, args.assignedAgentId, conversation.workspaceId))) {
+      return;
+    }
+
+    const assignee = await ctx.db.get(args.assignedAgentId);
+    const address = assignee?.email?.trim();
+    if (!address) {
+      return;
+    }
+
+    const workspaceDefaults = await ctx.db
+      .query("workspaceNotificationDefaults")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", conversation.workspaceId))
+      .first();
+    const assignmentDefaults = resolveWorkspaceEventDefaults(workspaceDefaults, "assignment");
+    const preference = await ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user_workspace", (q) =>
+        q.eq("userId", args.assignedAgentId).eq("workspaceId", conversation.workspaceId)
+      )
+      .first();
+    if (!resolveMemberEventPreference(preference, assignmentDefaults, "assignment").email) {
+      return;
+    }
+
+    const assigner = args.actorUserId ? await ctx.db.get(args.actorUserId) : null;
+    const assignerName = assigner ? memberDisplayName(assigner) : null;
+    const workspace = await ctx.db.get(conversation.workspaceId);
+    const latestMessage = await ctx.db
+      .query("messages")
+      .withIndex("by_conversation", (q) => q.eq("conversationId", args.conversationId))
+      .order("desc")
+      .first();
+    const latestText = latestMessage ? contentForTeam(latestMessage).trim() : "";
+    const email = buildAssignmentEmail({
+      workspaceName: workspace?.name?.trim() || "your workspace",
+      where: "conversation",
+      assignerName,
+      contactName: visitorInfo,
+      preview: latestText ? truncatePreview(latestText, 300) : null,
+      link: buildAdminConversationInboxUrl(args.conversationId),
+      settingsUrl: buildAdminAppUrl("/settings?section=notifications"),
+    });
+
+    await runAfter(0, sendNotificationEmailRef, {
+      to: address,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      delivery: {
+        workspaceId: conversation.workspaceId,
+        eventKey,
+        dedupeKey: `${eventKey}:agent:${args.assignedAgentId}:email`,
+        recipientType: "agent",
+        userId: args.assignedAgentId,
+      },
     });
   },
 });

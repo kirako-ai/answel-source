@@ -18,6 +18,7 @@ import {
 import { dispatchPushAttemptsRef, getShallowRunAfter } from "./functionRefs";
 import { buildDefaultEventKey, truncatePreview } from "./helpers";
 import { resolveDefaultVisitorRecipients } from "./recipients";
+import { getWorkspaceMembership } from "../permissions";
 import { getEffectiveWorkspaceAccess } from "../billing/access";
 
 export const routeEvent = internalMutation({
@@ -115,10 +116,10 @@ export const routeEvent = internalMutation({
           ? Array.from(explicitUserIds)
           : (
               await ctx.db
-                .query("users")
+                .query("workspaceMembers")
                 .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
                 .collect()
-            ).map((user) => user._id);
+            ).map((membership) => membership.userId);
 
       const workspaceDefaults = await ctx.db
         .query("workspaceNotificationDefaults")
@@ -127,6 +128,10 @@ export const routeEvent = internalMutation({
       const defaultNewVisitorMessagePreferences =
         resolveWorkspaceNewVisitorMessageDefaults(workspaceDefaults);
       const defaultMentionPreferences = resolveWorkspaceEventDefaults(workspaceDefaults, "mention");
+      const defaultAssignmentPreferences = resolveWorkspaceEventDefaults(
+        workspaceDefaults,
+        "assignment"
+      );
 
       for (const userId of new Set(agentUserIds)) {
         const dedupeKey = `${eventKey}:agent:${userId}:push`;
@@ -141,7 +146,8 @@ export const routeEvent = internalMutation({
         }
 
         const user = (await ctx.db.get(userId)) as Doc<"users"> | null;
-        if (!user || user.workspaceId !== args.workspaceId) {
+        const membership = user ? await getWorkspaceMembership(ctx, userId, args.workspaceId) : null;
+        if (!user || !membership) {
           await recordSuppressed({
             dedupeKey,
             recipientType: "agent",
@@ -177,7 +183,10 @@ export const routeEvent = internalMutation({
                 .push
             : args.eventType === "mention"
               ? resolveMemberEventPreference(prefs, defaultMentionPreferences, "mention").push
-              : !prefs?.muted;
+              : args.eventType === "assignment" || args.eventType === "ticket_assigned"
+                ? resolveMemberEventPreference(prefs, defaultAssignmentPreferences, "assignment")
+                    .push
+                : !prefs?.muted;
         if (!pushEnabled) {
           await recordSuppressed({
             dedupeKey,

@@ -17,6 +17,9 @@ const notificationPreferenceUpdateArgs = {
   // A teammate mentions the member in an internal note (#187)
   mentionEmail: v.optional(v.boolean()),
   mentionPush: v.optional(v.boolean()),
+  // A conversation or ticket is assigned to the member (#390)
+  assignmentEmail: v.optional(v.boolean()),
+  assignmentPush: v.optional(v.boolean()),
 };
 
 type PreferenceUpdate = {
@@ -24,6 +27,8 @@ type PreferenceUpdate = {
   newVisitorMessagePush?: boolean;
   mentionEmail?: boolean;
   mentionPush?: boolean;
+  assignmentEmail?: boolean;
+  assignmentPush?: boolean;
 };
 
 /** Merge the channels an update sets into the stored per-event choices. */
@@ -45,9 +50,14 @@ function mergeEventOverrides(
       ...(update.mentionEmail !== undefined ? { email: update.mentionEmail } : {}),
       ...(update.mentionPush !== undefined ? { push: update.mentionPush } : {}),
     },
+    assignment: {
+      ...(existing?.assignment ?? {}),
+      ...(update.assignmentEmail !== undefined ? { email: update.assignmentEmail } : {}),
+      ...(update.assignmentPush !== undefined ? { push: update.assignmentPush } : {}),
+    },
   };
   const result: NotificationEventOverrides = {};
-  for (const event of ["newVisitorMessage", "mention"] as const) {
+  for (const event of ["newVisitorMessage", "mention", "assignment"] as const) {
     const channels = merged[event];
     if (channels && (channels.email !== undefined || channels.push !== undefined)) {
       result[event] = channels;
@@ -89,6 +99,7 @@ export const getMyPreferences = query({
 
     const defaults = resolveWorkspaceEventDefaults(workspaceDefaults, "newVisitorMessage");
     const mentionDefaults = resolveWorkspaceEventDefaults(workspaceDefaults, "mention");
+    const assignmentDefaults = resolveWorkspaceEventDefaults(workspaceDefaults, "assignment");
 
     const preference = await ctx.db
       .query("notificationPreferences")
@@ -99,6 +110,11 @@ export const getMyPreferences = query({
 
     const effective = resolveMemberEventPreference(preference, defaults, "newVisitorMessage");
     const effectiveMention = resolveMemberEventPreference(preference, mentionDefaults, "mention");
+    const effectiveAssignment = resolveMemberEventPreference(
+      preference,
+      assignmentDefaults,
+      "assignment"
+    );
 
     return {
       defaults: {
@@ -106,18 +122,24 @@ export const getMyPreferences = query({
         newVisitorMessagePush: defaults.push,
         mentionEmail: mentionDefaults.email,
         mentionPush: mentionDefaults.push,
+        assignmentEmail: assignmentDefaults.email,
+        assignmentPush: assignmentDefaults.push,
       },
       overrides: {
         newVisitorMessageEmail: preference?.events?.newVisitorMessage?.email ?? null,
         newVisitorMessagePush: preference?.events?.newVisitorMessage?.push ?? null,
         mentionEmail: preference?.events?.mention?.email ?? null,
         mentionPush: preference?.events?.mention?.push ?? null,
+        assignmentEmail: preference?.events?.assignment?.email ?? null,
+        assignmentPush: preference?.events?.assignment?.push ?? null,
       },
       effective: {
         newVisitorMessageEmail: effective.email,
         newVisitorMessagePush: effective.push,
         mentionEmail: effectiveMention.email,
         mentionPush: effectiveMention.push,
+        assignmentEmail: effectiveAssignment.email,
+        assignmentPush: effectiveAssignment.push,
       },
       muted: preference?.muted ?? false,
     };
@@ -193,12 +215,15 @@ export const getWorkspaceDefaults = query({
 
     const defaults = resolveWorkspaceEventDefaults(workspaceDefaults, "newVisitorMessage");
     const mentionDefaults = resolveWorkspaceEventDefaults(workspaceDefaults, "mention");
+    const assignmentDefaults = resolveWorkspaceEventDefaults(workspaceDefaults, "assignment");
 
     return {
       newVisitorMessageEmail: defaults.email,
       newVisitorMessagePush: defaults.push,
       mentionEmail: mentionDefaults.email,
       mentionPush: mentionDefaults.push,
+      assignmentEmail: assignmentDefaults.email,
+      assignmentPush: assignmentDefaults.push,
     };
   },
 });

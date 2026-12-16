@@ -33,17 +33,29 @@ export async function sendEmail(
   const resend = new Resend(apiKey);
 
   try {
-    await resend.emails.send({
+    const response = await resend.emails.send({
       from: emailFrom(options.fromName),
       to,
       subject: email.subject,
       html: email.html,
       ...(email.text ? { text: email.text } : {}),
     });
+    if (response?.error) {
+      const errorMessage =
+        typeof response.error === "object" &&
+        "message" in response.error &&
+        response.error.message
+          ? String(response.error.message)
+          : "Failed to send email";
+      console.error("Failed to send email:", response.error);
+      return { success: false, error: errorMessage };
+    }
     return { success: true };
   } catch (error) {
     console.error("Failed to send email:", error);
-    return { success: false, error: "Failed to send email" };
+    const errorMessage =
+      error instanceof Error && error.message ? error.message : "Failed to send email";
+    return { success: false, error: errorMessage };
   }
 }
 

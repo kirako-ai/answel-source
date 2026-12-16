@@ -1,6 +1,7 @@
 import { makeFunctionReference, type FunctionReference } from "convex/server";
 import type { Id } from "../_generated/dataModel";
 import type {
+  NotificationEmailDeliveryContext,
   NotificationPushAttempt,
   NotificationRecipientType,
   NotifyNewMessageMode,
@@ -16,9 +17,18 @@ type MemberRecipientArgs = {
   workspaceId: Id<"workspaces">;
 };
 
+type MemberRecipientDecision = {
+  userId: Id<"users">;
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+  pushTokenCount: number;
+  emailAddress: string | null;
+};
+
 type MemberRecipientResult = {
   emailRecipients: string[];
   pushRecipients: unknown[];
+  decisions: MemberRecipientDecision[];
 };
 
 type VisitorReplyRecipientArgs = {
@@ -114,6 +124,7 @@ type SendNotificationEmailArgs = {
   html: string;
   text?: string;
   fromName?: string;
+  delivery?: NotificationEmailDeliveryContext;
 };
 
 type DispatchPushAttemptsArgs = {

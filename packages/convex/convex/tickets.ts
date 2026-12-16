@@ -937,7 +937,11 @@ export async function updateTicketRecord(
     });
   }
 
-  if (input.assigneeId !== undefined && input.assigneeId !== ticket.assigneeId) {
+  if (
+    input.assigneeId !== undefined &&
+    input.assigneeId !== ticket.assigneeId &&
+    input.assigneeId !== actorUserId
+  ) {
     await scheduleTicketAssignedNotification(ctx, {
       ticketId: ticket._id,
       assigneeId: input.assigneeId,

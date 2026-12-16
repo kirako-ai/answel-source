@@ -101,6 +101,71 @@ export function buildMentionEmail(args: {
   });
 }
 
+export function buildAssignmentEmail(args: {
+  workspaceName: string;
+  where: "conversation" | "ticket";
+  assignerName: string | null;
+  contactName: string;
+  preview: string | null;
+  link: string | null;
+  settingsUrl: string | null;
+}): RenderedEmail {
+  const isConversation = args.where === "conversation";
+  const subject = isConversation
+    ? args.assignerName
+      ? `${args.assignerName} assigned a conversation to you`
+      : "Conversation assigned to you"
+    : args.preview
+      ? `Ticket assigned: ${args.preview}`
+      : args.assignerName
+        ? `${args.assignerName} assigned a ticket to you`
+        : "Ticket assigned to you";
+  const title = isConversation ? "Conversation assigned to you" : "Ticket assigned to you";
+  const relation = isConversation ? "a conversation with" : "a ticket from";
+  const intro: Inline[] = args.assignerName
+    ? [
+        { strong: args.assignerName },
+        ` assigned you ${relation} `,
+        { strong: args.contactName },
+        ".",
+      ]
+    : [`You've been assigned ${relation} `, { strong: args.contactName }, "."];
+  const preheader = args.preview
+    ? args.preview.slice(0, 140)
+    : args.assignerName
+      ? `${args.assignerName} assigned you ${relation} ${args.contactName}.`
+      : `You've been assigned ${relation} ${args.contactName}.`;
+
+  return renderMemberEmail({
+    subject,
+    preheader,
+    label: `${args.workspaceName} · Assignment`,
+    title,
+    blocks: [
+      { type: "paragraph", content: intro },
+      ...(args.preview
+        ? [
+            {
+              type: "quote" as const,
+              meta: isConversation ? "Latest message" : "Ticket",
+              text: args.preview,
+            },
+          ]
+        : []),
+      ...(args.link
+        ? [
+            {
+              type: "button" as const,
+              label: isConversation ? "Open the conversation" : "Open the ticket",
+              url: args.link,
+            },
+          ]
+        : []),
+    ],
+    footer: [settingsFooter(`Assignment alerts for ${args.workspaceName}.`, args.settingsUrl)],
+  });
+}
+
 /**
  * The visitor's notification of new replies in a chat conversation. Sent on behalf of the
  * customer: its name, its colors, no mention of answel (decision of 2026-12-15).

@@ -416,6 +416,8 @@ describe("mention notification settings", () => {
       newVisitorMessagePush: true,
       mentionEmail: true,
       mentionPush: false,
+      assignmentEmail: true,
+      assignmentPush: true,
     });
     expect(after?.overrides).toMatchObject({ mentionEmail: null, mentionPush: false });
   });

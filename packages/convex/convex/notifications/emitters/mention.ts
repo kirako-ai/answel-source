@@ -117,6 +117,13 @@ export const notifyMention = internalMutation({
         subject: email.subject,
         html: email.html,
         text: email.text,
+        delivery: {
+          workspaceId: args.workspaceId,
+          eventKey: `mention:${args.sourceKey}`,
+          dedupeKey: `mention:${args.sourceKey}:agent:${userId}:email`,
+          recipientType: "agent",
+          userId,
+        },
       });
     }
   },

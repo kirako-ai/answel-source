@@ -10,9 +10,17 @@ import {
 } from "@answel/types";
 import { internalMutation, type MutationCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
-import { truncatePreview } from "../helpers";
+import { getEffectiveWorkspaceAccess } from "../../billing/access";
+import { memberDisplayName } from "../../lib/mentions";
+import {
+  resolveMemberEventPreference,
+  resolveWorkspaceEventDefaults,
+} from "../../lib/notificationPreferences";
+import { getWorkspaceMembership } from "../../permissions";
+import { buildAdminAppUrl, buildAdminTicketUrl, truncatePreview } from "../helpers";
+import { buildAssignmentEmail } from "../emails";
 import { ticketCommentContentForVisitor } from "../../lib/messageTranslation";
-import { getShallowRunAfter, routeEventRef } from "../functionRefs";
+import { getShallowRunAfter, routeEventRef, sendNotificationEmailRef } from "../functionRefs";
 
 /**
  * Language of the fixed notification texts: the language detected in the visitor's messages
@@ -120,6 +128,10 @@ export const notifyTicketAssigned = internalMutation({
     actorUserId: v.optional(v.id("users")),
   },
   handler: async (ctx, args) => {
+    if (args.actorUserId && args.assigneeId === args.actorUserId) {
+      return;
+    }
+
     const ticket = (await ctx.db.get(args.ticketId)) as Doc<"tickets"> | null;
     if (!ticket) return;
 
@@ -133,6 +145,7 @@ export const notifyTicketAssigned = internalMutation({
       }
     }
 
+    const eventKey = `ticket_assigned:${args.ticketId}:${args.assigneeId}`;
     const runAfter = getShallowRunAfter(ctx);
     await runAfter(0, routeEventRef, {
       eventType: "ticket_assigned",
@@ -149,7 +162,66 @@ export const notifyTicketAssigned = internalMutation({
         type: "ticket_assigned",
       },
       recipientUserIds: [args.assigneeId],
-      eventKey: `ticket_assigned:${args.ticketId}:${args.assigneeId}`,
+      eventKey,
+    });
+
+    // A read-only workspace sends no e-mail, to visitors or to its team (#112)
+    const { access } = await getEffectiveWorkspaceAccess(ctx, ticket.workspaceId);
+    if (access === "read_only") {
+      return;
+    }
+
+    if (!(await getWorkspaceMembership(ctx, args.assigneeId, ticket.workspaceId))) {
+      return;
+    }
+
+    const assignee = await ctx.db.get(args.assigneeId);
+    const address = assignee?.email?.trim();
+    if (!address) {
+      return;
+    }
+
+    const workspaceDefaults = await ctx.db
+      .query("workspaceNotificationDefaults")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", ticket.workspaceId))
+      .first();
+    const assignmentDefaults = resolveWorkspaceEventDefaults(workspaceDefaults, "assignment");
+    const preference = await ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user_workspace", (q) =>
+        q.eq("userId", args.assigneeId).eq("workspaceId", ticket.workspaceId)
+      )
+      .first();
+    if (!resolveMemberEventPreference(preference, assignmentDefaults, "assignment").email) {
+      return;
+    }
+
+    const assigner = args.actorUserId ? await ctx.db.get(args.actorUserId) : null;
+    const assignerName = assigner ? memberDisplayName(assigner) : null;
+    const workspace = await ctx.db.get(ticket.workspaceId);
+    const subjectText = ticket.subject.trim();
+    const email = buildAssignmentEmail({
+      workspaceName: workspace?.name?.trim() || "your workspace",
+      where: "ticket",
+      assignerName,
+      contactName: visitorInfo,
+      preview: subjectText ? truncatePreview(subjectText, 300) : null,
+      link: buildAdminTicketUrl(args.ticketId),
+      settingsUrl: buildAdminAppUrl("/settings?section=notifications"),
+    });
+
+    await runAfter(0, sendNotificationEmailRef, {
+      to: address,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      delivery: {
+        workspaceId: ticket.workspaceId,
+        eventKey,
+        dedupeKey: `${eventKey}:agent:${args.assigneeId}:email`,
+        recipientType: "agent",
+        userId: args.assigneeId,
+      },
     });
   },
 });

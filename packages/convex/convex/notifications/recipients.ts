@@ -6,6 +6,37 @@ import {
   resolveWorkspaceNewVisitorMessageDefaults,
 } from "../lib/notificationPreferences";
 
+type WorkspaceMemberLookupCtx = Pick<QueryCtx | MutationCtx, "db">;
+
+/**
+ * Resolve every member of a workspace through `workspaceMembers`, never through
+ * `users.by_workspace` (which only holds each account's currently active workspace, #390).
+ */
+export async function loadWorkspaceMemberUsers(
+  ctx: WorkspaceMemberLookupCtx,
+  workspaceId: Id<"workspaces">
+): Promise<Doc<"users">[]> {
+  const memberships = await ctx.db
+    .query("workspaceMembers")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+    .collect();
+
+  const seen = new Set<Id<"users">>();
+  const users: Doc<"users">[] = [];
+  for (const membership of memberships) {
+    if (seen.has(membership.userId)) {
+      continue;
+    }
+    seen.add(membership.userId);
+    const user = (await ctx.db.get(membership.userId)) as Doc<"users"> | null;
+    if (user) {
+      users.push(user);
+    }
+  }
+
+  return users;
+}
+
 export const getPushTokensForWorkspace = internalQuery({
   args: {
     workspaceId: v.id("workspaces"),
@@ -13,10 +44,7 @@ export const getPushTokensForWorkspace = internalQuery({
     event: v.optional(v.literal("newVisitorMessage")),
   },
   handler: async (ctx, args) => {
-    const users = await ctx.db
-      .query("users")
-      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
-      .collect();
+    const users = await loadWorkspaceMemberUsers(ctx, args.workspaceId);
 
     const workspaceDefaults = args.event
       ? await ctx.db
@@ -78,10 +106,7 @@ export const getMemberRecipientsForNewVisitorMessage = internalQuery({
     workspaceId: v.id("workspaces"),
   },
   handler: async (ctx, args) => {
-    const users = await ctx.db
-      .query("users")
-      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
-      .collect();
+    const users = await loadWorkspaceMemberUsers(ctx, args.workspaceId);
 
     const workspaceDefaults = await ctx.db
       .query("workspaceNotificationDefaults")
@@ -119,8 +144,9 @@ export const getMemberRecipientsForNewVisitorMessage = internalQuery({
         defaultNewVisitorMessagePreferences
       );
 
-      if (effective.email && user.email) {
-        emailRecipients.push(user.email);
+      const emailAddress = user.email?.trim() || null;
+      if (effective.email && emailAddress) {
+        emailRecipients.push(emailAddress);
       }
 
       let enabledPushTokenCount = 0;
@@ -148,7 +174,7 @@ export const getMemberRecipientsForNewVisitorMessage = internalQuery({
         emailEnabled: effective.email,
         pushEnabled: effective.push,
         pushTokenCount: enabledPushTokenCount,
-        emailAddress: user.email ?? null,
+        emailAddress,
       });
     }
 

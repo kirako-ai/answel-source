@@ -53,6 +53,14 @@ describe("notification routing", () => {
         role: "agent",
         createdAt: now,
       });
+      for (const userId of [activeUserId, mutedUserId, noTokenUserId]) {
+        await ctx.db.insert("workspaceMembers", {
+          userId,
+          workspaceId,
+          role: "agent",
+          createdAt: now,
+        });
+      }
 
       await ctx.db.insert("pushTokens", {
         userId: activeUserId,
@@ -168,6 +176,12 @@ describe("notification routing", () => {
         role: "agent",
         createdAt: now,
       });
+      await ctx.db.insert("workspaceMembers", {
+        userId,
+        workspaceId,
+        role: "agent",
+        createdAt: now,
+      });
       await ctx.db.insert("pushTokens", {
         userId,
         token: "ExponentPushToken[dedupe-agent]",
@@ -252,6 +266,14 @@ describe("notification routing", () => {
         role: "agent",
         createdAt: now,
       });
+      for (const userId of [activeUserId, mutedUserId, noTokenUserId]) {
+        await ctx.db.insert("workspaceMembers", {
+          userId,
+          workspaceId,
+          role: "agent",
+          createdAt: now,
+        });
+      }
 
       await ctx.db.insert("pushTokens", {
         userId: activeUserId,
@@ -388,6 +410,14 @@ describe("notification routing", () => {
         role: "agent",
         createdAt: now,
       });
+      for (const userId of [assigneeId, actorUserId]) {
+        await ctx.db.insert("workspaceMembers", {
+          userId,
+          workspaceId,
+          role: "agent",
+          createdAt: now,
+        });
+      }
 
       const visitorId = await ctx.db.insert("visitors", {
         workspaceId,

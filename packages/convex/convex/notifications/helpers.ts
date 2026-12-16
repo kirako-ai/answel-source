@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import { formatEmailDateTime, type ThreadMessage } from "../lib/emailLayout";
 import {
-  ADMIN_WEB_APP_BASE_URL,
+  DEFAULT_ADMIN_WEB_APP_BASE_URL,
   EMAIL_DEBOUNCE_MS,
   MAX_BATCH_MESSAGES,
   NotifyNewMessageMode,
@@ -43,8 +43,16 @@ export function normalizeHttpUrl(value: string | null | undefined): string | nul
   }
 }
 
+export function getAdminWebAppBaseUrl(): string {
+  return (
+    process.env.ANSWEL_WEB_APP_URL?.trim() ||
+    process.env.NEXT_PUBLIC_ANSWEL_WEB_APP_URL?.trim() ||
+    DEFAULT_ADMIN_WEB_APP_BASE_URL
+  );
+}
+
 export function buildAdminConversationInboxUrl(conversationId: Id<"conversations">): string | null {
-  const normalizedBaseUrl = normalizeHttpUrl(ADMIN_WEB_APP_BASE_URL);
+  const normalizedBaseUrl = normalizeHttpUrl(getAdminWebAppBaseUrl());
   if (!normalizedBaseUrl) {
     return null;
   }
@@ -62,7 +70,7 @@ export function buildAdminConversationInboxUrl(conversationId: Id<"conversations
 
 /** The ticket page in the admin app (#187). */
 export function buildAdminTicketUrl(ticketId: Id<"tickets">): string | null {
-  const normalizedBaseUrl = normalizeHttpUrl(ADMIN_WEB_APP_BASE_URL);
+  const normalizedBaseUrl = normalizeHttpUrl(getAdminWebAppBaseUrl());
   if (!normalizedBaseUrl) {
     return null;
   }
@@ -117,7 +125,7 @@ export function buildEmailThread(args: {
 
 /** A page of the admin app, such as `/settings?section=notifications`. */
 export function buildAdminAppUrl(pathAndQuery: string): string | null {
-  const normalizedBaseUrl = normalizeHttpUrl(ADMIN_WEB_APP_BASE_URL);
+  const normalizedBaseUrl = normalizeHttpUrl(getAdminWebAppBaseUrl());
   if (!normalizedBaseUrl) {
     return null;
   }

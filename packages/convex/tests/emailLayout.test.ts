@@ -19,6 +19,7 @@ import {
 } from "../convex/billing/reminders";
 import { buildEndpointDisabledEmail } from "../convex/webhooks/delivery";
 import {
+  buildAssignmentEmail,
   buildMentionEmail,
   buildNewVisitorMessageEmail,
   buildSupportReplyEmail,
@@ -150,6 +151,24 @@ describe("every member e-mail uses the layout and has a text version", () => {
       note: "@Sarah can you check?",
       link: "https://app.example.com/inbox?conversationId=1",
       settingsUrl: "https://app.example.com/settings?section=notifications",
+    }),
+    conversationAssignment: buildAssignmentEmail({
+      workspaceName: "Lumen",
+      where: "conversation",
+      assignerName: "Tom",
+      contactName: "Sarah",
+      preview: "Is SSO included?",
+      link: "https://app.answel.com/inbox?conversationId=1",
+      settingsUrl: "https://app.answel.com/settings?section=notifications",
+    }),
+    ticketAssignment: buildAssignmentEmail({
+      workspaceName: "Lumen",
+      where: "ticket",
+      assignerName: "Tom",
+      contactName: "Sarah",
+      preview: "Broken checkout flow",
+      link: "https://app.answel.com/tickets/1",
+      settingsUrl: "https://app.answel.com/settings?section=notifications",
     }),
     newMessage: buildNewVisitorMessageEmail({
       workspaceName: "Lumen",

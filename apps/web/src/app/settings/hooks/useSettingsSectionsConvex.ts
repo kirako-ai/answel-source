@@ -210,6 +210,8 @@ const MY_NOTIFICATION_PREFERENCES_QUERY_REF = webQueryRef<
       newVisitorMessagePush: boolean;
       mentionEmail: boolean;
       mentionPush: boolean;
+      assignmentEmail: boolean;
+      assignmentPush: boolean;
     };
   } | null
 >("notificationSettings:getMyPreferences");
@@ -220,6 +222,8 @@ const WORKSPACE_NOTIFICATION_DEFAULTS_QUERY_REF = webQueryRef<
     newVisitorMessagePush: boolean;
     mentionEmail: boolean;
     mentionPush: boolean;
+    assignmentEmail: boolean;
+    assignmentPush: boolean;
   } | null
 >("notificationSettings:getWorkspaceDefaults");
 const UPDATE_MY_NOTIFICATION_PREFERENCES_REF = webMutationRef<
@@ -229,6 +233,8 @@ const UPDATE_MY_NOTIFICATION_PREFERENCES_REF = webMutationRef<
     newVisitorMessagePush?: boolean;
     mentionEmail?: boolean;
     mentionPush?: boolean;
+    assignmentEmail?: boolean;
+    assignmentPush?: boolean;
   },
   null
 >("notificationSettings:updateMyPreferences");
@@ -239,6 +245,8 @@ const UPDATE_WORKSPACE_NOTIFICATION_DEFAULTS_REF = webMutationRef<
     newVisitorMessagePush?: boolean;
     mentionEmail?: boolean;
     mentionPush?: boolean;
+    assignmentEmail?: boolean;
+    assignmentPush?: boolean;
   },
   null
 >("notificationSettings:updateWorkspaceDefaults");
