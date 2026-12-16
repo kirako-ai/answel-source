@@ -1,11 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, AlertDescription, Button, SettingGroup, cn } from "@answel/ui";
 import { AlertTriangle, CheckCircle2, Send } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
+import type { CheckoutAnalyticsContext } from "@answel/web-shared/analytics";
+import { useAuthOptional } from "@/contexts/AuthContext";
+import {
+  appAnalytics,
+  consumePendingCheckout,
+  isAppAnalyticsEnabled,
+  rememberPendingCheckout,
+} from "@/lib/analytics";
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { formatMediumDate, formatShortDate } from "@/lib/formatDate";
 import { countryOptions } from "./BillingSettingsSection";
@@ -29,6 +37,7 @@ type BuyPack = (args: {
   workspaceId: Id<"workspaces">;
   packKey: string;
   billingCountry?: string;
+  analytics?: CheckoutAnalyticsContext;
 }) => Promise<{ url: string }>;
 
 /** Prepaid packs of campaign and series e-mails (#184). */
@@ -50,10 +59,38 @@ function EmailPacks({
     setPendingPack(packKey);
     setError(null);
     try {
+      const selectedPack = offer.packs.find((pack) => pack.key === packKey);
+      if (selectedPack) {
+        const currency =
+          offer.currency?.toUpperCase() ??
+          (offer.euroBillingCountries.includes(billingCountry.trim().toUpperCase())
+            ? "EUR"
+            : "USD");
+        const items = [
+          {
+            item_id: `email_pack_${selectedPack.key}`,
+            item_name: `answel Email Pack (${selectedPack.emails.toLocaleString("en-US")} emails)`,
+            price: selectedPack.amount,
+            quantity: 1,
+            item_category: "pack",
+          },
+        ];
+        appAnalytics.trackBeginCheckout({ currency, value: selectedPack.amount, items });
+        rememberPendingCheckout({
+          kind: "email_pack",
+          currency,
+          value: selectedPack.amount,
+          items,
+        });
+      }
+      const analytics = isAppAnalyticsEnabled
+        ? appAnalytics.getCheckoutAnalyticsContext()
+        : undefined;
       const { url } = await buy({
         workspaceId,
         packKey,
         billingCountry: needsCountry ? billingCountry : undefined,
+        ...(analytics ? { analytics } : {}),
       });
       window.location.href = url;
     } catch (caught) {
@@ -118,7 +155,27 @@ export function EmailCreditsPanel({
   offer: EmailPackOffer | undefined;
   buy: BuyPack;
 }): React.JSX.Element {
-  const packResult = useSearchParams().get("pack");
+  const auth = useAuthOptional();
+  const searchParams = useSearchParams();
+  const packResult = searchParams.get("pack");
+  const packSessionId = searchParams.get("session_id");
+
+  useEffect(() => {
+    if (packResult !== "success" || !packSessionId) {
+      return;
+    }
+    const pending = consumePendingCheckout("email_pack");
+    if (!pending) {
+      return;
+    }
+    void appAnalytics.trackPurchase({
+      transactionId: packSessionId,
+      value: pending.value,
+      currency: pending.currency,
+      items: pending.items,
+      email: auth?.user?.email,
+    });
+  }, [auth?.user?.email, packResult, packSessionId]);
   let detail: string;
   if (usage.packCredits > 0 && usage.packCreditsExpireAt !== null) {
     detail = ` ${formatCount(usage.packCredits)} prepaid e-mails left, the first ones expire on ${formatMediumDate(usage.packCreditsExpireAt)}.`;

@@ -42,7 +42,12 @@ export function FounderBar() {
             ends in {compact(r)}
           </span>
         </div>
-        <a href={links.signup} className="site-btn-primary shrink-0">
+        <a
+          href={links.signup}
+          className="site-btn-primary shrink-0"
+          data-analytics-cta="founder_sticky_bar"
+          data-analytics-plan="founder"
+        >
           Lock my price →
         </a>
       </div>

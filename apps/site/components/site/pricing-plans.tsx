@@ -258,7 +258,12 @@ export function PricingPlans() {
             </p>
           )}
           <div className="flex flex-col gap-3">
-            <a href={links.signup} className="site-btn-primary !min-h-12 !text-base">
+            <a
+              href={links.signup}
+              className="site-btn-primary !min-h-12 !text-base"
+              data-analytics-cta="pricing_plan_card"
+              data-analytics-plan={founderOpen ? `founder_${period}` : `standard_${period}`}
+            >
               Start {pricing.trialDays}-day free trial
             </a>
             <p className="text-center font-mono text-xs text-a-muted">
@@ -486,7 +491,12 @@ export function PricingPlans() {
               are spread as the cost of covering each month of usage. The Founder rate applies to
               the plan only.
             </p>
-            <a href={links.signup} className="site-btn-primary self-start">
+            <a
+              href={links.signup}
+              className="site-btn-primary self-start"
+              data-analytics-cta="pricing_calculator"
+              data-analytics-plan={founderOpen ? `founder_${period}` : `standard_${period}`}
+            >
               Start free trial
             </a>
           </div>

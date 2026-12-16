@@ -95,6 +95,7 @@ export const currentUser = query({
         role: user.role,
         avatarUrl: user.avatarUrl ?? user.image,
         image: user.image ?? user.avatarUrl,
+        createdAt: user.createdAt,
       },
       workspaces: workspaces.filter((w) => w !== null),
     };

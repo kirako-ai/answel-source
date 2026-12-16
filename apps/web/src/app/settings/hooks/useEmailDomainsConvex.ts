@@ -1,6 +1,7 @@
 "use client";
 
 import type { Id } from "@answel/convex/dataModel";
+import type { CheckoutAnalyticsContext } from "@answel/web-shared/analytics";
 import {
   useWebAction,
   useWebMutation,
@@ -77,7 +78,11 @@ const SET_SENDER_REF = webMutationRef<
 >("emailDomains:setSender");
 const PACK_OFFER_REF = webQueryRef<WorkspaceArgs, EmailPackOffer>("billing/emailPacks:getPackOffer");
 const CREATE_PACK_CHECKOUT_REF = webActionRef<
-  WorkspaceArgs & { packKey: string; billingCountry?: string },
+  WorkspaceArgs & {
+    packKey: string;
+    billingCountry?: string;
+    analytics?: CheckoutAnalyticsContext;
+  },
   { url: string }
 >("billing/stripe:createEmailPackCheckoutSession");
 

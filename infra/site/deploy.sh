@@ -23,9 +23,16 @@ EOF
 fi
 
 # Public identifiers inlined into the browser bundle at build time (apps/site/components/site/support-widget.tsx,
-# founder counter). Not secrets. Override from the environment to build against another backend.
+# founder counter, analytics #434). Not secrets. Override from the environment to build against another backend.
 export NEXT_PUBLIC_ANSWEL_CONVEX_URL="${NEXT_PUBLIC_ANSWEL_CONVEX_URL:-https://colorless-pigeon-374.convex.cloud}"
 export NEXT_PUBLIC_ANSWEL_SUPPORT_WORKSPACE_ID="${NEXT_PUBLIC_ANSWEL_SUPPORT_WORKSPACE_ID:-wh764gfrj7hvf4aysebfqwkh118m0ftq}"
+# Marketing analytics public IDs (#434). Google IDs stay empty until the GA4/GTM properties
+# are created; X Pixel public IDs belong to the dedicated "Answel" X Ads account (18ce55zbwsy).
+export NEXT_PUBLIC_GTM_ID="${NEXT_PUBLIC_GTM_ID:-}"
+export NEXT_PUBLIC_GA_MEASUREMENT_ID="${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}"
+export NEXT_PUBLIC_X_PIXEL_ID="${NEXT_PUBLIC_X_PIXEL_ID:-rnojf}"
+export NEXT_PUBLIC_X_SIGNUP_EVENT_ID="${NEXT_PUBLIC_X_SIGNUP_EVENT_ID:-tw-rnojf-rnojh}"
+export NEXT_PUBLIC_X_PURCHASE_EVENT_ID="${NEXT_PUBLIC_X_PURCHASE_EVENT_ID:-tw-rnojf-rnojk}"
 
 corepack pnpm build:site
 node --test infra/site/worker.test.mjs

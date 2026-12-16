@@ -29,6 +29,13 @@ ARG SOURCE_COMMIT
 ENV NEXT_PUBLIC_ANSWEL_SOURCE_COMMIT=$SOURCE_COMMIT
 # Optional: DSN of the answel-web application in Better Stack Errors (#55)
 ARG NEXT_PUBLIC_ANSWEL_ERRORS_DSN
+# Optional: marketing analytics and conversion measurement public identifiers (#434).
+# Google IDs stay empty until created; X Pixel defaults point to the dedicated "Answel" X Ads account (18ce55zbwsy).
+ARG NEXT_PUBLIC_GTM_ID
+ARG NEXT_PUBLIC_GA_MEASUREMENT_ID
+ARG NEXT_PUBLIC_X_PIXEL_ID=rnojf
+ARG NEXT_PUBLIC_X_SIGNUP_EVENT_ID=tw-rnojf-rnojh
+ARG NEXT_PUBLIC_X_PURCHASE_EVENT_ID=tw-rnojf-rnojk
 
 COPY . .
 

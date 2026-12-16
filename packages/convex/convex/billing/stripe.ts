@@ -11,6 +11,7 @@ import { checkoutTrialEnd } from "./access";
 import { billingIntervalValidator } from "../schema/billingTables";
 import {
   BILLING_MANAGE_PERMISSION,
+  PLAN_PRICES,
   STRIPE_WORKSPACE_METADATA_KEY,
   billingSettingsUrl,
   currencyForBillingCountry,
@@ -34,6 +35,18 @@ import type { CheckoutContext } from "./subscriptions";
 import type { AIPackCheckoutContext } from "./aiPacks";
 import type { EmailPackCheckoutContext } from "./emailPacks";
 import { FOUNDER_CHECKOUT_TTL_MS } from "./founder";
+import {
+  STRIPE_PLAN_ITEM_ID_METADATA_KEY,
+  STRIPE_PLAN_ITEM_NAME_METADATA_KEY,
+  STRIPE_PLAN_VALUE_METADATA_KEY,
+  buildCheckoutAnalyticsMetadata,
+  checkoutAnalyticsValidator,
+  isGa4MeasurementProtocolConfigured,
+  parseCheckoutAnalyticsMetadata,
+  sendGa4PurchaseMeasurementProtocol,
+  type CheckoutAnalyticsInput,
+  type Ga4PurchaseItem,
+} from "./measurementProtocol";
 
 // The fetch HTTP client keeps the SDK off Node's http module, and lets tests stub `fetch`.
 function createStripeClient(secretKey: string): Stripe {
@@ -83,6 +96,7 @@ export const createCheckoutSession = authAction({
     workspaceId: v.id("workspaces"),
     interval: billingIntervalValidator,
     billingCountry: v.string(),
+    analytics: v.optional(checkoutAnalyticsValidator),
   },
   permission: BILLING_MANAGE_PERMISSION,
   handler: async (ctx, args): Promise<{ url: string }> => {
@@ -136,7 +150,20 @@ export const createCheckoutSession = authAction({
       context,
       ctx.user.email ?? undefined
     );
-    const metadata = { [STRIPE_WORKSPACE_METADATA_KEY]: args.workspaceId };
+    const subscriptionMetadata = { [STRIPE_WORKSPACE_METADATA_KEY]: args.workspaceId };
+    const planTier = founder ? "founder" : "standard";
+    const basePlanValue = PLAN_PRICES[planTier][interval];
+    const seatUnitValue = interval === "year" ? 90 : 9;
+    const committedValue = basePlanValue + context.extraSeats * seatUnitValue;
+    const planItemId = `plan_${planTier}_${interval}`;
+    const planItemName = `answel ${founder ? "Founder" : "Standard"} Plan (${interval === "year" ? "Yearly" : "Monthly"})`;
+    const checkoutMetadata = {
+      ...subscriptionMetadata,
+      [STRIPE_PLAN_ITEM_ID_METADATA_KEY]: planItemId,
+      [STRIPE_PLAN_ITEM_NAME_METADATA_KEY]: planItemName,
+      [STRIPE_PLAN_VALUE_METADATA_KEY]: String(committedValue),
+      ...buildCheckoutAnalyticsMetadata(args.analytics),
+    };
     const trialEnd = checkoutTrialEnd(context.trialEndsAt, Date.now());
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -153,10 +180,13 @@ export const createCheckoutSession = authAction({
         ? { expires_at: Math.floor((Date.now() + FOUNDER_CHECKOUT_TTL_MS) / 1000) }
         : {}),
       client_reference_id: args.workspaceId,
-      metadata,
+      metadata: checkoutMetadata,
       // Subscribing during the trial keeps the remaining days: the first charge happens at
       // the end of the trial. Stripe reports the subscription as `trialing`, mapped to `active`.
-      subscription_data: { metadata, ...(trialEnd !== undefined ? { trial_end: trialEnd } : {}) },
+      subscription_data: {
+        metadata: subscriptionMetadata,
+        ...(trialEnd !== undefined ? { trial_end: trialEnd } : {}),
+      },
       automatic_tax: { enabled: true },
       billing_address_collection: "required",
       customer_update: { address: "auto", name: "auto" },
@@ -184,6 +214,10 @@ type PackCheckoutArgs = {
   priceId: string;
   metadataKey: string;
   packKey: string;
+  packItemId: string;
+  packItemName: string;
+  packAmount: number;
+  analytics?: CheckoutAnalyticsInput;
   returnUrl: (checkout: "success" | "canceled") => string;
 };
 
@@ -218,9 +252,16 @@ async function openPackCheckout(
     context,
     ctx.user.email ?? undefined
   );
-  const metadata = {
+  const paymentMetadata = {
     [STRIPE_WORKSPACE_METADATA_KEY]: args.workspaceId,
     [args.metadataKey]: args.packKey,
+  };
+  const checkoutMetadata = {
+    ...paymentMetadata,
+    [STRIPE_PLAN_ITEM_ID_METADATA_KEY]: args.packItemId,
+    [STRIPE_PLAN_ITEM_NAME_METADATA_KEY]: args.packItemName,
+    [STRIPE_PLAN_VALUE_METADATA_KEY]: String(args.packAmount),
+    ...buildCheckoutAnalyticsMetadata(args.analytics),
   };
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -229,8 +270,8 @@ async function openPackCheckout(
     currency,
     line_items: [{ price: args.priceId, quantity: 1 }],
     client_reference_id: args.workspaceId,
-    metadata,
-    payment_intent_data: { metadata },
+    metadata: checkoutMetadata,
+    payment_intent_data: { metadata: paymentMetadata },
     automatic_tax: { enabled: true },
     billing_address_collection: "required",
     customer_update: { address: "auto", name: "auto" },
@@ -250,6 +291,7 @@ export const createAIPackCheckoutSession = authAction({
     workspaceId: v.id("workspaces"),
     packKey: v.string(),
     billingCountry: v.optional(v.string()),
+    analytics: v.optional(checkoutAnalyticsValidator),
   },
   permission: BILLING_MANAGE_PERMISSION,
   handler: async (ctx, args): Promise<{ url: string }> => {
@@ -278,8 +320,15 @@ export const createAIPackCheckoutSession = authAction({
       priceId,
       metadataKey: STRIPE_AI_PACK_METADATA_KEY,
       packKey: pack.key,
+      packItemId: `ai_pack_${pack.key}`,
+      packItemName: `answel AI Reply Pack (${pack.responses.toLocaleString("en-US")} replies)`,
+      packAmount: pack.amount,
+      analytics: args.analytics,
       // The pack offer lives in the AI Agent hub, Support agent tab, since the Terminal 2.0 redesign
-      returnUrl: (checkout) => `${baseUrl}/ai-agent?tab=support&pack=${checkout}`,
+      returnUrl: (checkout) =>
+        checkout === "success"
+          ? `${baseUrl}/ai-agent?tab=support&pack=success&session_id={CHECKOUT_SESSION_ID}`
+          : `${baseUrl}/ai-agent?tab=support&pack=${checkout}`,
     });
   },
 });
@@ -290,6 +339,7 @@ export const createEmailPackCheckoutSession = authAction({
     workspaceId: v.id("workspaces"),
     packKey: v.string(),
     billingCountry: v.optional(v.string()),
+    analytics: v.optional(checkoutAnalyticsValidator),
   },
   permission: BILLING_MANAGE_PERMISSION,
   handler: async (ctx, args): Promise<{ url: string }> => {
@@ -321,15 +371,95 @@ export const createEmailPackCheckoutSession = authAction({
       priceId,
       metadataKey: STRIPE_EMAIL_PACK_METADATA_KEY,
       packKey: pack.key,
-      returnUrl: (checkout) => `${baseUrl}/settings?section=email-domains&pack=${checkout}`,
+      packItemId: `email_pack_${pack.key}`,
+      packItemName: `answel Email Pack (${pack.emails.toLocaleString("en-US")} emails)`,
+      packAmount: pack.amount,
+      analytics: args.analytics,
+      returnUrl: (checkout) =>
+        checkout === "success"
+          ? `${baseUrl}/settings?section=email-domains&pack=success&session_id={CHECKOUT_SESSION_ID}`
+          : `${baseUrl}/settings?section=email-domains&pack=${checkout}`,
     });
   },
 });
 
+/**
+ * Send a server-side GA4 `purchase` event via Measurement Protocol for a completed Checkout
+ * session, deduplicated by Stripe session ID (matching client-side `transaction_id`), and
+ * strictly gated by the analytics consent captured when Checkout started (#434).
+ */
+async function dispatchStripePurchaseToGa4(
+  ctx: ActionCtx,
+  session: Stripe.Checkout.Session,
+  eventCreatedSeconds: number
+): Promise<void> {
+  if (!isGa4MeasurementProtocolConfigured()) {
+    return;
+  }
+  const analytics = parseCheckoutAnalyticsMetadata(session.metadata);
+  if (!analytics.analyticsConsent || !analytics.clientId) {
+    return;
+  }
+  const { claimed } = await ctx.runMutation(internal.billing.subscriptions.claimAnalyticsDispatch, {
+    eventKey: `ga4:purchase:${session.id}`,
+    workspaceId: session.metadata?.[STRIPE_WORKSPACE_METADATA_KEY] ?? undefined,
+  });
+  if (!claimed) {
+    return;
+  }
+
+  const currency = (session.currency ?? "usd").toUpperCase();
+  const taxCents = session.total_details?.amount_tax ?? 0;
+  const subtotalCents = session.amount_subtotal ?? session.amount_total ?? 0;
+  const fallbackValue = Number(session.metadata?.[STRIPE_PLAN_VALUE_METADATA_KEY]);
+  const value =
+    subtotalCents > 0
+      ? subtotalCents / 100
+      : Number.isFinite(fallbackValue) && fallbackValue > 0
+        ? fallbackValue
+        : 0;
+  const itemId =
+    session.metadata?.[STRIPE_PLAN_ITEM_ID_METADATA_KEY] ??
+    (isPackSession(session) ? "answel_pack" : "answel_plan");
+  const itemName =
+    session.metadata?.[STRIPE_PLAN_ITEM_NAME_METADATA_KEY] ??
+    (isPackSession(session) ? "answel Prepaid Pack" : "answel Plan");
+  const items: Ga4PurchaseItem[] = [
+    {
+      item_id: itemId,
+      item_name: itemName,
+      price: value,
+      quantity: 1,
+      item_category: isPackSession(session) ? "pack" : "subscription",
+    },
+  ];
+
+  const result = await sendGa4PurchaseMeasurementProtocol({
+    analyticsConsent: analytics.analyticsConsent,
+    adUserDataConsent: analytics.adUserDataConsent,
+    adPersonalizationConsent: analytics.adPersonalizationConsent,
+    clientId: analytics.clientId,
+    sessionId: analytics.sessionId,
+    transactionId: session.id,
+    value,
+    currency,
+    tax: taxCents > 0 ? taxCents / 100 : undefined,
+    timestampMicros: eventCreatedSeconds * 1_000_000,
+    items,
+    utmSource: analytics.utmSource,
+    utmMedium: analytics.utmMedium,
+    utmCampaign: analytics.utmCampaign,
+  });
+  if (!result.sent && result.reason !== "consent_denied" && result.reason !== "not_configured") {
+    console.warn(`[analytics] GA4 Measurement Protocol purchase dispatch skipped (${result.reason})`);
+  }
+}
+
 /** Credit a paid pack from a Checkout session, once paid (#49, #184). */
 async function grantPaidPack(
   ctx: ActionCtx,
-  session: Stripe.Checkout.Session
+  session: Stripe.Checkout.Session,
+  eventCreatedSeconds: number
 ): Promise<StripeWebhookResult> {
   if (session.payment_status !== "paid") {
     return { status: "ignored", reason: "not_paid" };
@@ -347,9 +477,11 @@ async function grantPaidPack(
         packKey: session.metadata?.[STRIPE_AI_PACK_METADATA_KEY] ?? "",
         stripeCheckoutSessionId: session.id,
       });
-  return result.applied
-    ? { status: "processed" }
-    : { status: "ignored", reason: result.reason ?? "not_applied" };
+  if (result.applied) {
+    await dispatchStripePurchaseToGa4(ctx, session, eventCreatedSeconds);
+    return { status: "processed" };
+  }
+  return { status: "ignored", reason: result.reason ?? "not_applied" };
 }
 
 /** A one-time Checkout session for a prepaid pack (AI replies or e-mails). */
@@ -647,14 +779,14 @@ export const handleStripeWebhook = internalAction({
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
         if (isPackSession(session)) {
-          return await grantPaidPack(ctx, session);
+          return await grantPaidPack(ctx, session, event.created);
         }
         return { status: "ignored", reason: "not_a_pack" };
       }
       case "checkout.session.completed": {
         const session = event.data.object;
         if (isPackSession(session)) {
-          return await grantPaidPack(ctx, session);
+          return await grantPaidPack(ctx, session, event.created);
         }
         if (session.mode !== "subscription") {
           return { status: "ignored", reason: "not_a_subscription" };
@@ -664,9 +796,11 @@ export const handleStripeWebhook = internalAction({
           stripeCustomerId: idOf(session.customer),
           stripeSubscriptionId: idOf(session.subscription),
         });
-        return result.applied
-          ? { status: "processed" }
-          : { status: "ignored", reason: result.reason ?? "not_applied" };
+        if (result.applied) {
+          await dispatchStripePurchaseToGa4(ctx, session, event.created);
+          return { status: "processed" };
+        }
+        return { status: "ignored", reason: result.reason ?? "not_applied" };
       }
       case "customer.subscription.created":
       case "customer.subscription.updated":

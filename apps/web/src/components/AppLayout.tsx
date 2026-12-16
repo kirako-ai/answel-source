@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LifeBuoy, LogOut, Menu, PanelLeft, Search, Settings, UserCircle } from "lucide-react";
+import { Cookie, LifeBuoy, LogOut, Menu, PanelLeft, Search, Settings, UserCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +19,7 @@ import {
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { useBackend } from "@/contexts/BackendContext";
 import { getPersonInitials } from "@/lib/personIdentity";
+import { appAnalytics, isAppAnalyticsEnabled } from "@/lib/analytics";
 import { AppSidebar, getActiveSection } from "./AppSidebar";
 import { CommandPalette } from "./CommandPalette";
 import { GlobalShortcutsDialog } from "./GlobalShortcutsDialog";
@@ -201,6 +202,15 @@ function TopBar({
               <LifeBuoy />
               Contact support
             </DropdownMenuItem>
+            {isAppAnalyticsEnabled ? (
+              <DropdownMenuItem
+                onSelect={() => appAnalytics.openSettings()}
+                data-testid="app-menu-cookie-settings"
+              >
+                <Cookie />
+                Cookie settings
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onLogout}>
               <LogOut />

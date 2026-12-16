@@ -4,6 +4,12 @@ import "@answel/ui/globals.css";
 import { Toaster } from "@answel/ui";
 import { ConvexClientProvider } from "@/components/convex-provider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { buildConsentBootstrapScript } from "@answel/web-shared/analytics";
+import {
+  APP_ANALYTICS_EXCLUDED_HOSTS,
+  APP_ANALYTICS_EXCLUDED_PREFIXES,
+  isAppAnalyticsEnabled,
+} from "@/lib/analytics";
 
 // Geist and Geist Mono (SIL Open Font License). next/font downloads them at build time and
 // serves them from the app itself: no request to Google from the browser.
@@ -34,6 +40,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {isAppAnalyticsEnabled ? (
+          <script
+            id="answel-consent-bootstrap"
+            dangerouslySetInnerHTML={{
+              __html: buildConsentBootstrapScript({
+                excludedPathPrefixes: APP_ANALYTICS_EXCLUDED_PREFIXES,
+                excludedHosts: APP_ANALYTICS_EXCLUDED_HOSTS,
+              }),
+            }}
+          />
+        ) : null}
       </head>
       <body>
         <ConvexClientProvider>{children}</ConvexClientProvider>

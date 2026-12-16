@@ -321,7 +321,11 @@ export default function ComparePage() {
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <a href={links.signup} className="site-btn-primary !min-h-12 !px-7 !text-base">
+            <a
+              href={links.signup}
+              className="site-btn-primary !min-h-12 !px-7 !text-base"
+              data-analytics-cta="compare_bottom"
+            >
               Start free trial
             </a>
             <Link href="/pricing" className="site-btn-secondary !min-h-12 !px-7 !text-base">

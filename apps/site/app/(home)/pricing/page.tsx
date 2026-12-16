@@ -120,7 +120,11 @@ export default function PricingPage() {
             Every feature, no card. Cancel anytime from the app.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <a href={links.signup} className="site-btn-primary !min-h-12 !px-7 !text-base">
+            <a
+              href={links.signup}
+              className="site-btn-primary !min-h-12 !px-7 !text-base"
+              data-analytics-cta="pricing_bottom"
+            >
               Start your {pricing.trialDays}-day free trial
             </a>
             <Link href="/compare" className="site-btn-secondary !min-h-12 !px-7 !text-base">

@@ -619,6 +619,12 @@ function workspaceSteps(workspaceId: Id<"workspaces">): Step[] {
         .withIndex("by_workspace_and_key_id_and_key", (q) => q.eq("workspaceId", ws))
         .take(n)
     ),
+    byWorkspace("analyticsDispatches", (ctx, n) =>
+      ctx.db
+        .query("analyticsDispatches")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", ws))
+        .take(n)
+    ),
     byWorkspace("apiRateLimits", (ctx, n) =>
       ctx.db
         .query("apiRateLimits")

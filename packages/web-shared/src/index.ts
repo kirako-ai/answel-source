@@ -41,3 +41,4 @@ export {
   type SelectorQualitySignals,
 } from "./selectorQuality";
 export { scrubErrorEvent, scrubText, scrubUrl, type ScrubbableEvent } from "./errorReportScrubbing";
+export * from "./analytics";

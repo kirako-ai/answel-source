@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { Id } from "@answel/convex/dataModel";
+import type { CheckoutAnalyticsContext } from "@answel/web-shared/analytics";
 import type { HomeCard, HomeConfig, HomeDefaultSpace, HomeTab } from "@answel/types";
 import {
   useWebAction,
@@ -139,7 +140,12 @@ const AI_PACK_OFFER_QUERY_REF = webQueryRef<WorkspaceArgs, AIReplyPackOffer>(
   "billing/aiPacks:getPackOffer"
 );
 const CREATE_AI_PACK_CHECKOUT_REF = webActionRef<
-  { workspaceId: Id<"workspaces">; packKey: string; billingCountry?: string },
+  {
+    workspaceId: Id<"workspaces">;
+    packKey: string;
+    billingCountry?: string;
+    analytics?: CheckoutAnalyticsContext;
+  },
   { url: string }
 >("billing/stripe:createAIPackCheckoutSession");
 const UPDATE_AI_SETTINGS_REF = webMutationRef<UpdateAIAgentSettingsArgs, Id<"aiAgentSettings">>(
@@ -353,7 +359,12 @@ const BILLING_STATUS_QUERY_REF = webQueryRef<WorkspaceArgs, BillingStatus>(
   "billing/subscriptions:getBillingStatus"
 );
 const CREATE_CHECKOUT_SESSION_REF = webActionRef<
-  { workspaceId: Id<"workspaces">; interval: BillingInterval; billingCountry: string },
+  {
+    workspaceId: Id<"workspaces">;
+    interval: BillingInterval;
+    billingCountry: string;
+    analytics?: CheckoutAnalyticsContext;
+  },
   { url: string }
 >("billing/stripe:createCheckoutSession");
 const CREATE_PORTAL_SESSION_REF = webActionRef<WorkspaceArgs, { url: string }>(

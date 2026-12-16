@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Alert,
@@ -16,6 +16,13 @@ import { AlertTriangle, CheckCircle2, CreditCard, Sparkles } from "lucide-react"
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
+import { useAuthOptional } from "@/contexts/AuthContext";
+import {
+  appAnalytics,
+  consumePendingCheckout,
+  isAppAnalyticsEnabled,
+  rememberPendingCheckout,
+} from "@/lib/analytics";
 import { formatLongDate } from "@/lib/formatDate";
 import {
   useBillingSettingsSectionConvex,
@@ -240,11 +247,65 @@ export function BillingSettingsSection({
 }): React.JSX.Element | null {
   const { aiUsage, billingStatus, createCheckoutSession, createPortalSession } =
     useBillingSettingsSectionConvex(workspaceId);
+  const auth = useAuthOptional();
   const searchParams = useSearchParams();
   const checkoutResult = searchParams.get("checkout");
+  const checkoutSessionId = searchParams.get("session_id");
   const [pendingAction, setPendingAction] = useState<BillingInterval | "portal" | null>(null);
   const [billingCountry, setBillingCountry] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  const userEmail = auth?.user?.email;
+
+  useEffect(() => {
+    if (!workspaceId || checkoutResult !== "success") {
+      return;
+    }
+    const pending = consumePendingCheckout("subscription");
+    const transactionId =
+      checkoutSessionId?.trim() ||
+      (billingStatus?.status === "active"
+        ? `sub_${workspaceId}_${billingStatus.billingInterval ?? "plan"}`
+        : null);
+    if (!transactionId) {
+      return;
+    }
+    if (pending) {
+      void appAnalytics.trackPurchase({
+        transactionId,
+        value: pending.value,
+        currency: pending.currency,
+        items: pending.items,
+        email: userEmail,
+      });
+      return;
+    }
+    if (billingStatus?.status === "active") {
+      const interval: BillingInterval = billingStatus.billingInterval === "year" ? "year" : "month";
+      const isFounder = billingStatus.founder.current;
+      const base = isFounder ? (interval === "year" ? 190 : 19) : interval === "year" ? 290 : 29;
+      const seatUnit = interval === "year" ? 90 : 9;
+      const value = base + billingStatus.seats.paid * seatUnit;
+      const currency = (billingStatus.currency ?? "usd").toUpperCase();
+      const itemId = `plan_${isFounder ? "founder" : "standard"}_${interval}`;
+      const itemName = `answel ${isFounder ? "Founder" : "Standard"} Plan (${interval === "year" ? "Yearly" : "Monthly"})`;
+      void appAnalytics.trackPurchase({
+        transactionId,
+        value,
+        currency,
+        items: [
+          {
+            item_id: itemId,
+            item_name: itemName,
+            price: value,
+            quantity: 1,
+            item_category: "subscription",
+          },
+        ],
+        email: userEmail,
+      });
+    }
+  }, [billingStatus, checkoutResult, checkoutSessionId, userEmail, workspaceId]);
 
   if (!workspaceId) {
     return null;
@@ -265,8 +326,41 @@ export function BillingSettingsSection({
     }
   };
 
-  const subscribe = (interval: BillingInterval) =>
-    redirectTo(interval, () => createCheckoutSession({ workspaceId, interval, billingCountry }));
+  const subscribe = (interval: BillingInterval) => {
+    const isFounder = Boolean(billingStatus?.founder.atCheckout);
+    const currency = billingStatus?.euroBillingCountries.includes(
+      billingCountry.trim().toUpperCase()
+    )
+      ? "EUR"
+      : "USD";
+    const base = isFounder ? (interval === "year" ? 190 : 19) : interval === "year" ? 290 : 29;
+    const seatUnit = interval === "year" ? 90 : 9;
+    const value = base + (billingStatus?.seats.paid ?? 0) * seatUnit;
+    const itemId = `plan_${isFounder ? "founder" : "standard"}_${interval}`;
+    const itemName = `answel ${isFounder ? "Founder" : "Standard"} Plan (${interval === "year" ? "Yearly" : "Monthly"})`;
+    const items = [
+      {
+        item_id: itemId,
+        item_name: itemName,
+        price: value,
+        quantity: 1,
+        item_category: "subscription",
+      },
+    ];
+    appAnalytics.trackBeginCheckout({ currency, value, items });
+    rememberPendingCheckout({ kind: "subscription", currency, value, items });
+    const analytics = isAppAnalyticsEnabled
+      ? appAnalytics.getCheckoutAnalyticsContext()
+      : undefined;
+    return redirectTo(interval, () =>
+      createCheckoutSession({
+        workspaceId,
+        interval,
+        billingCountry,
+        ...(analytics ? { analytics } : {}),
+      })
+    );
+  };
   const openPortal = () => redirectTo("portal", () => createPortalSession({ workspaceId }));
 
   const billing = billingStatus;

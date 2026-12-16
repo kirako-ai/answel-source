@@ -135,3 +135,19 @@ test("preview config has no custom domain and stays noindex", () => {
   assert.doesNotMatch(preview, /custom_domain/);
   assert.doesNotMatch(preview, /answel\.com"/);
 });
+
+test("CSP allows Google Tag Manager, GA4/Ads and X Pixel without script wildcards", async () => {
+  const response = await worker.fetch(new Request("https://answel.com/pricing"), { ASSETS: site });
+  const csp = response.headers.get("Content-Security-Policy") ?? "";
+  const scriptSrc = csp
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("script-src "));
+  assert.ok(scriptSrc, "script-src directive must exist");
+  assert.match(scriptSrc, /https:\/\/www\.googletagmanager\.com/);
+  assert.match(scriptSrc, /https:\/\/static\.ads-twitter\.com/);
+  assert.doesNotMatch(scriptSrc, /\*/);
+  assert.doesNotMatch(scriptSrc, /unsafe-eval/);
+  assert.match(csp, /connect-src [^;]*https:\/\/\*\.google-analytics\.com/);
+  assert.match(csp, /connect-src [^;]*https:\/\/analytics\.twitter\.com/);
+});

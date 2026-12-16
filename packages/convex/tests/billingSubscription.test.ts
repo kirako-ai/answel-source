@@ -808,7 +808,7 @@ describe("Stripe Checkout and portal", () => {
     expect(checkout.get("tax_id_collection[enabled]")).toBe("true");
     expect(checkout.get("subscription_data[metadata][answelWorkspaceId]")).toBe(seed.workspaceId);
     expect(checkout.get("success_url")).toBe(
-      "https://app.example.com/settings?section=billing&checkout=success"
+      "https://app.example.com/settings?section=billing&checkout=success&session_id={CHECKOUT_SESSION_ID}"
     );
     expect((await getSubscription(seed.workspaceId))?.stripeCustomerId).toBe("cus_new");
 

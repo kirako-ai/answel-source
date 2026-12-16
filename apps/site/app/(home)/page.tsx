@@ -346,7 +346,11 @@ export default function HomePage() {
           </p>
 
           <div className="home-rise home-rise-3 mt-5 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
-            <a href={links.signup} className="site-btn-primary !min-h-11 !px-6 !text-[15px]">
+            <a
+              href={links.signup}
+              className="site-btn-primary !min-h-11 !px-6 !text-[15px]"
+              data-analytics-cta="home_hero"
+            >
               Start {pricing.trialDays}-day free trial
             </a>
             <Link href="/compare" className="site-btn-secondary !min-h-11 !px-6 !text-[15px]">
@@ -815,7 +819,11 @@ export default function HomePage() {
                 ))}
               </ul>
               <div className="mt-auto flex flex-wrap gap-3 pt-2">
-                <a href={links.signup} className="site-btn-primary">
+                <a
+                  href={links.signup}
+                  className="site-btn-primary"
+                  data-analytics-cta="home_pricing"
+                >
                   Start {pricing.trialDays}-day free trial
                 </a>
                 <Link href="/pricing" className="site-btn-secondary">
@@ -964,7 +972,11 @@ export default function HomePage() {
             workspace (Founder price until {pricing.founder.endsAtLabel}), everything included.
           </p>
           <div className="home-reveal mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <a href={links.signup} className="site-btn-primary !min-h-12 !px-7 !text-base">
+            <a
+              href={links.signup}
+              className="site-btn-primary !min-h-12 !px-7 !text-base"
+              data-analytics-cta="home_final"
+            >
               Start free trial
             </a>
             <Link href="/docs/quickstart" className="site-btn-secondary !min-h-12 !px-7 !text-base">

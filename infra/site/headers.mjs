@@ -3,8 +3,9 @@
 
 export const APEX_HOST = "answel.com";
 
-// The marketing site is static. The only third parties a page may call are the
-// widget CDN and the production Convex deployment (founder counter, support widget).
+// The marketing site is static. Third parties a page may call:
+// - widget CDN and production Convex deployment (founder counter, support widget)
+// - Google Tag Manager / GA4 / Google Ads (Consent Mode v2) and X Pixel (advertising consent only, #434)
 // HSTS stays on this host only: includeSubDomains on the apex would cover every
 // answel.com subdomain.
 export const CONTENT_SECURITY_POLICY = [
@@ -13,11 +14,12 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "form-action 'self'",
   "object-src 'none'",
-  "script-src 'self' 'unsafe-inline' https://cdn.answel.com",
+  "script-src 'self' 'unsafe-inline' https://cdn.answel.com https://www.googletagmanager.com https://static.ads-twitter.com",
   "style-src 'self' 'unsafe-inline' https://cdn.answel.com",
-  "img-src 'self' data: https://cdn.answel.com https://colorless-pigeon-374.convex.cloud",
+  "img-src 'self' data: https://cdn.answel.com https://colorless-pigeon-374.convex.cloud https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://*.g.doubleclick.net https://www.googleadservices.com https://static.ads-twitter.com https://analytics.twitter.com https://t.co",
   "font-src 'self' https://cdn.answel.com",
-  "connect-src 'self' https://cdn.answel.com https://colorless-pigeon-374.convex.cloud wss://colorless-pigeon-374.convex.cloud https://colorless-pigeon-374.convex.site wss://colorless-pigeon-374.convex.site",
+  "connect-src 'self' https://cdn.answel.com https://colorless-pigeon-374.convex.cloud wss://colorless-pigeon-374.convex.cloud https://colorless-pigeon-374.convex.site wss://colorless-pigeon-374.convex.site https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://*.g.doubleclick.net https://www.googleadservices.com https://analytics.twitter.com https://ads-api.twitter.com https://t.co",
+  "frame-src https://www.googletagmanager.com https://*.g.doubleclick.net https://*.google.com",
 ].join("; ");
 
 export const SECURITY_HEADERS = {

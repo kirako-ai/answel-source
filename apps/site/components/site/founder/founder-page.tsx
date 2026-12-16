@@ -61,7 +61,11 @@ function Ended() {
         {offer.regularMonth}/month, with the same {offer.trialDays}-day free trial.
       </p>
       <div className="flex flex-wrap justify-center gap-3">
-        <a href={links.signup} className="site-btn-primary">
+        <a
+          href={links.signup}
+          className="site-btn-primary"
+          data-analytics-cta="founder_ended_signup"
+        >
           Start free trial
         </a>
         <Link href="/pricing" className="site-btn-secondary">
@@ -101,7 +105,12 @@ export function FounderPage() {
             </span>
           </h1>
           <BigClock r={r} />
-          <a href={links.signup} className="site-btn-primary founder-b-cta !min-h-14 !px-8 !text-[17px]">
+          <a
+            href={links.signup}
+            className="site-btn-primary founder-b-cta !min-h-14 !px-8 !text-[17px]"
+            data-analytics-cta="founder_hero_signup"
+            data-analytics-plan="founder"
+          >
             Start free and lock ${offer.founderMonth}/mo →
           </a>
           <p className="text-sm text-a-muted">
@@ -150,7 +159,12 @@ export function FounderPage() {
                 <ReferencePrice amount={p.was} per={p.per} className="ml-2 text-base text-a-muted" />
               </p>
               <p className="text-a-muted">{p.note}</p>
-              <a href={links.signup} className={p.hero ? "site-btn-primary" : "site-btn-secondary"}>
+              <a
+                href={links.signup}
+                className={p.hero ? "site-btn-primary" : "site-btn-secondary"}
+                data-analytics-cta={`founder_${p.name.toLowerCase()}_signup`}
+                data-analytics-plan={`founder_${p.name.toLowerCase()}`}
+              >
                 Lock {p.name.toLowerCase()} founder price
               </a>
             </div>

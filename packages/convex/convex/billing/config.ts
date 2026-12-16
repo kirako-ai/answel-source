@@ -170,6 +170,9 @@ export function isBillingConfigured(): boolean {
 
 export function billingSettingsUrl(baseUrl: string, checkout?: "success" | "canceled"): string {
   const url = `${baseUrl}/settings?section=billing`;
+  if (checkout === "success") {
+    return `${url}&checkout=success&session_id={CHECKOUT_SESSION_ID}`;
+  }
   return checkout ? `${url}&checkout=${checkout}` : url;
 }
 

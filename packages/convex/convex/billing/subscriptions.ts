@@ -226,6 +226,35 @@ async function findSubscriptionRow(
   return null;
 }
 
+/**
+ * Claim a server-side analytics event key once (e.g. `ga4:purchase:<sessionId>`) so Stripe
+ * webhook retries never dispatch duplicate GA4 Measurement Protocol events (#434).
+ */
+export const claimAnalyticsDispatch = internalMutation({
+  args: {
+    eventKey: v.string(),
+    workspaceId: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<{ claimed: boolean }> => {
+    const existing = await ctx.db
+      .query("analyticsDispatches")
+      .withIndex("by_event_key", (q) => q.eq("eventKey", args.eventKey))
+      .first();
+    if (existing) {
+      return { claimed: false };
+    }
+    const workspaceId = args.workspaceId
+      ? ctx.db.normalizeId("workspaces", args.workspaceId) ?? undefined
+      : undefined;
+    await ctx.db.insert("analyticsDispatches", {
+      eventKey: args.eventKey,
+      workspaceId,
+      sentAt: Date.now(),
+    });
+    return { claimed: true };
+  },
+});
+
 /** `checkout.session.completed`: link the Stripe customer and subscription to the workspace. */
 export const linkCheckoutSession = internalMutation({
   args: {

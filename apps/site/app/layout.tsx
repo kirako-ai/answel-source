@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Provider } from "@/components/provider";
+import { SiteAnalytics } from "@/components/site/site-analytics";
+import { buildConsentBootstrapScript } from "@answel/web-shared/analytics";
+import { isSiteAnalyticsEnabled } from "@/lib/analytics";
 import { siteUrl } from "@/lib/shared";
 import "./global.css";
 
@@ -41,8 +44,19 @@ export default function Layout({ children }: { children: ReactNode }) {
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
+      {isSiteAnalyticsEnabled ? (
+        <head>
+          <script
+            id="answel-consent-bootstrap"
+            dangerouslySetInnerHTML={{ __html: buildConsentBootstrapScript() }}
+          />
+        </head>
+      ) : null}
       <body className="flex min-h-screen flex-col">
-        <Provider>{children}</Provider>
+        <Provider>
+          {children}
+          <SiteAnalytics />
+        </Provider>
       </body>
     </html>
   );

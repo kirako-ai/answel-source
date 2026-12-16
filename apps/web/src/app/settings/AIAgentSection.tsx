@@ -31,7 +31,15 @@ import {
 import { useSearchParams } from "next/navigation";
 import type { Id } from "@answel/convex/dataModel";
 import { getErrorMessage } from "@answel/web-shared";
+import type { CheckoutAnalyticsContext } from "@answel/web-shared/analytics";
 import { DEFAULT_WIDGET_LANGUAGE, WIDGET_LANGUAGES, type WidgetLanguage } from "@answel/types";
+import { useAuthOptional } from "@/contexts/AuthContext";
+import {
+  appAnalytics,
+  consumePendingCheckout,
+  isAppAnalyticsEnabled,
+  rememberPendingCheckout,
+} from "@/lib/analytics";
 import { AgentMasterCard } from "@/app/ai-agent/AgentMasterCard";
 import { NativeSelect } from "@/app/ai-agent/NativeSelect";
 import { formatMediumDate, formatShortDate } from "@/lib/formatDate";
@@ -116,6 +124,7 @@ function AIReplyPacks({
     workspaceId: Id<"workspaces">;
     packKey: string;
     billingCountry?: string;
+    analytics?: CheckoutAnalyticsContext;
   }) => Promise<{ url: string }>;
 }): React.JSX.Element {
   const [billingCountry, setBillingCountry] = useState("");
@@ -127,10 +136,33 @@ function AIReplyPacks({
     setPendingPack(packKey);
     setError(null);
     try {
+      const selectedPack = offer.packs.find((pack) => pack.key === packKey);
+      if (selectedPack) {
+        const currency =
+          offer.currency?.toUpperCase() ??
+          (offer.euroBillingCountries.includes(billingCountry.trim().toUpperCase())
+            ? "EUR"
+            : "USD");
+        const items = [
+          {
+            item_id: `ai_pack_${selectedPack.key}`,
+            item_name: `answel AI Reply Pack (${selectedPack.responses.toLocaleString("en-US")} replies)`,
+            price: selectedPack.amount,
+            quantity: 1,
+            item_category: "pack",
+          },
+        ];
+        appAnalytics.trackBeginCheckout({ currency, value: selectedPack.amount, items });
+        rememberPendingCheckout({ kind: "ai_pack", currency, value: selectedPack.amount, items });
+      }
+      const analytics = isAppAnalyticsEnabled
+        ? appAnalytics.getCheckoutAnalyticsContext()
+        : undefined;
       const { url } = await buy({
         workspaceId,
         packKey,
         billingCountry: needsCountry ? billingCountry : undefined,
+        ...(analytics ? { analytics } : {}),
       });
       window.location.href = url;
     } catch (caught) {
@@ -200,8 +232,28 @@ export function AIAgentSection({
 }): React.JSX.Element | null {
   const { aiSettings, aiUsage, packOffer, createAIPackCheckout, isSaving, saveSettings } =
     useAIAgentSectionConvex(workspaceId);
-  const packResult = useSearchParams().get("pack");
+  const auth = useAuthOptional();
+  const searchParams = useSearchParams();
+  const packResult = searchParams.get("pack");
+  const packSessionId = searchParams.get("session_id");
   const canMeasure = useCanMeasure();
+
+  useEffect(() => {
+    if (packResult !== "success" || !packSessionId) {
+      return;
+    }
+    const pending = consumePendingCheckout("ai_pack");
+    if (!pending) {
+      return;
+    }
+    void appAnalytics.trackPurchase({
+      transactionId: packSessionId,
+      value: pending.value,
+      currency: pending.currency,
+      items: pending.items,
+      email: auth?.user?.email,
+    });
+  }, [auth?.user?.email, packResult, packSessionId]);
 
   const [enabled, setEnabled] = useState(false);
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.6);

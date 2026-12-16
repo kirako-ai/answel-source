@@ -101,4 +101,14 @@ export const billingTables = {
     value: v.number(),
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
+
+  // Server-side analytics dispatches (GA4 Measurement Protocol, #434), keyed by eventKey
+  // (e.g. `ga4:purchase:<stripeCheckoutSessionId>`) so Stripe webhook retries never double-send.
+  analyticsDispatches: defineTable({
+    eventKey: v.string(),
+    workspaceId: v.optional(v.id("workspaces")),
+    sentAt: v.number(),
+  })
+    .index("by_event_key", ["eventKey"])
+    .index("by_workspace", ["workspaceId"]),
 };

@@ -7,6 +7,7 @@ import { useSelectedLayoutSegment } from "next/navigation";
 import { BackendProvider, useBackend } from "@/contexts/BackendContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { AppAnalytics } from "@/components/AppAnalytics";
 
 function ConvexWrapper({ children }: { children: ReactNode }) {
   const { convexUrl, isLoading } = useBackend();
@@ -62,13 +63,21 @@ function ConvexWrapper({ children }: { children: ReactNode }) {
       );
     }
     // No backend selected - render children without Convex/Auth providers
-    return <>{children}</>;
+    return (
+      <>
+        {children}
+        <AppAnalytics />
+      </>
+    );
   }
 
   // Backend selected - wrap with ConvexAuthProvider (includes ConvexProvider) and AuthProvider
   return (
     <ConvexAuthProvider client={convex}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        {children}
+        <AppAnalytics />
+      </AuthProvider>
     </ConvexAuthProvider>
   );
 }

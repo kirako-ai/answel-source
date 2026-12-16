@@ -29,6 +29,8 @@ import {
 } from "@/lib/authUi";
 import { AlertCircle, Mail } from "lucide-react";
 import { readInvitationToken, useInvitationPreview } from "@/app/invite/useInvitationPreview";
+import { rememberPendingAuthMethod } from "@/lib/analytics";
+import { AppCookieSettingsLink } from "@/components/ConsentBanner";
 
 type EmailCodeStep = "details" | "code";
 
@@ -64,6 +66,9 @@ function AuthShell({ children }: { children: React.ReactNode }): React.JSX.Eleme
       />
       <AnswelLogo className="mb-8 h-7 w-auto text-foreground" />
       <div className="w-full max-w-md">{children}</div>
+      <div className="mt-6">
+        <AppCookieSettingsLink />
+      </div>
     </div>
   );
 }
@@ -154,6 +159,7 @@ function SignupForm() {
     setIsRedirecting(true);
 
     try {
+      rememberPendingAuthMethod(provider);
       await withAuthRequestTimeout(() => signInWithProvider(provider));
     } catch (err) {
       setError(mapOAuthSignInError(err));
@@ -205,6 +211,7 @@ function SignupForm() {
     setError(null);
     setIsLoading(true);
     try {
+      rememberPendingAuthMethod("email");
       await withAuthRequestTimeout(() => loginWithOTP(email, otpCode.trim()));
       setPendingProfile({
         email: email.trim().toLowerCase(),

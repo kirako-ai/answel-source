@@ -32,7 +32,7 @@ export function SiteHeader() {
           <a href={links.login} className="site-link hidden min-h-11 items-center md:inline-flex">
             Sign in
           </a>
-          <a href={links.signup} className="site-btn-neutral">
+          <a href={links.signup} className="site-btn-neutral" data-analytics-cta="header_signup">
             <span className="sm:hidden">Start trial</span>
             <span className="hidden sm:inline">Start free trial</span>
           </a>

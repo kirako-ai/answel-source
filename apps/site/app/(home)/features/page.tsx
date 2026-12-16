@@ -193,7 +193,11 @@ export default function FeaturesPage() {
             8 integrated pillars. One flat <PromoPrice suffix="/month" /> plan. Zero feature gates.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-1">
-            <a href={links.signup} className="site-btn-primary">
+            <a
+              href={links.signup}
+              className="site-btn-primary"
+              data-analytics-cta="features_hero"
+            >
               Start free trial
             </a>
             <Link href="/compare" className="site-btn-secondary">
@@ -314,7 +318,11 @@ export default function FeaturesPage() {
             {pricing.founder.endsAtLabel}, kept as long as you stay subscribed.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <a href={links.signup} className="site-btn-primary">
+            <a
+              href={links.signup}
+              className="site-btn-primary"
+              data-analytics-cta="features_bottom"
+            >
               Start free trial
             </a>
             <Link href="/pricing" className="site-btn-secondary">

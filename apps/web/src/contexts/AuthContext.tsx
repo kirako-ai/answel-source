@@ -22,6 +22,7 @@ export interface User {
   image?: string;
   workspaceId: Id<"workspaces">;
   role: "owner" | "admin" | "agent" | "viewer";
+  createdAt?: number;
 }
 
 export interface Workspace {

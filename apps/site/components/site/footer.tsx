@@ -3,6 +3,7 @@ import { links, supportReplyPromise } from "@/lib/shared";
 import { isFounderOfferOpen } from "@/lib/pricing";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
+import { CookieSettingsButton } from "./consent-banner";
 
 const columns = [
   {
@@ -71,6 +72,11 @@ export function SiteFooter() {
                     </Link>
                   </li>
                 ))}
+                {column.title === "Trust & Legal" ? (
+                  <li>
+                    <CookieSettingsButton className="site-link inline-flex min-h-8 cursor-pointer items-center text-left" />
+                  </li>
+                ) : null}
               </ul>
             </div>
           ))}

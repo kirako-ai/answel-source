@@ -45,6 +45,8 @@ export function FounderStrip() {
     <Link
       href="/founder"
       data-testid="founder-strip"
+      data-analytics-cta="founder_top_strip"
+      data-analytics-plan="founder"
       className="block bg-a-accent text-a-on-accent transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-a-on-accent"
     >
       <span className="site-container flex min-h-10 flex-wrap items-center justify-center gap-x-3 gap-y-1 py-1.5 text-[13px] font-semibold">
