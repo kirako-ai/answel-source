@@ -1,24 +1,24 @@
 # Annonces du lancement : X, Product Hunt, Show HN
 
-Textes préparés pour l'issue #65. Rien n'est publié par l'agent : Gauthier relit, corrige et publie lui-même. answel est ouvert au public depuis le 2026-12-16, sans annonce (`docs/decisions/2026-12-16-lancement-silencieux.md`). La date des annonces reste à fixer.
+Textes préparés pour l'issue #65. Rien n'est publié par l'agent : Gauthier relit, corrige et publie lui-même. answel est ouvert au public depuis le 2026-12-16, sans annonce (`docs/decisions/2026-12-16-lancement-silencieux.md`). X et Show HN partent le 2026-12-17 entre 10h et 11h (Paris). Product Hunt est décalé au 2027-01-06 (décision de Gauthier du 2026-12-16).
 
 Avant de publier, relire la section "Faits à vérifier par Gauthier" en fin de document : chaque chiffre, prix ou affirmation repris y est listé avec son fichier source. Deux points demandent une décision avant publication :
 
-- l'offre fondateur s'arrête le 31/12/2026 : si les annonces partent après cette date, retirer toutes les mentions du prix fondateur (19) et garder 29 ;
+- l'offre fondateur s'arrête le 31/12/2026 : X et Show HN la mentionnent, la fiche Product Hunt (06/01) non ;
 - l'app d'administration iOS et Android : si Apple ou Google l'ont acceptée entre-temps, mettre à jour les passages "pas encore là".
 
 Règles suivies : aucun chiffre, client ni résultat inventé ; le nom du projet amont n'apparaît pas (voir la note de la partie Show HN) ; pas de tiret cadratin, guillemets droits, pas d'emoji.
 
 ## 1. X, compte LePLOUTOS
 
-Le post principal part avec le film de 30 s "The Loop". Le fil se publie en réponses au post principal. Le deuxième paragraphe du post principal décrit le film : l'ajuster au montage final s'il montre autre chose.
+Le post principal part avec le film de lancement de 80 s validé le 2026-12-16 (#435, fichier `answel-launch-X.mp4`). Le fil se publie en réponses au post principal. Le deuxième paragraphe du post principal décrit le film tel qu'il est monté.
 
 ### 1.1 Post principal, anglais (avec le film)
 
 ```
 I launched answel: customer support you can run from Claude Code.
 
-In the video, a customer writes in the chat widget on a website. Claude Code reads the conversation through answel's MCP server, checks the help center and replies. The customer gets the answer in the widget, in real time.
+In the video, a customer asks a question in the chat widget and the AI agent answers from the help center. When it can't, the conversation lands in a shared inbox, next to email. Then Claude Code goes through the open conversations over answel's MCP server: it answers what the docs cover, tags the rest for review and turns a recurring question into a help article.
 
 answel is a chat widget, a shared inbox for chat and email, tickets, a help center, product tours, surveys, email campaigns and an AI agent. One tool.
 
@@ -34,7 +34,7 @@ answel.com
 ```
 1/ Why I built it.
 
-Intercom charges per seat, then $0.99 per AI agent outcome, then from $99/month for the add-on with product tours, checklists and surveys. That's their own pricing page, read on December 13.
+Intercom charges per seat, then $0.99 per AI agent outcome, then from $99/month for the add-on with product tours, checklists and surveys. That's their own pricing page, read on December 16.
 
 For a solo founder or a team of 3, that adds up fast. answel is one flat price per workspace.
 ```
@@ -94,7 +94,7 @@ Questions or bugs: the chat on answel.com, or reply here.
 ```
 J'ai lancé answel : le support client que tu pilotes depuis Claude Code.
 
-Dans la vidéo, un client écrit dans le chat d'un site. Claude Code lit la conversation via le serveur MCP d'answel, va chercher la réponse dans le centre d'aide et répond. Le client la reçoit dans le widget, en direct.
+Dans la vidéo, un client pose une question dans le widget et l'agent IA répond à partir du centre d'aide. Quand il ne sait pas, la conversation arrive dans une boîte de réception partagée, à côté des e-mails. Ensuite, Claude Code passe en revue les conversations ouvertes via le serveur MCP d'answel : il répond à ce que la doc couvre, tague le reste pour relecture et transforme une question récurrente en article d'aide.
 
 answel, c'est un widget de chat, une boîte de réception partagée chat et e-mail, des tickets, un centre d'aide, des visites guidées, des sondages, des campagnes e-mail et un agent IA. Dans un seul outil.
 
@@ -110,7 +110,7 @@ answel.com
 ```
 1/ Pourquoi je l'ai fait.
 
-Intercom facture au siège, puis 0,99 $ par résultat de son agent IA, puis à partir de 99 $ par mois pour le module avec visites guidées, checklists et sondages. C'est leur page de prix, relevée le 13 décembre.
+Intercom facture au siège, puis 0,99 $ par résultat de son agent IA, puis à partir de 99 $ par mois pour le module avec visites guidées, checklists et sondages. C'est leur page de prix, relevée le 16 décembre.
 
 Pour un fondateur seul ou une équipe de 3, ça monte vite. answel, c'est un prix fixe par espace.
 ```
@@ -201,7 +201,7 @@ Chat widget, shared inbox, tickets, help center, product tours, surveys, email c
 
 ### Points clés
 
-- One flat price: $29/month per workspace with 3 seats, 500 AI replies and 10,000 campaign emails a month. Founder price $19/month for workspaces that subscribe before December 31, 2026, kept as long as the subscription stays active.
+- One flat price: $29/month per workspace with 3 seats, 500 AI replies and 10,000 campaign emails a month.
 - MCP server with 36 tools at mcp.answel.com: conversations, replies, internal notes, tickets, help center articles, contacts. OAuth or scoped API key, read-only or read-write.
 - Install with one script tag. Native SDKs for iOS, Android and React Native.
 - AI agent that answers from your help center and hands over to a human, plus automatic translation of conversations.
@@ -212,14 +212,14 @@ Chat widget, shared inbox, tickets, help center, product tours, surveys, email c
 Formats à vérifier sur Product Hunt au moment de créer la fiche (relevés de mémoire, non vérifiés : vignette 240 x 240, galerie 1270 x 760).
 
 1. Vignette : le logo answel sur fond noir (`brand/`).
-2. Vidéo : le film "The Loop" (30 s), en lien YouTube.
+2. Vidéo : le film de lancement (80 s, #435), en lien YouTube.
 3. Galerie, dans cet ordre :
-   - Claude Code qui lit une conversation et y répond via le serveur MCP (capture tirée du film) ;
+   - Claude Code qui trie les conversations via le serveur MCP (capture tirée du film) ;
    - la boîte de réception partagée dans l'app web ;
    - le widget ouvert sur un site, avec une réponse de l'agent IA ;
    - le centre d'aide publié ;
    - une visite guidée ou un sondage dans le widget ;
-   - la page des prix (29 et le prix fondateur, si l'offre est encore ouverte).
+   - la page des prix (29).
 4. Image Open Graph existante (`brand/social/answel-og-1200x630.png`) en secours.
 
 Aucune capture ne doit montrer de donnée d'un client ou d'un visiteur réel : utiliser un espace de démonstration.
@@ -237,12 +237,12 @@ The code is AGPL-3.0. answel is a fork of an AGPL project, and the exact code we
 
 Not there yet: the iOS and Android admin app, which is waiting for App Store and Google Play review.
 
-Until December 31, workspaces that subscribe get the founder price, $19/month, kept as long as they stay subscribed. The trial is 14 days, no card.
+The trial is 14 days, no card.
 
 I'll be here all day for questions, bugs and feature requests.
 ```
 
-Note : supprimer le paragraphe sur le prix fondateur si la fiche part après le 31/12/2026. La dernière phrase engage Gauthier à répondre dans la journée : la retirer si ce n'est pas tenable.
+Note : la fiche part le 06/01/2027, après la fin de l'offre fondateur, qui n'y figure donc plus. La dernière phrase engage Gauthier à répondre dans la journée : la retirer si ce n'est pas tenable.
 
 ## 3. Show HN
 
@@ -311,12 +311,12 @@ Chaque affirmation reprise dans les textes ci-dessus, avec sa source dans le dé
 | Siège en plus : 9 par mois | HN | `apps/site/lib/pricing.ts` | |
 | 500 réponses IA par mois incluses | X, PH, HN | `apps/site/lib/pricing.ts`, `docs/produit.md` | |
 | 10 000 e-mails de campagne par mois inclus | X, PH, HN | `apps/site/lib/pricing.ts` | |
-| Prix fondateur 19 par mois pour un abonnement souscrit au plus tard le 31/12/2026, conservé tant que l'abonnement reste actif | X, PH, HN | `docs/decisions/2026-12-14-prix-fondateur-date-limite.md`, `docs/decisions/2026-12-13-prix-fondateur-et-role-agent.md` | A retirer si les annonces partent après le 31/12 |
+| Prix fondateur 19 par mois pour un abonnement souscrit au plus tard le 31/12/2026, conservé tant que l'abonnement reste actif | X, HN | `docs/decisions/2026-12-14-prix-fondateur-date-limite.md`, `docs/decisions/2026-12-13-prix-fondateur-et-role-agent.md` | A retirer si les annonces partent après le 31/12 |
 | Essai de 14 jours sans carte, pas de plan gratuit permanent | X, PH, HN | `apps/site/lib/pricing.ts`, `docs/produit.md` | |
 | Code sous AGPL-3.0, code exact de production publié dans `kirako-ai/answel-source`, lien "Source" dans l'app et le widget | X, PH, HN | `docs/decisions/2026-12-14-levee-embargo.md`, `docs/produit.md`, `docs/decisions.md` (2026-12-06, conformité AGPL) | |
 | answel est un fork d'un projet sous AGPL | X, PH, HN | `AGENTS.md`, `docs/etat-initial.md` | |
 | Ajouts depuis le fork : facturation, quotas IA, API REST, webhooks, serveur MCP, traduction IA, agent visiteurs | X, HN | `docs/etat-initial.md` (ligne "Facturation, clé IA par espace..., API REST publique, serveur MCP, traductions, agent pour visiteurs non clients", liste de ce qui manquait au fork) | Webhooks absents de cette liste : à confirmer qu'ils n'existaient pas au fork |
-| Intercom : prix au siège, Fin à 0,99 $ par résultat, module Proactive Support Plus à partir de 99 $ par mois (visites, checklists, sondages), relevé le 13/12/2026 | X (fil 1/) | `apps/site/lib/competitors.ts` | Relire la page de prix d'Intercom avant publication, les prix ont pu changer |
+| Intercom : prix au siège, Fin à 0,99 $ par résultat, module Proactive Support Plus à partir de 99 $ par mois (visites, checklists, sondages), relevé le 13/12/2026 | X (fil 1/) | `apps/site/lib/competitors.ts` | Revérifié sur intercom.com/pricing le 2026-12-16 : 0,99 $ par "outcome", Proactive Support Plus à partir de 99 $ par espace et par mois |
 | Serveur MCP à `https://mcp.answel.com/mcp`, HTTP streamable sans session, OAuth ou clé API, lecture ou lecture-écriture, limité à un espace | X, PH, HN | `apps/site/content/docs/mcp.mdx` | |
 | 36 outils MCP | X, PH, HN | `packages/convex/convex/mcp/tools.ts` (36 noms d'outils distincts comptés le 2026-12-16) | Recompter si des outils sont ajoutés |
 | Chaque outil MCP est une opération de l'API REST : mêmes droits, limites (600 requêtes par minute et par espace) et journal d'audit | X, PH, HN | `apps/site/content/docs/mcp.mdx` | |
@@ -338,7 +338,7 @@ Chaque affirmation reprise dans les textes ci-dessus, avec sa source dans le dé
 | Le chat sur answel.com sert au support | X | `docs/produit.md` (partie Support) | |
 | Kirako : petite société à Paris qui construit des agents IA pour les entreprises | PH | Instructions de Gauthier (`CLAUDE.md` personnel) | |
 | Le serveur MCP est "la partie que j'utilise le plus" | X (fil 2/) | Aucune : avis attribué à Gauthier | A confirmer ou reformuler par Gauthier |
-| Description du film "The Loop" (un client écrit, Claude Code lit via MCP, cherche dans le centre d'aide, répond, la réponse arrive dans le widget) | X (post principal) | Brief de l'issue (film "répondre à ses clients depuis Claude Code avec answel") | A ajuster au montage final |
+| Description du film (l'agent IA répond depuis le centre d'aide, la conversation arrive dans la boîte partagée, Claude Code trie via MCP, répond, tague et publie un article) | X (post principal) | Film validé le 2026-12-16 (#435) | Conforme au montage final |
 | Formats des visuels Product Hunt (240 x 240, 1270 x 760) | PH | Aucune : relevés de mémoire | A vérifier sur Product Hunt |
 
 Ecart relevé entre deux sources, sans effet sur les textes : `docs/produit.md` donne l'IA au-delà du quota à "1 € les 100", alors que le site (`apps/site/lib/pricing.ts`) vend des packs prépayés (9 pour 1 000 réponses, valables 12 mois). Les textes ne citent pas le prix du dépassement. Mettre `docs/produit.md` à jour si les packs sont la règle en vigueur.
