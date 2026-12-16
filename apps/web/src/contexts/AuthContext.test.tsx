@@ -148,3 +148,106 @@ describe("AuthContext defaultHomePath", () => {
     expect(getAuth().defaultHomePath).toBe("/inbox");
   });
 });
+
+describe("AuthContext active workspace per tab (#431)", () => {
+  const TAB_KEY = "answel_tab_workspace";
+  const BROWSER_KEY = "answel_active_workspace";
+
+  function twoWorkspaces() {
+    return {
+      user: {
+        _id: "user_1",
+        email: "member@example.com",
+        workspaceId: "ws_2",
+        role: "admin" as const,
+      },
+      workspaces: [
+        { _id: "ws_1", name: "answel", role: "admin" as const },
+        { _id: "ws_2", name: "Kirako", role: "owner" as const },
+      ],
+    };
+  }
+
+  function renderWithRerender() {
+    let auth: ReturnType<typeof useAuth> | null = null;
+    function Capture() {
+      auth = useAuth();
+      return null;
+    }
+    // A new element each time, so that a rerender reads the account data again
+    const tree = () => (
+      <AuthProvider>
+        <Capture />
+      </AuthProvider>
+    );
+    const { rerender } = render(tree());
+    return { getAuth: () => auth!, rerender: () => rerender(tree()) };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    homeRouteRef.current = { hostedOnboardingState: undefined, myPermissions: undefined };
+    authUserRef.current = twoWorkspaces();
+  });
+
+  it("reopens this tab's workspace after a reload, even if another tab chose another one", () => {
+    sessionStorage.setItem(TAB_KEY, JSON.stringify({ _id: "ws_1" }));
+    localStorage.setItem(BROWSER_KEY, JSON.stringify({ _id: "ws_2" }));
+
+    const { getAuth } = renderWithRerender();
+    expect(getAuth().activeWorkspace?._id).toBe("ws_1");
+  });
+
+  it("opens a new tab on the browser's last choice", () => {
+    localStorage.setItem(BROWSER_KEY, JSON.stringify({ _id: "ws_2" }));
+
+    const { getAuth } = renderWithRerender();
+    expect(getAuth().activeWorkspace?._id).toBe("ws_2");
+  });
+
+  it("keeps the tab's workspace when another tab or session switches workspace", async () => {
+    sessionStorage.setItem(TAB_KEY, JSON.stringify({ _id: "ws_1" }));
+    const { getAuth, rerender } = renderWithRerender();
+    expect(getAuth().activeWorkspace?._id).toBe("ws_1");
+
+    // Another tab picks Kirako: the browser's choice and the account's workspace change
+    localStorage.setItem(BROWSER_KEY, JSON.stringify({ _id: "ws_2" }));
+    authUserRef.current = twoWorkspaces();
+    await act(async () => {
+      rerender();
+    });
+
+    expect(getAuth().activeWorkspace?._id).toBe("ws_1");
+  });
+
+  it("remembers a switch for this tab and for new tabs", async () => {
+    const { getAuth } = renderWithRerender();
+    expect(getAuth().needsWorkspaceSelection).toBe(true);
+
+    await act(async () => {
+      await getAuth().switchWorkspace("ws_1" as never);
+    });
+
+    expect(getAuth().activeWorkspace?._id).toBe("ws_1");
+    expect(JSON.parse(sessionStorage.getItem(TAB_KEY)!)).toEqual({ _id: "ws_1" });
+    expect(JSON.parse(localStorage.getItem(BROWSER_KEY)!)).toEqual({ _id: "ws_1" });
+  });
+
+  it("leaves a workspace the account no longer belongs to", async () => {
+    sessionStorage.setItem(TAB_KEY, JSON.stringify({ _id: "ws_1" }));
+    const { getAuth, rerender } = renderWithRerender();
+    expect(getAuth().activeWorkspace?._id).toBe("ws_1");
+
+    authUserRef.current = {
+      ...twoWorkspaces(),
+      workspaces: [{ _id: "ws_2", name: "Kirako", role: "owner" }],
+    };
+    await act(async () => {
+      rerender();
+    });
+
+    expect(getAuth().activeWorkspace?._id).toBe("ws_2");
+  });
+});

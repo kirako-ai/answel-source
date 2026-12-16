@@ -57,7 +57,42 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// Last workspace chosen in this browser: the default of a new tab
 const ACTIVE_WORKSPACE_KEY = "answel_active_workspace";
+// Workspace of this tab (#431): kept across reloads of the tab, and not moved when another
+// tab or session of the account picks another workspace
+const TAB_WORKSPACE_KEY = "answel_tab_workspace";
+
+function readStoredWorkspaceId(storage: Storage, key: string): string | null {
+  try {
+    const stored = storage.getItem(key);
+    if (!stored) {
+      return null;
+    }
+    return (JSON.parse(stored) as { _id?: string })._id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberWorkspace(workspaceId: string) {
+  const value = JSON.stringify({ _id: workspaceId });
+  try {
+    sessionStorage.setItem(TAB_WORKSPACE_KEY, value);
+  } catch {
+    // Storage unavailable: the tab falls back to the last choice of the browser
+  }
+  localStorage.setItem(ACTIVE_WORKSPACE_KEY, value);
+}
+
+function forgetWorkspace() {
+  try {
+    sessionStorage.removeItem(TAB_WORKSPACE_KEY);
+  } catch {
+    // Nothing stored
+  }
+  localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+}
 
 export function AuthProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
@@ -77,9 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
   const isLoading = convexAuthUser === undefined;
   const isAuthenticated = !!user;
   const workspaceForHomeRouting =
-    activeWorkspace ??
-    workspaces.find((workspace) => workspace._id === user?.workspaceId) ??
-    null;
+    activeWorkspace ?? workspaces.find((workspace) => workspace._id === user?.workspaceId) ?? null;
   const workspaceIdForHomeRouting = workspaceForHomeRouting?._id ?? user?.workspaceId ?? null;
   const isAdminForHomeRouting =
     workspaceForHomeRouting?.role === "owner" || workspaceForHomeRouting?.role === "admin";
@@ -99,23 +132,35 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       : "/inbox";
 
   const restoreStoredWorkspace = useCallback((): Workspace | null => {
-    const storedActiveWorkspace = localStorage.getItem(ACTIVE_WORKSPACE_KEY);
-    if (!storedActiveWorkspace) {
-      return null;
+    const storedIds = [
+      readStoredWorkspaceId(sessionStorage, TAB_WORKSPACE_KEY),
+      readStoredWorkspaceId(localStorage, ACTIVE_WORKSPACE_KEY),
+    ];
+    for (const id of storedIds) {
+      const workspace = id ? workspaces.find((candidate) => candidate._id === id) : undefined;
+      if (workspace) {
+        return workspace;
+      }
     }
-
-    try {
-      const parsed = JSON.parse(storedActiveWorkspace) as { _id?: string };
-      return workspaces.find((workspace) => workspace._id === parsed._id) ?? null;
-    } catch {
-      return null;
-    }
+    return null;
   }, [workspaces]);
 
   // Handle workspace selection when user data loads
   useEffect(() => {
     if (convexAuthUser && workspaces.length > 0) {
-      // Try to restore active workspace from localStorage
+      // The account data changes when another tab or session switches workspace (#431): this
+      // tab keeps its workspace as long as the account is still a member of it
+      const current = activeWorkspace
+        ? workspaces.find((workspace) => workspace._id === activeWorkspace._id)
+        : undefined;
+      if (current) {
+        if (current !== activeWorkspace) {
+          setActiveWorkspace(current);
+        }
+        return;
+      }
+
+      // Try to restore this tab's workspace, then the browser's last choice
       const restoredWorkspace = restoreStoredWorkspace();
       if (restoredWorkspace) {
         setActiveWorkspace(restoredWorkspace);
@@ -126,9 +171,10 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       // Default to first workspace or show selection
       if (workspaces.length === 1) {
         setActiveWorkspace(workspaces[0]);
-        localStorage.setItem(ACTIVE_WORKSPACE_KEY, JSON.stringify(workspaces[0]));
+        rememberWorkspace(workspaces[0]._id);
         setNeedsWorkspaceSelection(false);
       } else {
+        setActiveWorkspace(null);
         setNeedsWorkspaceSelection(true);
       }
     } else if (convexAuthUser === null) {
@@ -136,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       setActiveWorkspace(null);
       setNeedsWorkspaceSelection(false);
     }
-  }, [convexAuthUser, restoreStoredWorkspace, workspaces]);
+  }, [activeWorkspace, convexAuthUser, restoreStoredWorkspace, workspaces]);
 
   const loginWithOTP = useCallback(
     async (email: string, code: string) => {
@@ -184,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
 
   const logout = useCallback(async () => {
     await convexSignOut();
-    localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+    forgetWorkspace();
     setActiveWorkspace(null);
     setNeedsWorkspaceSelection(false);
   }, [convexSignOut]);
@@ -194,11 +240,9 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
       await switchWorkspaceMutation({ workspaceId });
 
       const workspace = workspaces.find((w) => w._id === workspaceId);
+      rememberWorkspace(workspaceId);
       if (workspace) {
-        localStorage.setItem(ACTIVE_WORKSPACE_KEY, JSON.stringify(workspace));
         setActiveWorkspace(workspace);
-      } else {
-        localStorage.setItem(ACTIVE_WORKSPACE_KEY, JSON.stringify({ _id: workspaceId }));
       }
     },
     [workspaces, switchWorkspaceMutation]
@@ -208,7 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
     (workspaceId: Id<"workspaces">) => {
       const workspace = workspaces.find((w) => w._id === workspaceId);
       if (workspace) {
-        localStorage.setItem(ACTIVE_WORKSPACE_KEY, JSON.stringify(workspace));
+        rememberWorkspace(workspace._id);
         setActiveWorkspace(workspace);
         setNeedsWorkspaceSelection(false);
       }
