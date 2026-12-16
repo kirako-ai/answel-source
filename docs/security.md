@@ -311,7 +311,7 @@ All test data seeding and cleanup mutations in `testData.ts` are gated behind th
 ### Best Practices
 
 1. **Configure allowed origins** for each workspace in Settings → Security
-2. The system validates widget origins against the workspace's allowlist before serving data
+2. The widget checks the page origin against the workspace's allowlist before starting a session. This keeps the widget off sites you have not listed, but it is not an access control: the origin is a value the client sends itself, so a modified script can claim an allowed origin. What protects your contacts' data is identity verification (`userHash`, HMAC of the user ID with the workspace secret), which the server checks.
 3. **No wildcard fallback**: When no `Origin` header is present, the response does not include `Access-Control-Allow-Origin` (prevents unintended access)
 4. All CORS responses include `Vary: Origin` for proper cache behavior
 5. Invalid origins receive a 403 Forbidden response

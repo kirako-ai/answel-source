@@ -702,6 +702,11 @@ export const transferOwnership = authMutation({
       throw createError("PERMISSION_DENIED", "Only the workspace owner can transfer ownership");
     }
 
+    // Transferring to oneself would demote the only owner and leave the workspace without one
+    if (args.newOwnerId === ctx.user._id) {
+      throw createError("INVALID_INPUT", "You already own this workspace");
+    }
+
     // New owner must be an existing member
     const newOwnerMembership = await ctx.db
       .query("workspaceMembers")

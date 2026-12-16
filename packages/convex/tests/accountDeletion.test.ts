@@ -274,6 +274,21 @@ describe("deleteMyAccount (#36)", () => {
     ]);
   });
 
+  it("refuses a transfer of ownership to oneself, which would leave no owner", async () => {
+    const workspaceId = await seedWorkspace("Solo");
+    const owner = await seedMember(workspaceId, "solo@example.com", "owner");
+    const member = signIn(owner.userId);
+
+    await expect(
+      member.mutation(api.workspaceMembers.transferOwnership, {
+        workspaceId,
+        newOwnerId: owner.userId,
+      })
+    ).rejects.toThrow(/already own/);
+    const membership = await t.run(async (ctx) => ctx.db.get(owner.membershipId));
+    expect(membership?.role).toBe("owner");
+  });
+
   it("refuses the owner of a shared workspace until ownership is transferred", async () => {
     const workspaceId = await seedWorkspace("Team");
     const owner = await seedMember(workspaceId, "boss@example.com", "owner");
