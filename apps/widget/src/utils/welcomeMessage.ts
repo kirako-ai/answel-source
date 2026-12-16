@@ -2,15 +2,26 @@ import { getDefaultPublicMessengerSettings } from "@answel/types";
 import type { Translate } from "../i18n";
 
 const DEFAULT_WELCOME_MESSAGE = getDefaultPublicMessengerSettings().welcomeMessage;
+const ORPHAN_PUNCTUATION_PATTERN = /(\S)[ \t]+([?!;:»])/g;
+
+/**
+ * Replaces breaking spaces before closing punctuation with a non-breaking space so `?`
+ * and similar marks never wrap alone onto a new line (#449).
+ */
+export function preventOrphanPunctuation(text: string): string {
+  return text.replace(ORPHAN_PUNCTUATION_PATTERN, "$1\u00A0$2");
+}
 
 /**
  * The welcome message is the customer's own text and is shown as written. The untouched
  * default is answel's text, so it follows the visitor's language like the rest of the widget.
  */
 export function getDisplayedWelcomeMessage(welcomeMessage: string, t: Translate): string {
-  return welcomeMessage.trim() === DEFAULT_WELCOME_MESSAGE
-    ? t("home.defaultWelcome")
-    : welcomeMessage;
+  const displayed =
+    welcomeMessage.trim() === DEFAULT_WELCOME_MESSAGE
+      ? t("home.defaultWelcome")
+      : welcomeMessage;
+  return preventOrphanPunctuation(displayed);
 }
 
 /** Greeting the server writes at the start of each conversation (conversations.ts), in English. */

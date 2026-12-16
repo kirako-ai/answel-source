@@ -24,7 +24,7 @@ export const fr: Messages = {
     "Nous sommes là pour vous aider. Lancez une conversation, nous vous répondrons rapidement.",
   "conversations.start": "Démarrer une conversation",
   "time.yesterday": "Hier",
-  "home.defaultWelcome": "Bonjour ! Comment pouvons-nous vous aider ?",
+  "home.defaultWelcome": "Bonjour\u00A0! Comment pouvons-nous vous aider\u00A0?",
   "search.placeholder": "Rechercher de l'aide...",
   "home.recentConversations": "Conversations récentes",
   "home.noRecentConversations": "Aucune conversation récente",
