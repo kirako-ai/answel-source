@@ -16,7 +16,7 @@ WORKSPACE_ID="${WORKSPACE_ID:-wh78fv8ww6dd4r4sae9gtt11y58kp084}"
 OWNER_EMAIL="${OWNER_EMAIL:-gauthier+test@kirako.ai}"
 
 APPLY=0
-TARGET=(--prod)
+TARGET=(--deployment colorless-pigeon-374)
 for arg in "$@"; do
   case "$arg" in
     --apply) APPLY=1 ;;

@@ -92,7 +92,10 @@ async function loadTarget(
     .query("workspaceMembers")
     .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
     .take(100);
-  const ownerMember = members.find((member) => member.role === "owner");
+  // Workspaces created at sign-up have a single admin and no "owner" row
+  const ownerMember =
+    members.find((member) => member.role === "owner") ??
+    members.find((member) => member.role === "admin");
   const ownerUser = ownerMember ? await ctx.db.get(ownerMember.userId) : null;
   if (
     !ownerMember ||
