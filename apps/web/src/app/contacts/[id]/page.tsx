@@ -13,14 +13,20 @@ import {
   buttonVariants,
   cn,
   toast,
+  type BadgeDotColor,
 } from "@answel/ui";
 import { ArrowLeft, Copy } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { Id } from "@answel/convex/dataModel";
+import { formatMediumDate } from "@/lib/formatDate";
 import { getPersonInitials } from "@/lib/personIdentity";
 import { formatVisitorIdentityLabel } from "@/lib/visitorIdentity";
-import { useVisitorDetailConvex, useVisitorDuplicatesConvex } from "../hooks/useVisitorsConvex";
+import {
+  useVisitorDetailConvex,
+  useVisitorDuplicatesConvex,
+  type ContactEmailSuppression,
+} from "../hooks/useVisitorsConvex";
 import { DuplicateContactsNotice } from "../DuplicateContactsNotice";
 import { VisitorDataActions } from "./VisitorDataActions";
 
@@ -76,6 +82,15 @@ function unknown(value?: string): string {
   }
   return normalized;
 }
+
+const EMAIL_SUPPRESSION_META: Record<
+  ContactEmailSuppression["reason"],
+  { label: string; dotColor: BadgeDotColor }
+> = {
+  bounced: { label: "Bounced", dotColor: "error" },
+  complained: { label: "Complained", dotColor: "error" },
+  unsubscribed: { label: "Unsubscribed", dotColor: "snoozed" },
+};
 
 function statusDot(status?: string): "open" | "snoozed" | "neutral" {
   if (status === "open") {
@@ -159,6 +174,7 @@ function VisitorDetailContent(): React.JSX.Element | null {
   }
 
   const visitor = detail.visitor;
+  const emailSuppression = detail.emailSuppression;
   // "data.export" and "data.delete" belong to owners and admins; the server checks them again
   const canManageData = activeWorkspace.role === "owner" || activeWorkspace.role === "admin";
   const customAttributes = Object.entries(visitor.customAttributes ?? {});
@@ -247,6 +263,34 @@ function VisitorDetailContent(): React.JSX.Element | null {
                 value: unknown(visitor.email),
                 testId: "visitor-profile-email",
               },
+              ...(emailSuppression
+                ? [
+                    {
+                      label: "Email status",
+                      testId: "visitor-profile-email-status",
+                      value: (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant="status"
+                            dotColor={EMAIL_SUPPRESSION_META[emailSuppression.reason].dotColor}
+                            data-testid="visitor-email-suppression-badge"
+                          >
+                            {EMAIL_SUPPRESSION_META[emailSuppression.reason].label}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            Excluded from campaign and series emails since{" "}
+                            <time
+                              dateTime={new Date(emailSuppression.createdAt).toISOString()}
+                              title={fullDateTime.format(emailSuppression.createdAt)}
+                            >
+                              {formatMediumDate(emailSuppression.createdAt)}
+                            </time>
+                          </span>
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 label: "External user ID",
                 value: unknown(visitor.externalUserId),

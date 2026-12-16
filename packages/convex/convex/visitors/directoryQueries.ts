@@ -181,6 +181,7 @@ export const getDirectoryDetail = query({
       return {
         status: access.status,
         visitor: null,
+        emailSuppression: null,
         linkedConversations: [],
         linkedTickets: [],
         resourceAccess: { conversations: false, tickets: false },
@@ -192,6 +193,7 @@ export const getDirectoryDetail = query({
       return {
         status: "not_found" as const,
         visitor: null,
+        emailSuppression: null,
         linkedConversations: [],
         linkedTickets: [],
         resourceAccess: { conversations: false, tickets: false },
@@ -202,10 +204,31 @@ export const getDirectoryDetail = query({
       return {
         status: "forbidden" as const,
         visitor: null,
+        emailSuppression: null,
         linkedConversations: [],
         linkedTickets: [],
         resourceAccess: { conversations: false, tickets: false },
       };
+    }
+
+    let emailSuppression: {
+      reason: Doc<"emailSuppressions">["reason"];
+      createdAt: number;
+    } | null = null;
+    const normalizedEmail = visitor.email ? normalizeEmail(visitor.email) : "";
+    if (normalizedEmail) {
+      const suppression = await ctx.db
+        .query("emailSuppressions")
+        .withIndex("by_workspace_email", (q) =>
+          q.eq("workspaceId", args.workspaceId).eq("email", normalizedEmail)
+        )
+        .first();
+      if (suppression) {
+        emailSuppression = {
+          reason: suppression.reason,
+          createdAt: suppression.createdAt,
+        };
+      }
     }
 
     const canReadLinkedResources = await hasPermission(
@@ -286,6 +309,7 @@ export const getDirectoryDetail = query({
         isOnline: isVisitorOnline(visitor.lastSeenAt),
         lastActiveAt: visitor.lastSeenAt ?? visitor.firstSeenAt ?? visitor.createdAt,
       },
+      emailSuppression,
       linkedConversations,
       linkedTickets,
       resourceAccess: {

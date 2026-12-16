@@ -39,6 +39,11 @@ export type VisitorDirectoryResult =
       nextOffset: null;
     };
 
+export type ContactEmailSuppression = {
+  reason: "bounced" | "complained" | "unsubscribed";
+  createdAt: number;
+};
+
 export type VisitorDirectoryDetailResult =
   | {
       status: "ok";
@@ -57,6 +62,7 @@ export type VisitorDirectoryDetailResult =
         location?: { city?: string; region?: string; country?: string };
         device?: { deviceType?: string; os?: string; browser?: string };
       };
+      emailSuppression: ContactEmailSuppression | null;
       resourceAccess: { conversations: boolean; tickets: boolean };
       linkedConversations: Array<{
         _id: Id<"conversations">;
@@ -75,6 +81,7 @@ export type VisitorDirectoryDetailResult =
   | {
       status: "not_found" | "unauthenticated" | "forbidden";
       visitor: null;
+      emailSuppression: null;
       resourceAccess: { conversations: boolean; tickets: boolean };
       linkedConversations: [];
       linkedTickets: [];

@@ -351,9 +351,127 @@ describe("visitor directory authorization semantics", () => {
     });
 
     expect(result.status).toBe("ok");
+    expect(result.emailSuppression).toBeNull();
     expect(result.resourceAccess.conversations).toBe(true);
     expect(result.resourceAccess.tickets).toBe(true);
     expect(result.linkedConversations).toHaveLength(1);
     expect(result.linkedTickets).toHaveLength(1);
+  });
+
+  it("returns email suppression state and date using normalized email lookup (#451)", async () => {
+    const workspaceId = "workspace_detail_suppressed" as Id<"workspaces">;
+    const visitorId = "visitor_detail_suppressed" as Id<"visitors">;
+    const suppressedAt = Date.UTC(2026, 11, 16, 14, 30);
+
+    mockGetAuthenticatedUserFromSession.mockResolvedValue({
+      _id: "user_reader" as Id<"users">,
+    } as any);
+    mockHasPermission.mockImplementation(async (_ctx, _userId, _workspaceId, permission) => {
+      return permission === "users.read";
+    });
+
+    const queriedFields: Array<[string, unknown]> = [];
+    const context = {
+      db: {
+        get: vi.fn(async () => ({
+          _id: visitorId,
+          workspaceId,
+          sessionId: "session_suppressed",
+          email: "  Alice@Example.COM ",
+          createdAt: Date.now(),
+        })),
+        query: vi.fn((table: string) => {
+          if (table === "emailSuppressions") {
+            return {
+              withIndex: (
+                index: string,
+                builder: (q: { eq: (field: string, value: unknown) => unknown }) => unknown
+              ) => {
+                expect(index).toBe("by_workspace_email");
+                const q = {
+                  eq: (field: string, value: unknown) => {
+                    queriedFields.push([field, value]);
+                    return q;
+                  },
+                };
+                builder(q);
+                return {
+                  first: async () => ({
+                    _id: "suppression_1",
+                    workspaceId,
+                    email: "alice@example.com",
+                    reason: "bounced" as const,
+                    createdAt: suppressedAt,
+                  }),
+                };
+              },
+            };
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+      },
+    };
+
+    const result = await getDirectoryDetail._handler(context as any, {
+      workspaceId,
+      visitorId,
+    });
+
+    expect(result.status).toBe("ok");
+    expect(queriedFields).toEqual([
+      ["workspaceId", workspaceId],
+      ["email", "alice@example.com"],
+    ]);
+    expect(result.emailSuppression).toEqual({
+      reason: "bounced",
+      createdAt: suppressedAt,
+    });
+  });
+
+  it("returns null emailSuppression when the contact email is not suppressed (#451)", async () => {
+    const workspaceId = "workspace_detail_clean" as Id<"workspaces">;
+    const visitorId = "visitor_detail_clean" as Id<"visitors">;
+
+    mockGetAuthenticatedUserFromSession.mockResolvedValue({
+      _id: "user_reader" as Id<"users">,
+    } as any);
+    mockHasPermission.mockImplementation(async (_ctx, _userId, _workspaceId, permission) => {
+      return permission === "users.read";
+    });
+
+    const context = {
+      db: {
+        get: vi.fn(async () => ({
+          _id: visitorId,
+          workspaceId,
+          sessionId: "session_clean",
+          email: "clean@example.com",
+          createdAt: Date.now(),
+        })),
+        query: vi.fn((table: string) => {
+          if (table === "emailSuppressions") {
+            return {
+              withIndex: (
+                _index: string,
+                builder: (q: { eq: (field: string, value: unknown) => unknown }) => unknown
+              ) => {
+                const q = { eq: () => q };
+                builder(q);
+                return { first: async () => null };
+              },
+            };
+          }
+          throw new Error(`Unexpected table ${table}`);
+        }),
+      },
+    };
+
+    const result = await getDirectoryDetail._handler(context as any, {
+      workspaceId,
+      visitorId,
+    });
+
+    expect(result.status).toBe("ok");
+    expect(result.emailSuppression).toBeNull();
   });
 });
