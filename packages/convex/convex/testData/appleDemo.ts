@@ -139,9 +139,18 @@ const QA_VISITOR_NAMES = new Set(["e2e test visitor", "widget preview user"]);
 const QA_ARTICLE_TITLES = new Set(["how to add a sending domain", "admin access code"]);
 const QA_SNIPPET_NAMES = new Set(["domaine d'envoi"]);
 
-/** QA leftovers: "Visite démo", "Campagne recette 3", "e2e_test_..." and the like. */
+/** Default names the editors give a new item, left untouched when someone tried it and left. */
+const UNTOUCHED_DEFAULT_NAME =
+  /^new (chat message|post|banner|series|email campaign|push campaign|checklist|tour|survey|tooltip|carousel)$/i;
+
+/** QA leftovers: "Visite démo", "Campagne recette 3", "e2e_test_...", "New Chat Message" and the like. */
 function isQaName(name: string): boolean {
-  return /d[ée]mo/i.test(name) || /^campagne recette/i.test(name) || /^e2e_test_/i.test(name);
+  return (
+    /d[ée]mo/i.test(name) ||
+    /^campagne recette/i.test(name) ||
+    /^e2e_test_/i.test(name) ||
+    UNTOUCHED_DEFAULT_NAME.test(name)
+  );
 }
 
 const seededNames = {
@@ -156,9 +165,20 @@ const seededNames = {
   articleSlugs: new Set(DEMO_ARTICLES.map((article) => article.slug)),
 };
 
+/** A stable, realistic-looking customer number for a demo contact, derived from its key. */
+function demoExternalUserId(key: string): string {
+  let hash = 7;
+  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) % 900_000;
+  return `CUS-${100_000 + hash}`;
+}
+
 function isQaVisitor(visitor: Doc<"visitors">): boolean {
   const email = visitor.email?.toLowerCase();
+  // Anonymous visitors (no name, e-mail or external ID) are browsing leftovers in a demo
+  // workspace, and look like noise at the top of the contact list
+  const anonymous = !visitor.name?.trim() && !email && !visitor.externalUserId;
   return (
+    anonymous ||
     visitor.sessionId.startsWith(DEMO_VISITOR_SESSION_PREFIX) ||
     (visitor.name !== undefined && QA_VISITOR_NAMES.has(visitor.name.trim().toLowerCase())) ||
     (email !== undefined &&
@@ -665,7 +685,7 @@ export const preview = internalQuery({
       emailCampaigns: await names("emailCampaigns"),
       series: await names("series"),
       articles: articles.map((article) => article.title),
-      qaNamesMatched: "names containing demo or démo, starting with Campagne recette or e2e_test_",
+      qaNamesMatched: "names containing demo or démo, starting with Campagne recette or e2e_test_, or a default name such as New Chat Message",
     };
   },
 });
@@ -942,6 +962,7 @@ export const seedContacts = internalMutation({
       const visitorId = await ctx.db.insert("visitors", {
         sessionId: `${DEMO_VISITOR_SESSION_PREFIX}${contact.key}`,
         workspaceId,
+        externalUserId: demoExternalUserId(contact.key),
         email: contact.email,
         name: contact.name,
         customAttributes: {

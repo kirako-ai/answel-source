@@ -100,6 +100,21 @@ async function setup() {
       createdAt: now,
       updatedAt: now,
     });
+    // An anonymous browsing visitor and an untouched default-named message
+    await ctx.db.insert("visitors", {
+      sessionId: "anonymous-browser",
+      workspaceId,
+      createdAt: now,
+    });
+    await ctx.db.insert("outboundMessages", {
+      workspaceId,
+      type: "chat",
+      name: "New Chat Message",
+      content: { text: "Hello! How can we help you today?" },
+      status: "paused",
+      createdAt: now,
+      updatedAt: now,
+    });
     const unrelated = await ctx.db.insert("snippets", {
       workspaceId,
       name: "Keep me",
@@ -211,6 +226,14 @@ describe("Apple Support demo seed", () => {
         .collect();
       expect(outbound.filter((message) => message.status === "active").map((message) => message.type)).toEqual(["chat"]);
       expect(outbound).toHaveLength(3);
+      expect(outbound.some((message) => message.name === "New Chat Message")).toBe(false);
+      // Every contact is named and carries a distinct customer number
+      const visitors = await ctx.db
+        .query("visitors")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect();
+      expect(visitors.every((visitor) => visitor.name && /^CUS-\d{6}$/.test(visitor.externalUserId ?? ""))).toBe(true);
+      expect(new Set(visitors.map((visitor) => visitor.externalUserId)).size).toBe(visitors.length);
       // Setup card: widget seen, AI enabled, a live (inert) key, onboarding completed
       const now = Date.now();
       const sessions = await ctx.db
