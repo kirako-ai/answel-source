@@ -23,6 +23,15 @@ export const authWorkspaceTables = {
     .index("by_email", ["email"])
     .index("by_workspace", ["workspaceId"]),
 
+  // Latest Apple refresh token of an account that signs in with Apple, kept only to revoke
+  // answel's access at Apple when the account is deleted (#442, lib/appleSignIn.ts).
+  // Never returned to a client.
+  appleSignInTokens: defineTable({
+    userId: v.id("users"),
+    refreshToken: v.string(),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
+
   workspaces: defineTable({
     name: v.string(),
     createdAt: v.number(),

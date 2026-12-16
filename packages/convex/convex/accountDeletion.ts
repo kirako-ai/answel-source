@@ -1,6 +1,13 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  internalAction,
+  internalMutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import { makeFunctionReference } from "convex/server";
+import { revokeAppleRefreshToken } from "./lib/appleSignIn";
 import { authMutation, authQuery } from "./lib/authWrappers";
 import { logAudit } from "./auditLogs";
 import { revokeMemberGrants } from "./oauth";
@@ -266,3 +273,41 @@ async function deleteAccount(
   await startAccountDataDeletion(ctx, user._id);
   return { deletedWorkspaceCount: toDelete.length };
 }
+
+const REVOKE_APPLE_SIGN_IN_REF = makeFunctionReference<
+  "action",
+  { refreshToken: string; attempt?: number },
+  null
+>("accountDeletion:revokeAppleSignIn");
+
+// Apple outages: a few tries over about half an hour, then the failure stays in the logs
+const APPLE_REVOKE_MAX_ATTEMPTS = 4;
+const APPLE_REVOKE_RETRY_MS = [60_000, 5 * 60_000, 30 * 60_000];
+
+/**
+ * Revokes answel's access at Apple for a deleted account (#442). Scheduled by the data
+ * deletion with the account's stored refresh token, just before the token row is deleted.
+ */
+export const revokeAppleSignIn = internalAction({
+  args: { refreshToken: v.string(), attempt: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const attempt = args.attempt ?? 1;
+    const result = await revokeAppleRefreshToken(args.refreshToken);
+    if (result.outcome === "revoked") {
+      return null;
+    }
+    if (result.outcome === "retry" && attempt < APPLE_REVOKE_MAX_ATTEMPTS) {
+      await ctx.scheduler.runAfter(APPLE_REVOKE_RETRY_MS[attempt - 1], REVOKE_APPLE_SIGN_IN_REF, {
+        refreshToken: args.refreshToken,
+        attempt: attempt + 1,
+      });
+      return null;
+    }
+    console.error(
+      `Sign in with Apple revocation failed: ${result.outcome}` +
+        ("status" in result && result.status ? ` (HTTP ${result.status})` : "") +
+        `, attempt ${attempt}`
+    );
+    return null;
+  },
+});

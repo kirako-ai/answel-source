@@ -522,3 +522,106 @@ describe("deleting an account signed up with an e-mail code (#36)", () => {
     expect(second.workspaceId).not.toBe(first.workspaceId);
   });
 });
+
+describe("deleting an account that signs in with Apple (#442)", () => {
+  const APPLE_ENV = { AUTH_APPLE_ID: "com.answel.signin", AUTH_APPLE_SECRET: "client-secret-jwt" };
+  const previous: Record<string, string | undefined> = {};
+  let calls: Array<{ url: string; body: URLSearchParams }>;
+  let statuses: number[];
+
+  beforeEach(() => {
+    for (const [key, value] of Object.entries(APPLE_ENV)) {
+      previous[key] = process.env[key];
+      process.env[key] = value;
+    }
+    calls = [];
+    statuses = [];
+    vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+      calls.push({ url, body: new URLSearchParams(init.body) });
+      return new Response(null, { status: statuses.shift() ?? 200 });
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const key of Object.keys(APPLE_ENV)) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  });
+
+  async function seedAppleAccount(email: string) {
+    const workspaceId = await seedWorkspace(`${email} workspace`);
+    const { userId } = await seedMember(workspaceId, email, "admin");
+    await t.run(async (ctx) => {
+      await ctx.db.insert("authAccounts", { userId, provider: "apple", providerAccountId: email });
+      await ctx.db.insert("appleSignInTokens", {
+        userId,
+        refreshToken: `rt-${email}`,
+        updatedAt: Date.now(),
+      });
+    });
+    return { workspaceId, userId };
+  }
+
+  async function storedTokens() {
+    return await t.run(async (ctx) => ctx.db.query("appleSignInTokens").collect());
+  }
+
+  it("revokes the refresh token at Apple and deletes it", async () => {
+    const email = "apple-user@example.com";
+    const { workspaceId, userId } = await seedAppleAccount(email);
+
+    await signIn(userId).mutation(api.accountDeletion.deleteMyAccount, {
+      confirmEmail: email,
+      deleteWorkspaceIds: [workspaceId],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://appleid.apple.com/auth/revoke");
+    expect(Object.fromEntries(calls[0].body)).toEqual({
+      client_id: "com.answel.signin",
+      client_secret: "client-secret-jwt",
+      token: `rt-${email}`,
+      token_type_hint: "refresh_token",
+    });
+    expect(await storedTokens()).toEqual([]);
+  });
+
+  it("retries while Apple is unavailable, and not when Apple refuses the request", async () => {
+    statuses = [503, 200];
+    const first = await seedAppleAccount("retry@example.com");
+    await t.mutation(internal.accountDeletion.deleteAccountByEmail, {
+      email: "retry@example.com",
+      deleteWorkspaceIds: [first.workspaceId],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(calls.map((call) => call.body.get("token"))).toEqual([
+      "rt-retry@example.com",
+      "rt-retry@example.com",
+    ]);
+
+    calls = [];
+    statuses = [400];
+    const second = await seedAppleAccount("refused@example.com");
+    await t.mutation(internal.accountDeletion.deleteAccountByEmail, {
+      email: "refused@example.com",
+      deleteWorkspaceIds: [second.workspaceId],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(calls).toHaveLength(1);
+    expect(await storedTokens()).toEqual([]);
+  });
+
+  it("calls nothing for an account without a stored Apple token", async () => {
+    const workspaceId = await seedWorkspace("No Apple");
+    const { userId } = await seedMember(workspaceId, "plain@example.com", "admin");
+    await signIn(userId).mutation(api.accountDeletion.deleteMyAccount, {
+      confirmEmail: "plain@example.com",
+      deleteWorkspaceIds: [workspaceId],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(calls).toEqual([]);
+  });
+});

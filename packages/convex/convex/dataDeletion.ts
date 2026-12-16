@@ -536,6 +536,17 @@ const cleanupAuthAccount: ChildCleanup<"authAccounts"> = async (ctx, account, bu
       .take(n)
   ));
 
+/**
+ * Apple refresh token of a deleted account: answel's access is revoked at Apple before the
+ * token goes (#442, App Review guideline 5.1.1(v)).
+ */
+const revokeAppleSignInToken: ChildCleanup<"appleSignInTokens"> = async (ctx, token) => {
+  await ctx.scheduler.runAfter(0, internal.accountDeletion.revokeAppleSignIn, {
+    refreshToken: token.refreshToken,
+  });
+  return true;
+};
+
 /** Sign-in data, push tokens and preferences of an account, before the account itself. */
 async function deleteUserData(ctx: Ctx, user: Doc<"users">, budget: Budget): Promise<boolean> {
   const userId = user._id;
@@ -559,6 +570,16 @@ async function deleteUserData(ctx: Ctx, user: Doc<"users">, budget: Budget): Pro
           .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
           .take(n),
       (account) => cleanupAuthAccount(ctx, account, budget)
+    )) &&
+    (await drain(
+      ctx,
+      budget,
+      (n) =>
+        ctx.db
+          .query("appleSignInTokens")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .take(n),
+      (token) => revokeAppleSignInToken(ctx, token, budget)
     )) &&
     (await drain(ctx, budget, (n) =>
       ctx.db
@@ -1298,6 +1319,15 @@ function accountSteps(userId: Id<"users">): Step[] {
           .withIndex("userIdAndProvider", (q) => q.eq("userId", userId))
           .take(n),
       cleanupAuthAccount
+    ),
+    step(
+      "appleSignInTokens",
+      (ctx, n) =>
+        ctx.db
+          .query("appleSignInTokens")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .take(n),
+      revokeAppleSignInToken
     ),
     step(
       "authSessions",

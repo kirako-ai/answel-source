@@ -1,4 +1,4 @@
-import { convexAuth } from "@convex-dev/auth/server";
+import { convexAuth, type ConvexAuthConfig } from "@convex-dev/auth/server";
 import { makeFunctionReference, type GenericActionCtx } from "convex/server";
 import type { DataModel } from "./_generated/dataModel";
 import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials";
@@ -11,8 +11,13 @@ import { Resend as ResendAPI } from "resend";
 import type { DatabaseWriter } from "./_generated/server";
 import { createError } from "./utils/errors";
 import { buildSignInCodeEmail, emailFrom } from "./email";
-import { createOwnWorkspace, defaultWorkspaceName, hasPendingInvitation } from "./lib/signupWorkspace";
+import {
+  createOwnWorkspace,
+  defaultWorkspaceName,
+  hasPendingInvitation,
+} from "./lib/signupWorkspace";
 import { REVIEW_DEMO_PROVIDER_ID, authorizeReviewDemo, reviewDemoCrypto } from "./reviewDemo";
+import { rememberAppleRefreshToken } from "./lib/appleSignIn";
 
 const EMAIL_CODE_MAX_AGE_SECONDS = 60 * 10; // 10 minutes
 const E2E_EMAIL_SUFFIX = "@test.example.com";
@@ -63,16 +68,29 @@ export function googleProfile(claims: Record<string, unknown>): OAuthProfile {
 }
 
 // Apple (id_token claims, plus the `user` form field Apple sends on the first sign-in only).
-export function appleProfile(claims: Record<string, unknown>): OAuthProfile {
+// The refresh token rides along to `createOrUpdateUser`, which keeps it to revoke answel's
+// access at Apple when the account is deleted (#442, App Review guideline 5.1.1(v)).
+export function appleProfile(
+  claims: Record<string, unknown>,
+  tokens?: { refresh_token?: unknown }
+): OAuthProfile & { appleRefreshToken?: string } {
   const user = claims.user as { name?: { firstName?: string; lastName?: string } } | undefined;
   const fullName = [user?.name?.firstName, user?.name?.lastName].filter(Boolean).join(" ").trim();
+  const refreshToken = tokens?.refresh_token;
   return {
     id: String(claims.sub),
     name: fullName || undefined,
     email: typeof claims.email === "string" ? claims.email : undefined,
     emailVerified: claims.email_verified === true || claims.email_verified === "true",
+    ...(typeof refreshToken === "string" && refreshToken
+      ? { appleRefreshToken: refreshToken }
+      : {}),
   };
 }
+
+type CreateOrUpdateUser = NonNullable<
+  NonNullable<ConvexAuthConfig["callbacks"]>["createOrUpdateUser"]
+>;
 
 type GitHubEmail = { email: string; primary: boolean; verified: boolean };
 
@@ -193,94 +211,106 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     // with `emailVerified` once the code has been entered; no session exists before that.
     // Google, GitHub, Apple: called once, with the address the provider has verified.
     async createOrUpdateUser(ctx, args) {
-      // Typed database writer for schema-aware index queries
-      const db = ctx.db as DatabaseWriter;
-      const emailVerified = args.profile.emailVerified === true;
-      const isOAuth = args.type === "oauth";
-
-      // An OAuth account without a verified address could take over an existing user
-      if (isOAuth && !emailVerified) {
-        throw createError("INVALID_INPUT", "This account has no verified email address");
+      const userId = await createOrUpdateAnswelUser(ctx, args);
+      if (args.type === "oauth" && args.provider.id === "apple") {
+        await rememberAppleRefreshToken(
+          ctx.db as DatabaseWriter,
+          userId,
+          args.profile.appleRefreshToken
+        );
       }
-
-      // Check if user already exists via this auth method
-      if (args.existingUserId) {
-        const existingUser = await db.get(args.existingUserId);
-        const profileName = args.profile.name as string | undefined; // profile.name is Record<string, unknown>
-        if (existingUser) {
-          const updates: { name?: string; emailVerificationTime?: number } = {};
-          if (profileName && !existingUser.name) {
-            updates.name = profileName;
-          }
-          if (emailVerified && existingUser.emailVerificationTime === undefined) {
-            updates.emailVerificationTime = Date.now();
-          }
-          if (Object.keys(updates).length > 0) {
-            await db.patch(args.existingUserId, updates);
-          }
-        }
-        return args.existingUserId;
-      }
-
-      const email = args.profile.email;
-      if (!email) {
-        throw createError("INVALID_INPUT", "Email is required for signup");
-      }
-      const normalizedEmail = email.toLowerCase().trim();
-      const rawName = args.profile.name as string | undefined;
-      const name = rawName?.trim() || undefined;
-      const rawWorkspaceName = args.profile.workspaceName as string | undefined;
-      const workspaceName = rawWorkspaceName?.trim() || undefined;
-
-      // Check if user exists with same email (different auth method)
-      const existingUserByEmail = await db
-        .query("users")
-        .withIndex("by_email", (q) => q.eq("email", normalizedEmail))
-        .first();
-
-      if (existingUserByEmail) {
-        // Linking is safe: an e-mail code account gets no session before its owner enters
-        // the code, and an OAuth account reaches here only with a verified address.
-        const updates: { name?: string; emailVerificationTime?: number } = {};
-        if (name && !existingUserByEmail.name) {
-          updates.name = name;
-        }
-        if (emailVerified && existingUserByEmail.emailVerificationTime === undefined) {
-          updates.emailVerificationTime = Date.now();
-        }
-        if (Object.keys(updates).length > 0) {
-          await db.patch(existingUserByEmail._id, updates);
-        }
-        return existingUserByEmail._id;
-      }
-
-      // New user
-      const now = Date.now();
-      const image = args.profile.image as string | undefined;
-      const userId = await db.insert("users", {
-        email: normalizedEmail,
-        name,
-        ...(image ? { image } : {}),
-        ...(emailVerified ? { emailVerificationTime: now } : {}),
-        createdAt: now,
-      });
-
-      // Invited address (#380): no workspace of its own. Once signed in with the address
-      // proven, the person accepts the invitation (workspaceMembers.acceptInvitation) and
-      // lands in the inviting workspace. Skipping the workspace grants nothing: an e-mail code
-      // account has no session before its owner enters the code, and invitations still
-      // require a verified address.
-      if (await hasPendingInvitation(db, normalizedEmail)) {
-        return userId;
-      }
-
-      const resolvedWorkspaceName =
-        workspaceName && workspaceName.length > 0
-          ? workspaceName
-          : defaultWorkspaceName(name, normalizedEmail);
-      await createOwnWorkspace(db, userId, resolvedWorkspaceName, now);
-
       return userId;
     },
   },
 });
+
+const createOrUpdateAnswelUser: CreateOrUpdateUser = async (ctx, args) => {
+  // Typed database writer for schema-aware index queries
+  const db = ctx.db as DatabaseWriter;
+  const emailVerified = args.profile.emailVerified === true;
+  const isOAuth = args.type === "oauth";
+
+  // An OAuth account without a verified address could take over an existing user
+  if (isOAuth && !emailVerified) {
+    throw createError("INVALID_INPUT", "This account has no verified email address");
+  }
+
+  // Check if user already exists via this auth method
+  if (args.existingUserId) {
+    const existingUser = await db.get(args.existingUserId);
+    const profileName = args.profile.name as string | undefined; // profile.name is Record<string, unknown>
+    if (existingUser) {
+      const updates: { name?: string; emailVerificationTime?: number } = {};
+      if (profileName && !existingUser.name) {
+        updates.name = profileName;
+      }
+      if (emailVerified && existingUser.emailVerificationTime === undefined) {
+        updates.emailVerificationTime = Date.now();
+      }
+      if (Object.keys(updates).length > 0) {
+        await db.patch(args.existingUserId, updates);
+      }
+    }
+    return args.existingUserId;
+  }
+
+  const email = args.profile.email;
+  if (!email) {
+    throw createError("INVALID_INPUT", "Email is required for signup");
+  }
+  const normalizedEmail = email.toLowerCase().trim();
+  const rawName = args.profile.name as string | undefined;
+  const name = rawName?.trim() || undefined;
+  const rawWorkspaceName = args.profile.workspaceName as string | undefined;
+  const workspaceName = rawWorkspaceName?.trim() || undefined;
+
+  // Check if user exists with same email (different auth method)
+  const existingUserByEmail = await db
+    .query("users")
+    .withIndex("by_email", (q) => q.eq("email", normalizedEmail))
+    .first();
+
+  if (existingUserByEmail) {
+    // Linking is safe: an e-mail code account gets no session before its owner enters
+    // the code, and an OAuth account reaches here only with a verified address.
+    const updates: { name?: string; emailVerificationTime?: number } = {};
+    if (name && !existingUserByEmail.name) {
+      updates.name = name;
+    }
+    if (emailVerified && existingUserByEmail.emailVerificationTime === undefined) {
+      updates.emailVerificationTime = Date.now();
+    }
+    if (Object.keys(updates).length > 0) {
+      await db.patch(existingUserByEmail._id, updates);
+    }
+    return existingUserByEmail._id;
+  }
+
+  // New user
+  const now = Date.now();
+  const image = args.profile.image as string | undefined;
+  const userId = await db.insert("users", {
+    email: normalizedEmail,
+    name,
+    ...(image ? { image } : {}),
+    ...(emailVerified ? { emailVerificationTime: now } : {}),
+    createdAt: now,
+  });
+
+  // Invited address (#380): no workspace of its own. Once signed in with the address
+  // proven, the person accepts the invitation (workspaceMembers.acceptInvitation) and
+  // lands in the inviting workspace. Skipping the workspace grants nothing: an e-mail code
+  // account has no session before its owner enters the code, and invitations still
+  // require a verified address.
+  if (await hasPendingInvitation(db, normalizedEmail)) {
+    return userId;
+  }
+
+  const resolvedWorkspaceName =
+    workspaceName && workspaceName.length > 0
+      ? workspaceName
+      : defaultWorkspaceName(name, normalizedEmail);
+  await createOwnWorkspace(db, userId, resolvedWorkspaceName, now);
+
+  return userId;
+};

@@ -96,7 +96,7 @@ describe("passwordless sign-up and sign-in", () => {
   async function completeOAuth(
     provider: "google" | "github" | "apple",
     providerAccountId: string,
-    profile: { email?: string; name?: string; emailVerified: boolean }
+    profile: { email?: string; name?: string; emailVerified: boolean; appleRefreshToken?: string }
   ) {
     const signature = `sig-${providerAccountId}`;
     await t.run(async (ctx) => {
@@ -319,6 +319,20 @@ describe("passwordless sign-up and sign-in", () => {
     );
     expect(accounts).toEqual([]);
   });
+
+  it("keeps the latest Apple refresh token of an account, to revoke it on deletion (#442)", async () => {
+    const email = "apple@example.com";
+    const profile = { email, emailVerified: true };
+    await completeOAuth("apple", "apple-1", { ...profile, appleRefreshToken: "rt-1" });
+    await completeOAuth("apple", "apple-1", { ...profile, appleRefreshToken: "rt-2" });
+    // A sign-in without a new token (none sent by Apple) keeps the stored one
+    await completeOAuth("apple", "apple-1", profile);
+    await completeOAuth("google", "google-1", { ...profile, appleRefreshToken: "not-apple" });
+
+    const user = await findUser(email);
+    const tokens = await t.run(async (ctx) => ctx.db.query("appleSignInTokens").collect());
+    expect(tokens).toEqual([expect.objectContaining({ userId: user!._id, refreshToken: "rt-2" })]);
+  });
 });
 
 describe("OAuth profiles", () => {
@@ -335,14 +349,16 @@ describe("OAuth profiles", () => {
   });
 
   it("reads Google's email_verified claim", () => {
-    expect(googleProfile({ sub: "1", email: "a@example.com", email_verified: true })).toMatchObject({
-      id: "1",
-      email: "a@example.com",
-      emailVerified: true,
-    });
-    expect(googleProfile({ sub: "1", email: "a@example.com", email_verified: false }).emailVerified).toBe(
-      false
+    expect(googleProfile({ sub: "1", email: "a@example.com", email_verified: true })).toMatchObject(
+      {
+        id: "1",
+        email: "a@example.com",
+        emailVerified: true,
+      }
     );
+    expect(
+      googleProfile({ sub: "1", email: "a@example.com", email_verified: false }).emailVerified
+    ).toBe(false);
   });
 
   it("reads Apple's name on the first sign-in and its string email_verified claim", () => {
@@ -354,6 +370,13 @@ describe("OAuth profiles", () => {
     });
     expect(profile).toMatchObject({ id: "apple-1", name: "Ada Lovelace", emailVerified: true });
     expect(appleProfile({ sub: "apple-1", email: "x@example.com" }).name).toBeUndefined();
+  });
+
+  it("passes Apple's refresh token on, only when Apple sent one", () => {
+    const claims = { sub: "apple-1", email: "x@example.com", email_verified: true };
+    expect(appleProfile(claims, { refresh_token: "rt-1" }).appleRefreshToken).toBe("rt-1");
+    expect(appleProfile(claims, {})).not.toHaveProperty("appleRefreshToken");
+    expect(appleProfile(claims)).not.toHaveProperty("appleRefreshToken");
   });
 });
 
@@ -401,7 +424,9 @@ describe("sign-in codes of end-to-end accounts", () => {
     expect(await t.mutation(internal.testing.helpers.takeTestEmailCode, { email })).toEqual({
       code: "654321",
     });
-    await expect(t.mutation(internal.testing.helpers.takeTestEmailCode, { email })).rejects.toThrow();
+    await expect(
+      t.mutation(internal.testing.helpers.takeTestEmailCode, { email })
+    ).rejects.toThrow();
   });
 
   it("are refused outside a test deployment or for other addresses", async () => {
@@ -415,7 +440,10 @@ describe("sign-in codes of end-to-end accounts", () => {
     ).rejects.toThrow();
     process.env.ALLOW_TEST_DATA = "true";
     await expect(
-      t.mutation(internal.testing.helpers.recordTestEmailCode, { email: "a@example.com", code: "1" })
+      t.mutation(internal.testing.helpers.recordTestEmailCode, {
+        email: "a@example.com",
+        code: "1",
+      })
     ).rejects.toThrow();
   });
 });
