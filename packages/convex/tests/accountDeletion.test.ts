@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { convexTest } from "convex-test";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { resolveWorkspaceOutcome } from "../convex/accountDeletion";
@@ -376,6 +376,59 @@ describe("deleteMyAccount (#36)", () => {
     ).rejects.toThrow(/changed since/);
     expect(await t.run(async (ctx) => ctx.db.get(user.userId))).not.toBeNull();
     expect(await t.run(async (ctx) => ctx.db.get(shared))).not.toBeNull();
+  });
+});
+
+describe("deleteAccountByEmail (operators)", () => {
+  it("deletes the account and its own workspace, and leaves a shared one", async () => {
+    const own = await seedWorkspace("Own");
+    const shared = await seedWorkspace("Shared");
+    const user = await seedMember(own, "seat@example.com", "admin");
+    const admin = await seedMember(shared, "admin@example.com", "admin");
+    const seat = await t.run(async (ctx) =>
+      ctx.db.insert("workspaceMembers", {
+        userId: user.userId,
+        workspaceId: shared,
+        role: "agent",
+        createdAt: Date.now(),
+      })
+    );
+
+    await expect(
+      t.mutation(internal.accountDeletion.deleteAccountByEmail, {
+        email: "nobody@example.com",
+        deleteWorkspaceIds: [],
+      })
+    ).rejects.toThrow(/No account/);
+    // The shared workspace is not the account's alone: refused
+    await expect(
+      t.mutation(internal.accountDeletion.deleteAccountByEmail, {
+        email: "seat@example.com",
+        deleteWorkspaceIds: [own, shared],
+      })
+    ).rejects.toThrow(/changed since/);
+
+    await t.mutation(internal.accountDeletion.deleteAccountByEmail, {
+      email: " Seat@Example.com ",
+      deleteWorkspaceIds: [own],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const state = await t.run(async (ctx) => ({
+      user: await ctx.db.get(user.userId),
+      own: await ctx.db.get(own),
+      shared: await ctx.db.get(shared),
+      seat: await ctx.db.get(seat),
+      admin: await ctx.db.get(admin.membershipId),
+      jobs: await ctx.db.query("dataDeletionJobs").collect(),
+    }));
+    expect(state.user).toBeNull();
+    expect(state.own).toBeNull();
+    expect(state.seat).toBeNull();
+    expect(state.shared).not.toBeNull();
+    expect(state.admin).not.toBeNull();
+    expect(state.jobs).toHaveLength(2);
+    expect(state.jobs.every((job) => job.completedAt !== undefined)).toBe(true);
   });
 });
 

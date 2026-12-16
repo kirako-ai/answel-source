@@ -3,7 +3,7 @@
 
 import { v } from "convex/values";
 import { makeFunctionReference, type FunctionReference } from "convex/server";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { authAction, authMutation, authQuery } from "./lib/authWrappers";
 import { emailDomain, isValidEmail, normalizeDomain } from "./lib/emailDelivery";
@@ -292,6 +292,22 @@ export const removeDomain = authAction({
     } catch (error) {
       sesFailure(error, "Could not remove the domain.");
     }
+    await getShallowRunMutation(ctx)(DELETE_DOMAIN_REF, { id: args.domainId });
+  },
+});
+
+/**
+ * Removal of a domain by the operators (test domains), from the Convex CLI: same steps as
+ * `removeDomain`, without a signed-in member.
+ */
+export const removeDomainInternal = internalAction({
+  args: { domainId: v.id("emailSendingDomains") },
+  handler: async (ctx, args): Promise<void> => {
+    const row = await getShallowRunQuery(ctx)(GET_DOMAIN_REF, { id: args.domainId });
+    if (!row) {
+      throw createError("NOT_FOUND", "Domain not found");
+    }
+    await deleteSesDomain(requireSes(), String(row.workspaceId), row.domain);
     await getShallowRunMutation(ctx)(DELETE_DOMAIN_REF, { id: args.domainId });
   },
 });

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authMutation, authQuery } from "./lib/authWrappers";
 import { logAudit } from "./auditLogs";
 import { revokeMemberGrants } from "./oauth";
@@ -152,82 +152,117 @@ export const deleteMyAccount = authMutation({
     if (!email || args.confirmEmail.trim().toLowerCase() !== email) {
       throw createError("INVALID_INPUT", "The email address does not match your account");
     }
-
-    const plan = await planAccountDeletion(ctx, user._id);
-    const blocked = plan.find(
-      (item) => item.outcome === "transfer_ownership" || item.outcome === "promote_admin"
-    );
-    if (blocked) {
-      const name = blocked.workspace?.name ?? "a workspace";
-      throw createError(
-        "CONFLICT",
-        blocked.outcome === "transfer_ownership"
-          ? `Transfer ownership of ${name} to another member before deleting your account`
-          : `Make another member of ${name} an admin before deleting your account`
-      );
-    }
-    const toDelete = plan
-      .filter((item) => item.outcome === "delete_workspace")
-      .map((item) => item.membership.workspaceId as string)
-      .sort();
-    const confirmed = [...new Set(args.deleteWorkspaceIds as string[])].sort();
-    if (toDelete.join(",") !== confirmed.join(",")) {
-      throw createError(
-        "CONFLICT",
-        "Your workspaces changed since you opened this screen. Review them and try again"
-      );
-    }
-
-    for (const item of plan) {
-      const { membership } = item;
-      if (item.outcome === "delete_workspace") {
-        // Deletes the membership and, with no other workspace left, nothing of the account:
-        // the account row is already gone when the job reaches its members
-        await startDataDeletion(ctx, {
-          scope: "workspace",
-          workspaceId: membership.workspaceId,
-          reason: "workspace_request",
-          requestedBy: user._id,
-        });
-        continue;
-      }
-      await ctx.db.delete(membership._id);
-      if (!item.workspace) continue;
-      await revokeMemberGrants(ctx, user._id, membership.workspaceId, user._id);
-      await scheduleSeatSync(ctx, membership.workspaceId);
-      await logAudit(ctx, {
-        workspaceId: membership.workspaceId,
-        actorId: user._id,
-        actorType: "user",
-        action: "user.removed",
-        resourceType: "workspaceMember",
-        resourceId: membership._id,
-        metadata: {
-          removedUserId: user._id,
-          removedRole: membership.role,
-          reason: "account_deleted",
-        },
-      });
-    }
-
-    // Invitations addressed to the account and legacy reset codes: they hold its address
-    const invitations = await ctx.db
-      .query("workspaceInvitations")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .take(MAX_MEMBERSHIPS);
-    for (const invitation of invitations) {
-      await ctx.db.delete(invitation._id);
-    }
-    const resetCodes = await ctx.db
-      .query("otpCodes")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .take(MAX_MEMBERSHIPS);
-    for (const resetCode of resetCodes) {
-      await ctx.db.delete(resetCode._id);
-    }
-
-    await ctx.db.delete(user._id);
-    await startAccountDataDeletion(ctx, user._id);
-    return { deletedWorkspaceCount: toDelete.length };
+    return await deleteAccount(ctx, user, email, args.deleteWorkspaceIds);
   },
 });
+
+/**
+ * Deletion of an account by the operators, at the founder's request (test or abandoned
+ * accounts), from the Convex CLI: `npx convex run accountDeletion:deleteAccountByEmail`.
+ * Same rules as `deleteMyAccount`: `deleteWorkspaceIds` lists the workspaces the account is
+ * alone in, and the deletion is refused if it does not match.
+ */
+export const deleteAccountByEmail = internalMutation({
+  args: {
+    email: v.string(),
+    deleteWorkspaceIds: v.array(v.id("workspaces")),
+  },
+  handler: async (ctx, args) => {
+    const email = args.email.trim().toLowerCase();
+    const users = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .take(2);
+    if (users.length === 0) {
+      throw createError("NOT_FOUND", "No account with this email address");
+    }
+    if (users.length > 1) {
+      throw createError("CONFLICT", "Several accounts have this email address");
+    }
+    return await deleteAccount(ctx, users[0], email, args.deleteWorkspaceIds);
+  },
+});
+
+async function deleteAccount(
+  ctx: MutationCtx,
+  user: Pick<Doc<"users">, "_id">,
+  email: string,
+  deleteWorkspaceIds: Array<Id<"workspaces">>
+): Promise<{ deletedWorkspaceCount: number }> {
+  const plan = await planAccountDeletion(ctx, user._id);
+  const blocked = plan.find(
+    (item) => item.outcome === "transfer_ownership" || item.outcome === "promote_admin"
+  );
+  if (blocked) {
+    const name = blocked.workspace?.name ?? "a workspace";
+    throw createError(
+      "CONFLICT",
+      blocked.outcome === "transfer_ownership"
+        ? `Transfer ownership of ${name} to another member before deleting your account`
+        : `Make another member of ${name} an admin before deleting your account`
+    );
+  }
+  const toDelete = plan
+    .filter((item) => item.outcome === "delete_workspace")
+    .map((item) => item.membership.workspaceId as string)
+    .sort();
+  const confirmed = [...new Set(deleteWorkspaceIds as string[])].sort();
+  if (toDelete.join(",") !== confirmed.join(",")) {
+    throw createError(
+      "CONFLICT",
+      "Your workspaces changed since you opened this screen. Review them and try again"
+    );
+  }
+
+  for (const item of plan) {
+    const { membership } = item;
+    if (item.outcome === "delete_workspace") {
+      // Deletes the membership and, with no other workspace left, nothing of the account:
+      // the account row is already gone when the job reaches its members
+      await startDataDeletion(ctx, {
+        scope: "workspace",
+        workspaceId: membership.workspaceId,
+        reason: "workspace_request",
+        requestedBy: user._id,
+      });
+      continue;
+    }
+    await ctx.db.delete(membership._id);
+    if (!item.workspace) continue;
+    await revokeMemberGrants(ctx, user._id, membership.workspaceId, user._id);
+    await scheduleSeatSync(ctx, membership.workspaceId);
+    await logAudit(ctx, {
+      workspaceId: membership.workspaceId,
+      actorId: user._id,
+      actorType: "user",
+      action: "user.removed",
+      resourceType: "workspaceMember",
+      resourceId: membership._id,
+      metadata: {
+        removedUserId: user._id,
+        removedRole: membership.role,
+        reason: "account_deleted",
+      },
+    });
+  }
+
+  // Invitations addressed to the account and legacy reset codes: they hold its address
+  const invitations = await ctx.db
+    .query("workspaceInvitations")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .take(MAX_MEMBERSHIPS);
+  for (const invitation of invitations) {
+    await ctx.db.delete(invitation._id);
+  }
+  const resetCodes = await ctx.db
+    .query("otpCodes")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .take(MAX_MEMBERSHIPS);
+  for (const resetCode of resetCodes) {
+    await ctx.db.delete(resetCode._id);
+  }
+
+  await ctx.db.delete(user._id);
+  await startAccountDataDeletion(ctx, user._id);
+  return { deletedWorkspaceCount: toDelete.length };
+}
