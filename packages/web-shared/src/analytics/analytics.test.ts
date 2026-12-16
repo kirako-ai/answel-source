@@ -430,4 +430,42 @@ describe("analytics consent, attribution, enhanced conversions and deduplication
     expect(script).toContain("/widget-demo");
     expect(script).toContain("help.answel.com");
   });
+  it("marks and unmarks a Kirako browser as internal traffic from the URL", () => {
+    const script = buildConsentBootstrapScript();
+    const run = (search: string, cookie: string) => {
+      const dataLayer: unknown[] = [];
+      const fakeDocument = { cookie };
+      const cookieWrites: string[] = [];
+      Object.defineProperty(fakeDocument, "cookie", {
+        get: () => cookie,
+        set: (value: string) => {
+          cookieWrites.push(value);
+          const [pair] = value.split(";");
+          cookie = /max-age=0/.test(value) ? "" : pair;
+        },
+      });
+      const fakeWindow = { dataLayer } as { dataLayer: unknown[] };
+      new Function("window", "document", "location", script)(fakeWindow, fakeDocument, {
+        pathname: "/",
+        hostname: "answel.com",
+        search,
+      });
+      const internal = dataLayer.some(
+        (entry) =>
+          Array.from(entry as ArrayLike<unknown>)[0] === "set" &&
+          (Array.from(entry as ArrayLike<unknown>)[1] as { traffic_type?: string })?.traffic_type ===
+            "internal"
+      );
+      return { internal, cookieWrites };
+    };
+    const marked = run("?internal=1", "");
+    expect(marked.internal).toBe(true);
+    expect(marked.cookieWrites[0]).toContain("answel_internal=1;max-age=63072000");
+    expect(marked.cookieWrites[0]).toContain("domain=.answel.com");
+    expect(run("", "answel_internal=1").internal).toBe(true);
+    expect(run("", "other=1").internal).toBe(false);
+    const unmarked = run("?internal=0", "answel_internal=1");
+    expect(unmarked.internal).toBe(false);
+    expect(unmarked.cookieWrites[0]).toContain("max-age=0");
+  });
 });

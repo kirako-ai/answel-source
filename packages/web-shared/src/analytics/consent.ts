@@ -122,6 +122,9 @@ export function clearStoredConsent(hostname?: string): void {
   deleteCookie(CONSENT_COOKIE_NAME, { domain: resolveSharedCookieDomain(hostname) });
 }
 
+/** First-party cookie marking a browser used by the Kirako team (#434). */
+export const INTERNAL_TRAFFIC_COOKIE_NAME = "answel_internal";
+
 export interface ConsentBootstrapOptions {
   excludedPathPrefixes?: readonly string[];
   excludedHosts?: readonly string[];
@@ -149,6 +152,12 @@ export function buildConsentBootstrapScript(options?: ConsentBootstrapOptions): 
     "window.gtag('set','url_passthrough',true);",
     "window.gtag('set','ads_data_redaction',true);",
     "window.__answelConsentDefaultSet=true;",
+    // Kirako's own visits (#434): ?internal=1 marks this browser for 2 years, ?internal=0 unmarks it.
+    // GA4's "Internal Traffic" data filter then drops events carrying traffic_type=internal.
+    "var dom=(host==='answel.com'||/\\.answel\\.com$/.test(host))?';domain=.answel.com':'';",
+    `var im=/[?&]internal=([01])(&|$)/.exec(location.search||'');`,
+    `if(im){document.cookie='${INTERNAL_TRAFFIC_COOKIE_NAME}='+(im[1]==='1'?'1;max-age=63072000':';max-age=0')+';path=/;SameSite=Lax;Secure'+dom;}`,
+    `if((';'+(document.cookie||'').replace(/\\s/g,'')+';').indexOf(';${INTERNAL_TRAFFIC_COOKIE_NAME}=1;')>=0){window.gtag('set',{traffic_type:'internal'});}`,
     `var prefix='${CONSENT_COOKIE_NAME}=';var parts=(document.cookie||'').split(';');`,
     "for(var k=0;k<parts.length;k++){",
     "var c=parts[k].trim();",
