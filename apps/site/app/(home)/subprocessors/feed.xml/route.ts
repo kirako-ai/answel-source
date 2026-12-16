@@ -13,6 +13,13 @@ interface SubprocessorChangelogEntry {
 // at least 30 days before a new or replacement sub-processor starts processing customer data).
 const entries: SubprocessorChangelogEntry[] = [
   {
+    id: "2026-12-16-github-added",
+    title: "GitHub, Inc. added as a sub-processor (nightly encrypted export)",
+    pubDate: "Wed, 16 Dec 2026 00:00:00 GMT",
+    description:
+      "GitHub, Inc. (United States) is added to the list of sub-processors for the nightly encrypted export of the database: the export runs on a GitHub Actions runner, where the archive exists as plaintext only for the duration of the export step before it is encrypted and uploaded to encrypted backup storage in the European Union. Transfer mechanism: Data Privacy Framework (active certification) and the GitHub Data Protection Agreement. This export was already running and was omitted from the initial list. In line with section 7.2 of the DPA, this notice is given at least 30 days in advance: customers may object, in writing and with reasons, until 15 January 2027. Also on this date: Anthropic model inference is restricted to the United States (it no longer uses global routing).",
+  },
+  {
     id: "2026-12-13-initial-list",
     title: "Initial sub-processors list",
     pubDate: "Sun, 13 Dec 2026 00:00:00 GMT",
