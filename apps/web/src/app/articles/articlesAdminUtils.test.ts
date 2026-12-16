@@ -8,8 +8,11 @@ import {
 import {
   ALL_STATUS_FILTER,
   ALL_VISIBILITY_FILTER,
+  buildCollectionFilterItems,
   filterArticles,
+  getCollectionName,
 } from "./articlesAdminUtils";
+import { getUncategorizedCollectionLabel } from "@answel/types";
 
 function articleId(value: string): Id<"articles"> {
   return value as Id<"articles">;
@@ -81,5 +84,26 @@ describe("filterArticles", () => {
       "archived"
     );
     expect(bySlug).toEqual([articles[2]]);
+  });
+});
+
+describe("uncategorized article labels", () => {
+  const collections = [{ _id: collectionId("collection-billing"), name: "Billing" }];
+
+  it("uses the shared uncategorized label instead of General when an article has no collection", () => {
+    const label = getUncategorizedCollectionLabel();
+    expect(label).toBe("Uncategorized");
+    expect(getCollectionName(undefined, collections)).toBe(label);
+    expect(getCollectionName(collectionId("missing"), collections)).toBe(label);
+    expect(getCollectionName(collectionId("collection-billing"), collections)).toBe("Billing");
+  });
+
+  it("uses the shared uncategorized label in the collection filter pills", () => {
+    const items = buildCollectionFilterItems(articles, collections);
+    expect(items.find((item) => item.id === GENERAL_COLLECTION_FILTER)).toEqual({
+      id: GENERAL_COLLECTION_FILTER,
+      label: getUncategorizedCollectionLabel(),
+      count: 1,
+    });
   });
 });

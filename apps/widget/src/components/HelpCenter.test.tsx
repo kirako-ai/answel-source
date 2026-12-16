@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Id } from "@answel/convex/dataModel";
+import { UNCATEGORIZED_COLLECTION_LABELS } from "@answel/types";
+import { WidgetLanguageProvider } from "../i18n";
 import { HelpCenter } from "./HelpCenter";
 
 const collectionId = "collection_hosted" as Id<"collections">;
@@ -140,5 +142,24 @@ describe("HelpCenter", () => {
 
     expect(screen.getByText("Hosted Quick Start")).toBeInTheDocument();
     expect(screen.queryByText("Uncategorized Guide")).not.toBeInTheDocument();
+  });
+
+  it("uses the shared translated uncategorized label in every widget language", () => {
+    render(
+      <WidgetLanguageProvider language="fr">
+        <HelpCenter
+          articleSearchQuery=""
+          onSearchChange={vi.fn()}
+          articleSearchResults={undefined}
+          publishedArticles={publishedArticles}
+          collections={[{ _id: collectionId, name: "Hosted Onboarding" }]}
+          onSelectArticle={vi.fn()}
+        />
+      </WidgetLanguageProvider>
+    );
+
+    expect(
+      screen.getByRole("button", { name: new RegExp(UNCATEGORIZED_COLLECTION_LABELS.fr) })
+    ).toBeInTheDocument();
   });
 });

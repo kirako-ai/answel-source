@@ -86,6 +86,7 @@ export async function HelpCenterHomePage({
     (collection) =>
       !collection.parentId || !collections.some((parent) => parent._id === collection.parentId)
   );
+  const collectionNames = new Map(collections.map((collection) => [collection._id, collection.name]));
 
   return (
     <HelpCenterShell
@@ -109,7 +110,12 @@ export async function HelpCenterHomePage({
           <CollectionGrid collections={topLevelCollections} links={links} messages={messages} />
           <section className={topLevelCollections.length > 0 ? "mt-12" : undefined}>
             <h2 className="text-xl font-semibold mb-6">{messages.allArticles}</h2>
-            <ArticleList articles={articles} linksFor={context.linksFor} />
+            <ArticleList
+              articles={articles}
+              linksFor={context.linksFor}
+              collectionNames={collectionNames}
+              uncategorizedLabel={messages.uncategorized}
+            />
           </section>
         </>
       )}

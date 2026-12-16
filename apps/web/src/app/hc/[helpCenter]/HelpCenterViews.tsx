@@ -182,32 +182,47 @@ export function ArticleList({
   articles,
   linksFor,
   withExcerpt = false,
+  collectionNames,
+  uncategorizedLabel,
 }: {
   articles: PublicArticleSummary[];
   /** An untranslated article links to its page in the default language. */
   linksFor: (language: HelpCenterLanguage) => HelpCenterLinks;
   withExcerpt?: boolean;
+  collectionNames?: ReadonlyMap<string, string>;
+  uncategorizedLabel?: string;
 }): React.JSX.Element {
   return (
     <ul className="space-y-3">
-      {articles.map((article) => (
-        <li key={article._id}>
-          <Link
-            href={linksFor(article.language).article(article.slug)}
-            hrefLang={article.language}
-            className="block bg-background border rounded-lg p-4 hover:shadow-md transition-shadow"
-          >
-            <h3 lang={article.language} className="font-medium text-primary hover:underline">
-              {article.title}
-            </h3>
-            {withExcerpt && (
-              <p className="text-gray-500 text-sm mt-1 line-clamp-2">
-                {describeArticle(article.contentPreview)}
-              </p>
-            )}
-          </Link>
-        </li>
-      ))}
+      {articles.map((article) => {
+        const collectionLabel =
+          uncategorizedLabel !== undefined
+            ? article.collectionId
+              ? (collectionNames?.get(article.collectionId) ?? uncategorizedLabel)
+              : uncategorizedLabel
+            : undefined;
+        return (
+          <li key={article._id}>
+            <Link
+              href={linksFor(article.language).article(article.slug)}
+              hrefLang={article.language}
+              className="block bg-background border rounded-lg p-4 hover:shadow-md transition-shadow"
+            >
+              <h3 lang={article.language} className="font-medium text-primary hover:underline">
+                {article.title}
+              </h3>
+              {collectionLabel && (
+                <p className="text-xs text-gray-500 mt-1">{collectionLabel}</p>
+              )}
+              {withExcerpt && (
+                <p className="text-gray-500 text-sm mt-1 line-clamp-2">
+                  {describeArticle(article.contentPreview)}
+                </p>
+              )}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

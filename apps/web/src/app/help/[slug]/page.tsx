@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { Button } from "@answel/ui";
+import { getUncategorizedCollectionLabel } from "@answel/types";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -109,7 +110,7 @@ export default function ArticlePage() {
             <Link href="/help" className="hover:text-foreground">
               Help Center
             </Link>
-            {collection && (
+            {collection ? (
               <>
                 <span>/</span>
                 <Link
@@ -118,6 +119,11 @@ export default function ArticlePage() {
                 >
                   {collection.name}
                 </Link>
+              </>
+            ) : (
+              <>
+                <span>/</span>
+                <span>{getUncategorizedCollectionLabel()}</span>
               </>
             )}
             <span>/</span>

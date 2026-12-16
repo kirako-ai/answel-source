@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UNCATEGORIZED_COLLECTION_LABELS } from "@answel/types";
 import {
   formatMessage,
   getHelpCenterMessages,
@@ -108,5 +109,11 @@ describe("page texts", () => {
     expect(formatMessage(getHelpCenterMessages("fr").helpCenterOf, { name: "Acme" })).toBe(
       "Centre d'aide Acme"
     );
+  });
+
+  it("shares the translated uncategorized label across every language", () => {
+    for (const [language, label] of Object.entries(UNCATEGORIZED_COLLECTION_LABELS)) {
+      expect(getHelpCenterMessages(language).uncategorized).toBe(label);
+    }
   });
 });

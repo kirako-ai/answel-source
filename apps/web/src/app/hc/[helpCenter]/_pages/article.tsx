@@ -117,12 +117,17 @@ export async function HelpCenterArticlePage({
           <Link href={links.home()} className="hover:text-primary">
             {messages.helpCenter}
           </Link>
-          {article.collection && (
+          {article.collection ? (
             <>
               <span>/</span>
               <Link href={links.collection(article.collection.slug)} className="hover:text-primary">
                 {article.collection.name}
               </Link>
+            </>
+          ) : (
+            <>
+              <span>/</span>
+              <span>{messages.uncategorized}</span>
             </>
           )}
           <span>/</span>

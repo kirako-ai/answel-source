@@ -1,3 +1,4 @@
+import { UNCATEGORIZED_COLLECTION_LABELS } from "@answel/types";
 import type { Messages } from "./en";
 
 export const de: Messages = {
@@ -44,7 +45,7 @@ export const de: Messages = {
   "article.helpfulNo": "Nein",
   "article.feedbackThanks": "Danke für Ihr Feedback!",
   "help.noPreview": "Keine Vorschau verfügbar",
-  "help.uncategorized": "Ohne Kategorie",
+  "help.uncategorized": UNCATEGORIZED_COLLECTION_LABELS.de,
   "help.uncategorizedDescription": "Artikel ohne Sammlung",
   "help.searching": "Suche läuft...",
   "help.noResults": "Keine Artikel gefunden",

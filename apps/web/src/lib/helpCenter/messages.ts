@@ -1,4 +1,9 @@
-import { WIDGET_LANGUAGES, toWidgetLanguage, type WidgetLanguage } from "@answel/types";
+import {
+  UNCATEGORIZED_COLLECTION_LABELS,
+  WIDGET_LANGUAGES,
+  toWidgetLanguage,
+  type WidgetLanguage,
+} from "@answel/types";
 
 /**
  * Fixed texts of the public help center, in the languages of the articles (#189). The articles
@@ -18,6 +23,7 @@ const en = {
   noArticlesTitle: "No articles yet",
   noArticlesBody: "Check back soon for helpful articles",
   allArticles: "All Articles",
+  uncategorized: UNCATEGORIZED_COLLECTION_LABELS.en,
   backToHelpCenter: "Back to Help Center",
   searchTitle: "Search",
   searchResultsFor: "Search results for “{query}”",
@@ -47,6 +53,7 @@ const fr: HelpCenterMessages = {
   noArticlesTitle: "Aucun article pour l'instant",
   noArticlesBody: "Revenez bientôt pour trouver de l'aide",
   allArticles: "Tous les articles",
+  uncategorized: UNCATEGORIZED_COLLECTION_LABELS.fr,
   backToHelpCenter: "Retour au centre d'aide",
   searchTitle: "Recherche",
   searchResultsFor: 'Résultats pour "{query}"',
@@ -74,6 +81,7 @@ const es: HelpCenterMessages = {
   noArticlesTitle: "Todavía no hay artículos",
   noArticlesBody: "Vuelve pronto para encontrar ayuda",
   allArticles: "Todos los artículos",
+  uncategorized: UNCATEGORIZED_COLLECTION_LABELS.es,
   backToHelpCenter: "Volver al centro de ayuda",
   searchTitle: "Búsqueda",
   searchResultsFor: 'Resultados para "{query}"',
@@ -101,6 +109,7 @@ const de: HelpCenterMessages = {
   noArticlesTitle: "Noch keine Artikel",
   noArticlesBody: "Schauen Sie bald wieder vorbei",
   allArticles: "Alle Artikel",
+  uncategorized: UNCATEGORIZED_COLLECTION_LABELS.de,
   backToHelpCenter: "Zurück zum Hilfe-Center",
   searchTitle: "Suche",
   searchResultsFor: 'Suchergebnisse für "{query}"',

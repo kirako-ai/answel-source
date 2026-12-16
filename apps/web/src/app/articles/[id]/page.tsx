@@ -7,6 +7,7 @@ import { Alert, AlertDescription, Badge, Button, Card, Input } from "@answel/ui"
 import { Archive, ArrowLeft, Eye, EyeOff, Save, Users } from "lucide-react";
 import Link from "next/link";
 import type { Id } from "@answel/convex/dataModel";
+import { getUncategorizedCollectionLabel } from "@answel/types";
 import { AudienceRuleBuilder, type AudienceRule } from "@/components/AudienceRuleBuilder";
 import {
   toInlineAudienceRule,
@@ -358,7 +359,7 @@ export default function ArticleEditorPage() {
                 onChange={(e) => handleCollectionChange(e.target.value)}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="">General</option>
+                <option value="">{getUncategorizedCollectionLabel()}</option>
                 {collections?.map((collection: NonNullable<typeof collections>[number]) => (
                   <option key={collection._id} value={collection._id}>
                     {collection.name}

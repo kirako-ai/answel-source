@@ -1,4 +1,5 @@
 import type { Id } from "@answel/convex/dataModel";
+import { getUncategorizedCollectionLabel } from "@answel/types";
 import {
   ALL_COLLECTION_FILTER,
   GENERAL_COLLECTION_FILTER,
@@ -114,11 +115,12 @@ export const getCollectionName = (
   collectionId: Id<"collections"> | undefined,
   collections: CollectionListItem[] | undefined
 ): string => {
+  const uncategorizedLabel = getUncategorizedCollectionLabel();
   if (!collectionId || !collections) {
-    return "General";
+    return uncategorizedLabel;
   }
   const collection = collections.find((item) => item._id === collectionId);
-  return collection?.name || "General";
+  return collection?.name || uncategorizedLabel;
 };
 
 export const getArticleCollectionFilter = (
@@ -153,7 +155,7 @@ export const buildCollectionFilterItems = (
     },
     {
       id: GENERAL_COLLECTION_FILTER,
-      label: "General",
+      label: getUncategorizedCollectionLabel(),
       count: (articles ?? []).filter((article) => !article.collectionId).length,
     },
     ...((collections ?? []).map((collection): CollectionFilterItem => ({

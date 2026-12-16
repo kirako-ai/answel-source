@@ -22,6 +22,7 @@ import {
   type BadgeDotColor,
 } from "@answel/ui";
 import type { Id } from "@answel/convex/dataModel";
+import { getUncategorizedCollectionLabel } from "@answel/types";
 import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWebMutation, useWebQuery, webMutationRef, webQueryRef } from "@/lib/convex/hooks";
@@ -300,7 +301,10 @@ function ArticlesTable({
               </td>
               {isInternal ? null : (
                 <td className="text-muted-foreground">
-                  {article.collectionId ? (collectionNames.get(article.collectionId) ?? "-") : "-"}
+                  {article.collectionId
+                    ? (collectionNames.get(article.collectionId) ??
+                      getUncategorizedCollectionLabel())
+                    : getUncategorizedCollectionLabel()}
                 </td>
               )}
               <td className="text-right font-mono text-xs tabular-nums text-muted-foreground">

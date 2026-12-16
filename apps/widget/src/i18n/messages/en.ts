@@ -1,3 +1,5 @@
+import { UNCATEGORIZED_COLLECTION_LABELS } from "@answel/types";
+
 /**
  * Built-in texts of the widget, in English. This is the reference dictionary:
  * every other language must define exactly the same keys.
@@ -47,7 +49,7 @@ export const en = {
   "article.helpfulNo": "No",
   "article.feedbackThanks": "Thanks for your feedback!",
   "help.noPreview": "No preview available",
-  "help.uncategorized": "Uncategorized",
+  "help.uncategorized": UNCATEGORIZED_COLLECTION_LABELS.en,
   "help.uncategorizedDescription": "Articles without a collection",
   "help.searching": "Searching...",
   "help.noResults": "No articles found",
