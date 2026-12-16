@@ -3,7 +3,7 @@
 // kilobyte of its body read within the same 10 seconds; redirections are not followed. Never
 // throws: the outcome is written to the delivery log.
 
-import { isBlockedHost } from "../lib/websiteCrawl";
+import { EgressRefusedError, fetchPublic, urlRefusal } from "../lib/egressGuard";
 import { DELIVERY_TIMEOUT_MS, MAX_ERROR_BYTES, MAX_RESPONSE_BODY_BYTES } from "./catalog";
 import { webhookHeaders } from "./signature";
 
@@ -28,8 +28,7 @@ const TIMEOUT_ERROR = `Timed out after ${DELIVERY_TIMEOUT_MS / 1000} seconds`;
 
 /**
  * Whether an address may receive webhooks: https on the default port (443), a public host, no
- * credentials (SSRF). The host checks are those of the visitor agent's crawler (#250). Only the
- * name is checked: the Convex runtime has no DNS lookup.
+ * credentials (SSRF). Its name is resolved again before each attempt (#267, `fetchPublic`).
  */
 export function isAllowedWebhookUrl(value: string): boolean {
   let url: URL;
@@ -38,14 +37,7 @@ export function isAllowedWebhookUrl(value: string): boolean {
   } catch {
     return false;
   }
-  return (
-    url.protocol === "https:" &&
-    // The URL parser drops the default port: an explicit :443 is accepted, any other refused
-    url.port === "" &&
-    !url.username &&
-    !url.password &&
-    !isBlockedHost(url.hostname)
-  );
+  return urlRefusal(url) === null;
 }
 
 /** A string cut to `maxBytes` UTF-8 bytes, on a character boundary. */
@@ -137,19 +129,20 @@ export async function sendWebhook(request: WebhookRequest): Promise<AttemptOutco
       "User-Agent": USER_AGENT,
       ...(await webhookHeaders(request.secrets, request.eventId, timestamp, request.body)),
     };
-    const response = await Promise.race([
-      fetch(request.url, {
+    // No redirect followed: a 3xx answer is reported as is
+    const fetched = await Promise.race([
+      fetchPublic(request.url, {
         method: "POST",
         headers,
         body: request.body,
-        redirect: "manual",
         signal: controller.signal,
       }),
       deadline,
     ]);
-    if (response === "timeout") {
+    if (fetched === "timeout") {
       return { attemptedAt, durationMs: Date.now() - attemptedAt, error: TIMEOUT_ERROR };
     }
+    const response = fetched.response;
     const body = await readStart(response, deadline);
     const durationMs = Date.now() - attemptedAt;
     const redirected = response.status >= 300 && response.status < 400;
@@ -169,6 +162,9 @@ export async function sendWebhook(request: WebhookRequest): Promise<AttemptOutco
       ...(body.text !== undefined ? { responseBody: body.text } : {}),
     };
   } catch (error) {
+    if (error instanceof EgressRefusedError) {
+      return { attemptedAt, durationMs: Date.now() - attemptedAt, error: error.message };
+    }
     return { attemptedAt, durationMs: Date.now() - attemptedAt, error: describeError(error, timedOut) };
   } finally {
     clearTimeout(timer);

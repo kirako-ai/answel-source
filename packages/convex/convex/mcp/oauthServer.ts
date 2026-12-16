@@ -53,6 +53,7 @@ import {
   resourceForOrigin,
   s256Challenge,
 } from "../lib/oauth";
+import { EgressRefusedError, fetchPublic } from "../lib/egressGuard";
 import { MCP_PATH } from "./server";
 
 export const OAUTH_GET_PATHS = [
@@ -322,9 +323,9 @@ async function readClientMetadata(url: string): Promise<FetchedClient> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), METADATA_FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    // Any address can be given as client_id, by anyone: through the egress guard (#267)
+    const { response } = await fetchPublic(url, {
       headers: { Accept: "application/json" },
-      redirect: "manual",
       signal: controller.signal,
     });
     if (response.status !== 200) {
@@ -356,7 +357,10 @@ async function readClientMetadata(url: string): Promise<FetchedClient> {
       return { error: redirectUris };
     }
     return { name, redirectUris };
-  } catch {
+  } catch (error) {
+    if (error instanceof EgressRefusedError) {
+      return { error: error.message };
+    }
     return { error: "fetch failed" };
   } finally {
     clearTimeout(timer);

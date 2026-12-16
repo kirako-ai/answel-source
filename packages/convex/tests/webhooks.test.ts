@@ -18,6 +18,7 @@ import {
 import { laneOf } from "../convex/webhooks/dispatcher";
 import { emitWebhookEvent } from "../convex/webhooks/emit";
 import { isAllowedWebhookUrl, sendWebhook, truncateUtf8 } from "../convex/webhooks/send";
+import { setHostResolverForTests } from "../convex/lib/egressGuard";
 import { generateWebhookSecret, signWebhook } from "../convex/webhooks/signature";
 import {
   addMember,
@@ -648,6 +649,19 @@ describe("addresses (SSRF)", () => {
     expect(delivery.attempts[0].error).toBe(
       "Address refused: https on port 443 of a public host only"
     );
+  });
+  it("refuses at each attempt a name that resolves to a private address (#267)", async () => {
+    const acme = await seedWorkspace(t);
+    const { endpointId } = await createEndpoint(acme);
+    const eventId = await emit(acme.workspaceId);
+    // The receiver's name now points to the cloud metadata service
+    setHostResolverForTests(async () => ["169.254.169.254"]);
+    const delivery = await attempt((await onlyDelivery(eventId))._id);
+    expect(fetchCalls).toHaveLength(0);
+    expect(delivery.attempts[0].error).toBe(
+      "Address refused: the host name points to a private, local or reserved network address"
+    );
+    expect(await t.run((ctx) => ctx.db.get(endpointId))).toMatchObject({ status: "enabled" });
   });
 });
 

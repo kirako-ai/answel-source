@@ -6,6 +6,7 @@
 // randomness is real.
 
 import { hashApiKey, randomBase62, type ApiKeyScope } from "./apiKeys";
+import { isBlockedHost } from "./egressGuard";
 
 export const ACCESS_TOKEN_PREFIX = "ans_oat_";
 export const REFRESH_TOKEN_PREFIX = "ans_ort_";
@@ -264,7 +265,7 @@ export function clientMetadataUrlProblem(value: string): string | null {
     return "must use the default port";
   }
   const hostname = url.hostname.toLowerCase();
-  if (isIpLiteral(hostname) || !hostname.includes(".") || hostname.endsWith(".localhost")) {
+  if (isIpLiteral(hostname) || isBlockedHost(hostname)) {
     return "must be on a public host name";
   }
   return null;

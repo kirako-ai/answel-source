@@ -19,7 +19,6 @@ import {
   extractPageText,
   extractTitle,
   isAllowedByRobots,
-  isBlockedHost,
   normalizePageUrl,
   normalizeSourceUrl,
   parseRobotsTxt,
@@ -27,6 +26,7 @@ import {
   splitPageIntoChunks,
 } from "../convex/lib/websiteCrawl";
 import { startWorkspaceTrial } from "../convex/billing/access";
+import { isBlockedHost, setHostResolverForTests } from "../convex/lib/egressGuard";
 
 /** Website and documentation of the customer, read for the visitor agent (#250). */
 
@@ -266,6 +266,38 @@ describe("website sources", () => {
     await expect(
       admin.mutation(api.websiteSources.add, { workspaceId, url: "docs9.acme.example" })
     ).rejects.toThrow(/Up to 5/);
+  });
+
+  it("refuses a source whose name points to a private address, and redirects to one (#267)", async () => {
+    const { workspaceId, admin } = await seed();
+    setHostResolverForTests(async (hostname) =>
+      hostname === "rebound.example" ? ["127.0.0.1"] : ["93.184.215.14"]
+    );
+    const requested = stubSite({});
+    const sourceId = await admin.mutation(api.websiteSources.add, {
+      workspaceId,
+      url: "https://rebound.example",
+    });
+    await crawlNow(sourceId);
+    const [source] = await admin.query(api.websiteSources.list, { workspaceId });
+    expect(source.lastError).toBe(
+      "answel only reads public sites: the host name points to a private, local or reserved network address"
+    );
+    expect(requested).toHaveLength(0);
+
+    // A public page that redirects to a name pointing inside: the target is never requested
+    const other = stubSite({
+      "https://acme.example/": { body: page("Home", "Hello.", ["/moved"]) },
+      "https://acme.example/moved": { status: 302, location: "https://rebound.example/admin" },
+    });
+    const publicId = await admin.mutation(api.websiteSources.add, {
+      workspaceId,
+      url: "https://acme.example",
+    });
+    await crawlNow(publicId);
+    expect(other).not.toContain("https://rebound.example/admin");
+    const pages = await t.run(async (ctx) => await ctx.db.query("websitePages").collect());
+    expect(pages.map((p) => p.url)).toEqual(["https://acme.example/"]);
   });
 
   it("follows the links of the site, stores and embeds the pages, then skips unchanged ones", async () => {

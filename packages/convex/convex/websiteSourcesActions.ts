@@ -13,7 +13,6 @@ import {
   extractTitle,
   hashText,
   isAllowedByRobots,
-  isFetchableUrl,
   isNoIndex,
   normalizePageUrl,
   parseRobotsTxt,
@@ -21,6 +20,12 @@ import {
   splitPageIntoChunks,
   type RobotsRules,
 } from "./lib/websiteCrawl";
+import {
+  EgressRefusedError,
+  describeEgressRefusal,
+  fetchPublic,
+  publicUrlRefusal,
+} from "./lib/egressGuard";
 import { readErrorMessage } from "./utils/errors";
 
 // Reading a customer's website or documentation for the visitor agent (#250).
@@ -54,72 +59,57 @@ const isXmlOrText = (contentType: string) =>
 const isText = (contentType: string) => contentType === "" || /^\s*text\//i.test(contentType);
 
 /**
- * GET a public https address, following redirects by hand so that none leads to a private host,
- * another port or a path robots.txt disallows. Bodies over the size cap are cut, bodies of an
- * unexpected type are not downloaded.
+ * GET a public https address through the egress guard (#267), following redirects by hand so that
+ * none leads to a private host, another port or a path robots.txt disallows. Bodies over the size
+ * cap are cut, bodies of an unexpected type are not downloaded.
  */
 export async function fetchPublicText(url: string, options: FetchOptions): Promise<FetchResult> {
-  let current = url;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const parsed = new URL(current);
-    if (!isFetchableUrl(parsed) || (options.isAllowed && !options.isAllowed(parsed))) {
-      return { ok: false, reason: "refused" };
-    }
-    let response: Response;
-    try {
-      response = await fetch(current, {
-        redirect: "manual",
-        headers: {
-          "user-agent": USER_AGENT,
-          accept: "text/html,application/xml;q=0.9,text/plain;q=0.8",
-        },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-    } catch {
-      return { ok: false, reason: "unreachable" };
-    }
-    if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
-      const location = response.headers.get("location");
-      if (!location) {
-        return { ok: false, reason: "unreachable" };
-      }
-      current = new URL(location, current).toString();
-      continue;
-    }
-    if (!response.ok || !response.body) {
-      await response.body?.cancel();
-      return {
-        ok: false,
-        reason: response.status >= 400 && response.status < 500 ? "missing" : "unreachable",
-      };
-    }
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!options.acceptContentType(contentType)) {
-      await response.body.cancel();
-      return { ok: false, reason: "refused" };
-    }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let body = "";
-    let bytes = 0;
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        bytes += value.byteLength;
-        body += decoder.decode(value, { stream: true });
-        if (bytes >= MAX_PAGE_BYTES) {
-          await reader.cancel();
-          break;
-        }
-      }
-    } catch {
-      return { ok: false, reason: "unreachable" };
-    }
-    return { ok: true, page: { url: current, body, contentType } };
+  let fetched: { response: Response; url: string };
+  try {
+    fetched = await fetchPublic(url, {
+      maxRedirects: MAX_REDIRECTS,
+      isAllowed: options.isAllowed,
+      headers: {
+        "user-agent": USER_AGENT,
+        accept: "text/html,application/xml;q=0.9,text/plain;q=0.8",
+      },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch (error) {
+    return { ok: false, reason: error instanceof EgressRefusedError ? "refused" : "unreachable" };
   }
-  return { ok: false, reason: "unreachable" };
+  const { response, url: current } = fetched;
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    return {
+      ok: false,
+      reason: response.status >= 400 && response.status < 500 ? "missing" : "unreachable",
+    };
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!options.acceptContentType(contentType)) {
+    await response.body.cancel();
+    return { ok: false, reason: "refused" };
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let body = "";
+  let bytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      body += decoder.decode(value, { stream: true });
+      if (bytes >= MAX_PAGE_BYTES) {
+        await reader.cancel();
+        break;
+      }
+    }
+  } catch {
+    return { ok: false, reason: "unreachable" };
+  }
+  return { ok: true, page: { url: current, body, contentType } };
 }
 
 /**
@@ -270,6 +260,11 @@ export const crawl = internalAction({
     let complete = false;
     try {
       const origin = new URL(context.url).origin;
+      // A source whose name points to a private address is refused with its reason
+      const refusal = await publicUrlRefusal(new URL(context.url));
+      if (refusal) {
+        throw new Error(`answel only reads public sites: ${describeEgressRefusal(refusal)}`);
+      }
       const robots = await loadRobotsRules(origin);
       if (!robots) {
         throw new Error("The robots.txt of the site could not be read. Try again later");

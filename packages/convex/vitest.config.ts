@@ -56,7 +56,7 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts", "convex/aiAgentPlayground.test.ts"],
     exclude: [...BASE_EXCLUDE, ...convexIntegrationExcludes, ...testAdminSecretExcludes],
-    setupFiles: ["tests/setupTestAdminFallback.ts"],
+    setupFiles: ["tests/setupTestAdminFallback.ts", "tests/setupEgressResolver.ts"],
     testTimeout: 30000,
     hookTimeout: 30000,
   },

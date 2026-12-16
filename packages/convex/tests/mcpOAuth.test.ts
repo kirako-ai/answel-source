@@ -14,6 +14,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { mcpTools } from "../convex/mcp/tools";
 import { clientAddressKey, knownClientOf, s256Challenge } from "../convex/lib/oauth";
+import { setHostResolverForTests } from "../convex/lib/egressGuard";
 import {
   addMember,
   call,
@@ -656,6 +657,24 @@ describe("refusals", () => {
     for (const clientId of ["https://127.0.0.1/client.json", "https://localhost/client.json", "https://agent.example.com"]) {
       const refused = await t.fetch(query(clientId));
       expect(refused.status, clientId).toBe(400);
+    }
+  });
+
+  it("never fetches a client metadata document whose name points to a private address (#267)", async () => {
+    setHostResolverForTests(async () => ["10.0.0.8"]);
+    const fetched = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetched);
+    const query = `/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: METADATA_URL, redirect_uri: REDIRECT_URI, code_challenge: "x".repeat(43), code_challenge_method: "S256" })}`;
+    const refused = await t.fetch(query);
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toBe(
+      "answel could not start the authorization: the client metadata document could not be used.\n"
+    );
+    expect(fetched).not.toHaveBeenCalled();
+    for (const clientId of ["https://metadata.google.internal/client.json", "https://printer.local/client.json"]) {
+      const local = await t.fetch(query.replace(encodeURIComponent(METADATA_URL), encodeURIComponent(clientId)));
+      expect(local.status, clientId).toBe(400);
+      expect(await local.text(), clientId).toContain("must be on a public host name");
     }
   });
 
