@@ -32,7 +32,7 @@ function isAuthRoute(page: import("@playwright/test").Page): boolean {
 }
 
 async function openInbox(page: import("@playwright/test").Page): Promise<void> {
-  const heading = page.getByRole("heading", { name: "Conversations" });
+  const heading = page.getByRole("heading", { name: "Conversations", exact: true });
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await gotoWithAuthRecovery(page, "/inbox");
 

@@ -25,7 +25,7 @@ function requireWorkspaceId(): Id<"workspaces"> {
 
 async function openInbox(page: import("@playwright/test").Page): Promise<void> {
   await gotoWithAuthRecovery(page, "/inbox");
-  await expect(page.getByRole("heading", { name: "Conversations" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Conversations", exact: true })).toBeVisible({
     timeout: 10000,
   });
 }
@@ -172,7 +172,7 @@ test.describe("Inbox deterministic flow", () => {
     });
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Conversations" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Conversations", exact: true })).toBeVisible({
       timeout: 10000,
     });
 
@@ -282,7 +282,7 @@ test.describe("Inbox deterministic flow", () => {
     await expect(resolveButton).toBeDisabled();
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Conversations" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Conversations", exact: true })).toBeVisible({
       timeout: 10000,
     });
     await expect(conversationRow(page, visitorName)).toContainText(/closed/i, { timeout: 10000 });

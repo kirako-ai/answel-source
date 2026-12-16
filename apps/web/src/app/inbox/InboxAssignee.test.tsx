@@ -160,4 +160,47 @@ describe("InboxConversationListPane views", () => {
       "No conversations assigned to you"
     );
   });
+
+  function renderEmptyList(
+    overrides: Partial<React.ComponentProps<typeof InboxConversationListPane>> = {}
+  ) {
+    render(
+      <InboxConversationListPane
+        assigneeView="all"
+        aiWorkflowFilter="all"
+        onAiWorkflowFilterChange={vi.fn()}
+        isConversationsLoading={false}
+        conversations={[]}
+        selectedConversationId={null}
+        readSyncConversationId={null}
+        onSelectConversation={vi.fn()}
+        getConversationIdentityLabel={() => "Visitor"}
+        {...overrides}
+      />
+    );
+  }
+
+  it("points a member who can set up the workspace to the widget install", () => {
+    renderEmptyList({ canInstallWidget: true });
+    expect(screen.getByTestId("inbox-empty-state")).toHaveTextContent("No conversations yet");
+    expect(screen.getByText(/send yourself a message from your site/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Install the widget" })).toHaveAttribute(
+      "href",
+      "/onboarding"
+    );
+  });
+
+  it("shows only the title to a member who cannot set up the workspace", () => {
+    renderEmptyList();
+    expect(screen.getByTestId("inbox-empty-state")).toHaveTextContent("No conversations yet");
+    expect(screen.queryByRole("link", { name: "Install the widget" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer the install when a filter hides every conversation", () => {
+    renderEmptyList({ canInstallWidget: true, aiWorkflowFilter: "handoff" });
+    expect(screen.getByTestId("inbox-empty-state")).toHaveTextContent(
+      "No conversations match this filter"
+    );
+    expect(screen.queryByRole("link", { name: "Install the widget" })).not.toBeInTheDocument();
+  });
 });

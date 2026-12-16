@@ -10,6 +10,7 @@ import {
 } from "@answel/web-shared";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useMyPermissionsConvex } from "@/components/hooks/usePermissionsConvex";
 import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import {
   Alert,
@@ -186,6 +187,9 @@ function InboxContent(): React.JSX.Element | null {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, activeWorkspace } = useAuth();
+  // Same rule as the setup page (`/onboarding`), which is gated on `settings.workspace`.
+  const canInstallWidget =
+    useMyPermissionsConvex(activeWorkspace?._id)?.includes("settings.workspace") ?? false;
   const isCompactViewport = useIsCompactViewport();
   const [selectedConversationId, setSelectedConversationId] = useState<Id<"conversations"> | null>(
     null
@@ -1123,6 +1127,7 @@ function InboxContent(): React.JSX.Element | null {
           {showConversationListPane && (
             <InboxConversationListPane
               assigneeView={assigneeView}
+              canInstallWidget={canInstallWidget}
               aiWorkflowFilter={aiWorkflowFilter}
               onAiWorkflowFilterChange={setAiWorkflowFilter}
               isConversationsLoading={isConversationsLoading}

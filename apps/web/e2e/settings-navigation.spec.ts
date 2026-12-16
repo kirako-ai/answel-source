@@ -72,7 +72,7 @@ test.describe("Settings Navigation UX", () => {
     });
 
     await gotoWithAuthRecovery(page, "/onboarding");
-    await expect(page.getByText(/install widget/i).first()).toBeVisible({
+    await expect(page.getByText(/install the widget or a mobile sdk/i)).toBeVisible({
       timeout: 15000,
     });
   });

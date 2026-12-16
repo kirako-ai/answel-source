@@ -83,7 +83,7 @@ async function openInbox(page: Page): Promise<void> {
     }
 
     const headingVisible = await page
-      .getByRole("heading", { name: "Conversations" })
+      .getByRole("heading", { name: "Conversations", exact: true })
       .isVisible({ timeout: 3000 })
       .catch(() => false);
     if (headingVisible) {

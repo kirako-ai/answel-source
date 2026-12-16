@@ -17,8 +17,8 @@ const geistSans = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-gei
 const geistMono = Geist_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
-  title: "answel - Dashboard",
-  description: "Open-source customer messaging platform",
+  title: "answel",
+  description: "Customer messaging for developers and solo founders.",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },

@@ -1639,7 +1639,7 @@ export function InboxThreadPane({
           <div className="w-full max-w-lg space-y-5" data-testid="inbox-ready-card">
             <div className="text-center">
               <MessageSquare className="mx-auto mb-3 h-12 w-12 opacity-50" aria-hidden="true" />
-              <p className="text-lg">Select a conversation to start chatting</p>
+              <p className="text-lg">No conversation selected</p>
             </div>
             {quickConversations && quickConversations.length > 0 ? (
               <section

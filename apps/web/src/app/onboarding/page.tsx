@@ -32,9 +32,9 @@ type OnboardingStepState = "complete" | "active" | "upcoming";
 const VERIFY_TIMEOUT_MS = 15000;
 
 const ONBOARDING_STEPS: Array<{ id: OnboardingStepId; index: number; label: string }> = [
-  { id: "install", index: 1, label: "Install" },
-  { id: "verify", index: 2, label: "Verify signal" },
-  { id: "launch", index: 3, label: "Launch" },
+  { id: "install", index: 1, label: "Add the widget" },
+  { id: "verify", index: 2, label: "Check it loads" },
+  { id: "launch", index: 3, label: "Next" },
 ];
 
 const NEXT_STEPS: Array<{
@@ -225,7 +225,7 @@ function OnboardingContent(): React.JSX.Element {
     verifyTimeoutRef.current = setTimeout(() => {
       setVerificationStatus("error");
       setVerificationMessage(
-        "No active widget/SDK installation detected yet. Confirm the snippet is live, then retry."
+        "No widget detected yet. Deploy the snippet, open your site, then check again."
       );
     }, VERIFY_TIMEOUT_MS);
 
@@ -271,7 +271,7 @@ function OnboardingContent(): React.JSX.Element {
       const issued = await issueVerificationToken({ workspaceId: activeWorkspace._id });
       setLocalOnboardingVerificationToken(issued.token);
       setVerificationMessage(
-        "Token verification enabled. Reinstall/update the snippet with the token and verify again."
+        "Token verification enabled. Update the snippet with the token and check again."
       );
       setVerificationStatus("idle");
     }
@@ -289,7 +289,7 @@ function OnboardingContent(): React.JSX.Element {
     setTokenModeEnabled(true);
     setVerificationStatus("idle");
     setVerificationMessage(
-      "Generated a new onboarding verification token. Update the snippet and verify again."
+      "Generated a new onboarding verification token. Update the snippet and check again."
     );
   };
 
@@ -313,7 +313,7 @@ function OnboardingContent(): React.JSX.Element {
       <PageHeader
         eyebrow="SETUP"
         title="Connect answel to your product"
-        description="Install once, then we auto-detect active web/mobile widget sessions to confirm setup."
+        description="Add the snippet to your site or app. This page updates when the widget loads."
         badge={
           <Badge variant="status" dotColor={widgetStepCompleted ? "open" : "snoozed"}>
             {widgetStepCompleted ? "SETUP COMPLETE" : "SETUP IN PROGRESS"}
@@ -326,14 +326,11 @@ function OnboardingContent(): React.JSX.Element {
           <OnboardingStepper states={stepStates} />
 
           <section className="space-y-3">
-            <p className="label-mono text-muted-foreground">1. Install</p>
+            <p className="label-mono text-muted-foreground">1. Add the widget</p>
             <Card>
               <CardHeader>
                 <CardTitle>Install the widget or a mobile SDK</CardTitle>
-                <CardDescription>
-                  Copy the snippet for your platform. Token mode is optional and only needed for
-                  strict install gating.
-                </CardDescription>
+                <CardDescription>Copy the snippet for your platform.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <PlatformInstallSnippets
@@ -349,21 +346,20 @@ function OnboardingContent(): React.JSX.Element {
                   onboardingVerificationToken={
                     tokenModeEnabled ? onboardingVerificationToken : null
                   }
-                  isOpenByDefault
-                  title="Install widget"
-                  description="Copy this snippet into your website. Token mode is optional and only needed for strict install gating."
+                  title="Advanced: options and user identification"
+                  description="Framework variants, configuration options, and identifying signed-in users."
                 />
               </CardContent>
             </Card>
           </section>
 
           <section className="space-y-3">
-            <p className="label-mono text-muted-foreground">2. Verify signal</p>
+            <p className="label-mono text-muted-foreground">2. Check it loads</p>
             <Card>
               <CardHeader>
-                <CardTitle>Verify the live signal</CardTitle>
+                <CardTitle>Check that the widget loads</CardTitle>
                 <CardDescription>
-                  Signals are based on widget sessions from the last 30 days.
+                  Detection uses widget sessions from the last 30 days.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -380,13 +376,15 @@ function OnboardingContent(): React.JSX.Element {
                       <span className="absolute h-5 w-5 rounded-full bg-status-ai/20" />
                       <span className="glow-dot-ai relative" />
                     </span>
-                    <p className="text-sm text-foreground">Listening for your first live ping…</p>
+                    <p className="text-sm text-foreground">
+                      Waiting for the widget to load on your site…
+                    </p>
                   </div>
                 ) : null}
                 {signalConfirmed ? (
                   <div className="terminal-card flex items-center gap-3 rounded-2xl border-status-open/35 px-4 py-3 shadow-[var(--glow-open)]">
                     <span aria-hidden="true" className="glow-dot-open" />
-                    <p className="text-sm font-medium text-foreground">Live signal confirmed</p>
+                    <p className="text-sm font-medium text-foreground">Widget detected</p>
                   </div>
                 ) : null}
                 <div className="flex items-center justify-between gap-3">
@@ -445,18 +443,23 @@ function OnboardingContent(): React.JSX.Element {
                     onClick={() => void handleVerify()}
                     disabled={verificationStatus === "checking"}
                   >
-                    {verificationStatus === "checking" ? "Checking..." : "Check detection"}
+                    {verificationStatus === "checking" ? "Checking..." : "Check again"}
                   </Button>
 
-                  {!tokenModeEnabled ? (
-                    <Button variant="outline" onClick={() => void handleEnableTokenMode()}>
-                      Enable token verification (advanced)
-                    </Button>
-                  ) : (
-                    <Button variant="outline" onClick={() => void handleRegenerateToken()}>
-                      Regenerate token
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!tokenModeEnabled ? (
+                      <Button variant="outline" onClick={() => void handleEnableTokenMode()}>
+                        Enable token verification (advanced)
+                      </Button>
+                    ) : (
+                      <Button variant="outline" onClick={() => void handleRegenerateToken()}>
+                        Regenerate token
+                      </Button>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      Optional. Only needed if you want installs to require a token.
+                    </span>
+                  </div>
 
                   <Link
                     href="/inbox"
@@ -485,7 +488,7 @@ function OnboardingContent(): React.JSX.Element {
           </section>
 
           <section className="space-y-3">
-            <p className="label-mono text-muted-foreground">3. Launch</p>
+            <p className="label-mono text-muted-foreground">3. Next</p>
             <div className="grid gap-3 md:grid-cols-3">
               {NEXT_STEPS.map((step) => {
                 const Icon = step.icon;

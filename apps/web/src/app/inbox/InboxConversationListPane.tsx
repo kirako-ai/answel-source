@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   Badge,
+  Button,
   Card,
+  EmptyState,
   Select,
   SelectContent,
   SelectItem,
@@ -116,6 +119,8 @@ interface InboxConversationListPaneProps {
   selectAllState?: SelectAllState;
   onToggleSelection?: (conversationId: Id<"conversations">, withRange: boolean) => void;
   onToggleSelectAll?: () => void;
+  /** The member can open the setup page (`settings.workspace`): the empty inbox links to it. */
+  canInstallWidget?: boolean;
 }
 
 export function InboxConversationListPane({
@@ -137,6 +142,7 @@ export function InboxConversationListPane({
   selectAllState = "none",
   onToggleSelection,
   onToggleSelectAll,
+  canInstallWidget = false,
 }: InboxConversationListPaneProps): React.JSX.Element {
   const hasRows = Boolean(conversations && conversations.length > 0);
   return (
@@ -212,15 +218,37 @@ export function InboxConversationListPane({
               <Search className="h-10 w-10 mx-auto mb-2 opacity-50" />
               <p>No conversations match this search</p>
             </div>
+          ) : (!conversations || conversations.length === 0) &&
+            assigneeView === "all" &&
+            aiWorkflowFilter === "all" ? (
+            <div className="p-4">
+              <EmptyState
+                data-testid="inbox-empty-state"
+                className="px-4 py-10"
+                icon={<MessageSquare />}
+                title={EMPTY_VIEW_TEXT.all}
+                description={
+                  canInstallWidget
+                    ? "Install the widget, then send yourself a message from your site."
+                    : null
+                }
+                action={
+                  canInstallWidget ? (
+                    <Button asChild size="sm">
+                      <Link href="/onboarding">Install the widget</Link>
+                    </Button>
+                  ) : null
+                }
+              />
+            </div>
           ) : !conversations || conversations.length === 0 ? (
             <div className="p-4 text-center text-muted-foreground" data-testid="inbox-empty-state">
               <MessageSquare className="h-12 w-12 mx-auto mb-2 opacity-50" />
-              <p>{EMPTY_VIEW_TEXT[assigneeView]}</p>
-              {assigneeView === "all" && (
-                <p className="text-sm">
-                  Conversations will appear here when visitors start chatting via your widget
-                </p>
-              )}
+              <p>
+                {assigneeView === "all"
+                  ? "No conversations match this filter"
+                  : EMPTY_VIEW_TEXT[assigneeView]}
+              </p>
             </div>
           ) : (
             conversations.map((conversation) => (

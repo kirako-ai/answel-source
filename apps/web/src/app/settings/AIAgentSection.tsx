@@ -315,7 +315,6 @@ export function AIAgentSection({
       <AgentMasterCard
         icon={<Bot />}
         title="AI Agent"
-        badge={<Badge variant="ai">Beta</Badge>}
         description="Enable an AI-powered agent to automatically respond to customer messages using your knowledge base."
         toggleLabel="Enable AI Agent"
         toggleDescription="Automatically respond to visitor messages"

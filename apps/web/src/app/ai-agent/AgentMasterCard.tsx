@@ -3,7 +3,7 @@ import { Badge, Switch, cn } from "@answel/ui";
 interface AgentMasterCardProps {
   icon: React.ReactNode;
   title: string;
-  /** Badge after the title ("Beta"). */
+  /** Optional badge after the title. */
   badge?: React.ReactNode;
   description: React.ReactNode;
   toggleLabel: string;
