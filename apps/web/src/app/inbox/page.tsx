@@ -22,11 +22,19 @@ import {
   DialogTitle,
   EmptyState,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
   toast,
 } from "@answel/ui";
 import { AtSign } from "lucide-react";
 import { sanitizeUiError } from "../ai-agent/format";
 import { TicketsWorkspace } from "../tickets/TicketsWorkspace";
+import { TICKET_PRIORITY_OPTIONS, type TicketPriority } from "../tickets/ticketUi";
+import { buildTicketDraftFromConversation } from "./inboxTicketDraft";
 import { useVisitorDuplicatesConvex } from "../contacts/hooks/useVisitorsConvex";
 import {
   InboxViewTabs,
@@ -236,6 +244,10 @@ function InboxContent(): React.JSX.Element | null {
   const [isSending, setIsSending] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
   const [isConvertingTicket, setIsConvertingTicket] = useState(false);
+  const [isCreateTicketDialogOpen, setIsCreateTicketDialogOpen] = useState(false);
+  const [ticketDraftSubject, setTicketDraftSubject] = useState("");
+  const [ticketDraftDescription, setTicketDraftDescription] = useState("");
+  const [ticketDraftPriority, setTicketDraftPriority] = useState<TicketPriority>("normal");
   const [readSyncConversationId, setReadSyncConversationId] = useState<Id<"conversations"> | null>(
     null
   );
@@ -262,6 +274,7 @@ function InboxContent(): React.JSX.Element | null {
     generateSupportAttachmentUploadUrl,
     getSuggestionsForConversation,
     knowledgeResults,
+    linkedTicket,
     markAsRead,
     members,
     messages,
@@ -582,6 +595,29 @@ function InboxContent(): React.JSX.Element | null {
       onTicketCreated: (ticketId) => router.push(`/tickets/${ticketId}`),
     },
   });
+
+  const openCreateTicketDialog = useCallback(() => {
+    const draft = buildTicketDraftFromConversation(
+      selectedConversation as InboxConversation | null,
+      messages as InboxMessage[] | undefined
+    );
+    setTicketDraftSubject(draft.subject);
+    setTicketDraftDescription(draft.description);
+    setTicketDraftPriority("normal");
+    setWorkflowError(null);
+    setIsCreateTicketDialogOpen(true);
+  }, [messages, selectedConversation]);
+
+  const handleSubmitCreateTicketDialog = useCallback(async () => {
+    const created = await handleConvertToTicket({
+      subject: ticketDraftSubject.trim() || undefined,
+      description: ticketDraftDescription.trim(),
+      priority: ticketDraftPriority,
+    });
+    if (created) {
+      setIsCreateTicketDialogOpen(false);
+    }
+  }, [handleConvertToTicket, ticketDraftDescription, ticketDraftPriority, ticketDraftSubject]);
 
   const handleAssign = useCallback(
     async (agentId: Id<"users"> | null) => {
@@ -1154,6 +1190,7 @@ function InboxContent(): React.JSX.Element | null {
                   isUploadingAttachments={isUploadingAttachments}
                   isResolving={isResolving}
                   isConvertingTicket={isConvertingTicket}
+                  linkedTicket={linkedTicket ?? null}
                   showKnowledgePicker={showKnowledgePicker}
                   knowledgeSearch={knowledgeSearch}
                   allSnippets={allSnippets as InboxSnippet[] | undefined}
@@ -1197,9 +1234,7 @@ function InboxContent(): React.JSX.Element | null {
                   onResolveConversation={() => {
                     void handleResolveConversation();
                   }}
-                  onConvertToTicket={() => {
-                    void handleConvertToTicket();
-                  }}
+                  onConvertToTicket={openCreateTicketDialog}
                   onOpenVisitorProfile={() => {
                     if (selectedConversation?.visitorId) {
                       router.push(`/contacts/${selectedConversation.visitorId}`);
@@ -1295,6 +1330,101 @@ function InboxContent(): React.JSX.Element | null {
           onClose={() => setIsShortcutsOverlayOpen(false)}
         />
       )}
+
+      <Dialog
+        open={isCreateTicketDialogOpen}
+        onOpenChange={(open) => {
+          if (!isConvertingTicket) {
+            setIsCreateTicketDialogOpen(open);
+          }
+        }}
+      >
+        <DialogContent data-testid="inbox-create-ticket-dialog">
+          <DialogHeader>
+            <DialogTitle>Create Ticket from Conversation</DialogTitle>
+            <DialogDescription>
+              Review the title and conversation context before creating the ticket.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {workflowError && <Alert variant="destructive">{workflowError}</Alert>}
+            <div className="space-y-1.5">
+              <label htmlFor="convert-ticket-subject" className="label-mono text-muted-foreground">
+                Subject
+              </label>
+              <Input
+                id="convert-ticket-subject"
+                value={ticketDraftSubject}
+                onChange={(event) => setTicketDraftSubject(event.target.value)}
+                placeholder="Brief description of the issue"
+                data-testid="convert-ticket-subject-input"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="convert-ticket-description"
+                className="label-mono text-muted-foreground"
+              >
+                Description
+              </label>
+              <Textarea
+                id="convert-ticket-description"
+                value={ticketDraftDescription}
+                onChange={(event) => setTicketDraftDescription(event.target.value)}
+                placeholder="Conversation context..."
+                className="min-h-[140px]"
+                data-testid="convert-ticket-description-input"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="convert-ticket-priority" className="label-mono text-muted-foreground">
+                Priority
+              </label>
+              <Select
+                value={ticketDraftPriority}
+                onValueChange={(value) => setTicketDraftPriority(value as TicketPriority)}
+              >
+                <SelectTrigger
+                  id="convert-ticket-priority"
+                  data-testid="convert-ticket-priority-select"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TICKET_PRIORITY_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsCreateTicketDialogOpen(false)}
+              disabled={isConvertingTicket}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="inverse"
+              onClick={() => {
+                void handleSubmitCreateTicketDialog();
+              }}
+              disabled={isConvertingTicket}
+              data-testid="inbox-confirm-create-ticket-button"
+            >
+              {isConvertingTicket ? "Creating..." : "Create Ticket"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={snippetDialogMode !== null}

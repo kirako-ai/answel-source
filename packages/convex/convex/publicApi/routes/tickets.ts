@@ -163,11 +163,11 @@ export const ticketRoutes = [
         );
         ticketId = await convertConversationToTicket(ctx, conversation, {
           subject: body.subject,
+          description: body.description,
           priority: body.priority,
         });
-        if (body.description !== undefined || form || body.formData) {
+        if (form || body.formData) {
           await ctx.db.patch(ticketId, {
-            ...(body.description !== undefined ? { description: body.description } : {}),
             ...(form ? { formId: form._id } : {}),
             ...(body.formData ? { formData: body.formData } : {}),
           });

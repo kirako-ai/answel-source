@@ -562,5 +562,31 @@ describe("InboxThreadPane", () => {
         /^Can I cancel my subscription\?Contact • /
       );
     });
+
+    it("shows a link to the created ticket instead of Create Ticket when a ticket exists", () => {
+      const ticketId = "ticket-42" as Id<"tickets">;
+      render(
+        <InboxThreadPane
+          {...buildProps({
+            showKnowledgePicker: false,
+            linkedTicket: {
+              _id: ticketId,
+              subject: "Refund invoice #42",
+              status: "submitted",
+              priority: "normal",
+            },
+          })}
+        />
+      );
+
+      expect(screen.queryByTestId("inbox-convert-ticket-button")).not.toBeInTheDocument();
+
+      const headerLink = screen.getByTestId("inbox-linked-ticket-link");
+      expect(headerLink).toHaveAttribute("href", "/tickets/ticket-42");
+
+      const banner = screen.getByTestId("inbox-linked-ticket-banner");
+      expect(banner).toHaveAttribute("href", "/tickets/ticket-42");
+      expect(banner).toHaveTextContent("Refund invoice #42");
+    });
   });
 });

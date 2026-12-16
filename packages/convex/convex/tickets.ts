@@ -634,10 +634,52 @@ export const getForAdminView = query({
   },
 });
 
+export const getByConversation = authQuery({
+  args: {
+    conversationId: v.id("conversations"),
+  },
+  permission: "conversations.read",
+  resolveWorkspaceId: async (ctx, args) => {
+    const conversation = await ctx.db.get(args.conversationId);
+    return conversation?.workspaceId ?? null;
+  },
+  allowMissingWorkspace: true,
+  handler: async (
+    ctx,
+    args
+  ): Promise<{
+    _id: Id<"tickets">;
+    subject: string;
+    status: Doc<"tickets">["status"];
+    priority: Doc<"tickets">["priority"];
+  } | null> => {
+    if (!(await ctx.db.get(args.conversationId))) {
+      return null;
+    }
+
+    const ticket = await ctx.db
+      .query("tickets")
+      .withIndex("by_conversation", (q) => q.eq("conversationId", args.conversationId))
+      .first();
+
+    if (!ticket) {
+      return null;
+    }
+
+    return {
+      _id: ticket._id,
+      subject: ticket.subject,
+      status: ticket.status,
+      priority: ticket.priority,
+    };
+  },
+});
+
 export const convertFromConversation = authMutation({
   args: {
     conversationId: v.id("conversations"),
     subject: v.optional(v.string()),
+    description: v.optional(v.string()),
     priority: v.optional(ticketPriorityValidator),
   },
   permission: "conversations.reply",
@@ -959,11 +1001,79 @@ export async function updateTicketRecord(
   }
 }
 
+const MAX_CONVERSATION_CONTEXT_MESSAGES = 20;
+const MAX_CONVERSATION_CONTEXT_CHARS = 4000;
+const MAX_DERIVED_SUBJECT_CHARS = 80;
+
+function formatTicketContextSender(senderType: Doc<"messages">["senderType"]): string {
+  switch (senderType) {
+    case "visitor":
+    case "user":
+      return "Customer";
+    case "agent":
+      return "Agent";
+    case "bot":
+      return "Assistant";
+  }
+}
+
+function deriveTicketSubjectFromMessages(
+  messages: ReadonlyArray<Pick<Doc<"messages">, "senderType" | "content" | "translationStatus">>
+): string | undefined {
+  const usable = messages.filter(
+    (message) => message.translationStatus !== "pending" && message.content.trim().length > 0
+  );
+  const candidate =
+    usable.find((message) => message.senderType === "visitor" || message.senderType === "user") ??
+    usable[0];
+  if (!candidate) {
+    return undefined;
+  }
+
+  const firstLine = candidate.content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  if (!firstLine) {
+    return undefined;
+  }
+
+  const normalized = firstLine.replace(/\s+/g, " ");
+  if (normalized.length <= MAX_DERIVED_SUBJECT_CHARS) {
+    return normalized;
+  }
+  return `${normalized.slice(0, MAX_DERIVED_SUBJECT_CHARS - 3).trimEnd()}...`;
+}
+
+function formatConversationContextForTicket(
+  messages: ReadonlyArray<Pick<Doc<"messages">, "senderType" | "content" | "translationStatus">>
+): string | undefined {
+  const lines = messages
+    .filter(
+      (message) => message.translationStatus !== "pending" && message.content.trim().length > 0
+    )
+    .map((message) => `${formatTicketContextSender(message.senderType)}: ${message.content.trim()}`);
+
+  if (lines.length === 0) {
+    return undefined;
+  }
+
+  const joined = lines.join("\n\n");
+  if (joined.length <= MAX_CONVERSATION_CONTEXT_CHARS) {
+    return joined;
+  }
+  return `${joined.slice(0, MAX_CONVERSATION_CONTEXT_CHARS - 3).trimEnd()}...`;
+}
+
 /** A ticket for a conversation; refused when the conversation already has one. */
 export async function convertConversationToTicket(
   ctx: MutationCtx,
   conversation: Doc<"conversations">,
-  input: { subject?: string; priority?: Doc<"tickets">["priority"] }
+  input: {
+    subject?: string;
+    description?: string;
+    priority?: Doc<"tickets">["priority"];
+  }
 ): Promise<Id<"tickets">> {
   const existingTicket = await ctx.db
     .query("tickets")
@@ -975,13 +1085,30 @@ export async function convertConversationToTicket(
   }
 
   const now = Date.now();
-  const givenSubject = input.subject?.trim() || conversation.subject?.trim();
+  const explicitSubject = input.subject?.trim() || conversation.subject?.trim();
+  const needsMessages = !explicitSubject || input.description === undefined;
+  const recentMessages = needsMessages
+    ? (
+        await ctx.db
+          .query("messages")
+          .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
+          .order("desc")
+          .take(MAX_CONVERSATION_CONTEXT_MESSAGES)
+      ).reverse()
+    : [];
+
+  const givenSubject = explicitSubject || deriveTicketSubjectFromMessages(recentMessages);
+  const resolvedDescription =
+    input.description !== undefined
+      ? input.description.trim() || undefined
+      : formatConversationContextForTicket(recentMessages);
 
   const ticketId = await ctx.db.insert("tickets", {
     workspaceId: conversation.workspaceId,
     conversationId: conversation._id,
     visitorId: conversation.visitorId,
     subject: givenSubject || DEFAULT_TICKET_SUBJECT,
+    ...(resolvedDescription ? { description: resolvedDescription } : {}),
     ...(givenSubject ? {} : { defaultSubject: true }),
     ...(conversation.visitorLanguage ? { visitorLanguage: conversation.visitorLanguage } : {}),
     status: "submitted",

@@ -17,6 +17,7 @@ import type {
   InboxAssigneeView,
   InboxConversation,
   InboxKnowledgeItem,
+  InboxLinkedTicket,
   InboxMessage,
   InboxNote,
   InboxSnippet,
@@ -90,6 +91,9 @@ type UpdateConversationStatusArgs = {
 
 type ConvertConversationToTicketArgs = {
   conversationId: Id<"conversations">;
+  subject?: string;
+  description?: string;
+  priority?: "low" | "normal" | "high" | "urgent";
 };
 
 type SuggestionsForConversationArgs = {
@@ -174,6 +178,9 @@ const CONVERT_CONVERSATION_TO_TICKET_REF = webMutationRef<
   ConvertConversationToTicketArgs,
   Id<"tickets">
 >("tickets:convertFromConversation");
+const TICKET_BY_CONVERSATION_QUERY_REF = webQueryRef<ConversationArgs, InboxLinkedTicket | null>(
+  "tickets:getByConversation"
+);
 const GET_SUGGESTIONS_FOR_CONVERSATION_REF = webActionRef<
   SuggestionsForConversationArgs,
   Array<{ id: string }>
@@ -311,6 +318,10 @@ export function useInboxConvex({
     generateSupportAttachmentUploadUrl: useWebMutation(GENERATE_SUPPORT_ATTACHMENT_UPLOAD_URL_REF),
     getSuggestionsForConversation: useWebAction(GET_SUGGESTIONS_FOR_CONVERSATION_REF),
     knowledgeResults,
+    linkedTicket: useWebQuery(
+      TICKET_BY_CONVERSATION_QUERY_REF,
+      selectedConversationId ? { conversationId: selectedConversationId } : "skip"
+    ),
     markAsRead: useWebMutation(MARK_CONVERSATION_READ_REF),
     members: useWebQuery(WORKSPACE_MEMBERS_QUERY_REF, workspaceId ? { workspaceId } : "skip"),
     messages: useWebQuery(

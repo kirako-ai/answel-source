@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import NextLink from "next/link";
 import {
   Alert,
   Badge,
@@ -79,6 +80,7 @@ import {
   type InboxComposerMode,
   type InboxConversation,
   type InboxKnowledgeItem,
+  type InboxLinkedTicket,
   type InboxMessage,
   type InboxNote,
   type InboxSnippet,
@@ -113,6 +115,7 @@ interface InboxThreadPaneProps {
   isUploadingAttachments?: boolean;
   isResolving: boolean;
   isConvertingTicket: boolean;
+  linkedTicket?: InboxLinkedTicket | null;
   showKnowledgePicker: boolean;
   knowledgeSearch: string;
   allSnippets: InboxSnippet[] | undefined;
@@ -487,6 +490,7 @@ export function InboxThreadPane({
   isUploadingAttachments = false,
   isResolving,
   isConvertingTicket,
+  linkedTicket = null,
   showKnowledgePicker,
   knowledgeSearch,
   allSnippets,
@@ -910,20 +914,36 @@ export function InboxThreadPane({
                     </Button>
                   )}
                   {!usesMoreMenu ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className={actionButtonClass}
-                      onClick={onConvertToTicket}
-                      disabled={isConvertingTicket}
-                      data-testid="inbox-convert-ticket-button"
-                      title="Convert to Ticket"
-                    >
-                      <Ticket className={actionIconClass} />
-                      <span className={actionLabelClass}>
-                        {isConvertingTicket ? "Creating..." : "Create Ticket"}
-                      </span>
-                    </Button>
+                    linkedTicket ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={actionButtonClass}
+                        asChild
+                        data-testid="inbox-linked-ticket-link"
+                        title={`View ticket: ${linkedTicket.subject}`}
+                      >
+                        <NextLink href={`/tickets/${linkedTicket._id}`}>
+                          <Ticket className={actionIconClass} />
+                          <span className={actionLabelClass}>View Ticket</span>
+                        </NextLink>
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={actionButtonClass}
+                        onClick={onConvertToTicket}
+                        disabled={isConvertingTicket}
+                        data-testid="inbox-convert-ticket-button"
+                        title="Convert to Ticket"
+                      >
+                        <Ticket className={actionIconClass} />
+                        <span className={actionLabelClass}>
+                          {isConvertingTicket ? "Creating..." : "Create Ticket"}
+                        </span>
+                      </Button>
+                    )
                   ) : null}
                   {!usesMoreMenu && selectedConversation?.visitorId ? (
                     <Button
@@ -1054,29 +1074,56 @@ export function InboxThreadPane({
                             View contact
                           </DropdownMenuItem>
                         ) : null}
-                        <DropdownMenuItem
-                          onSelect={onConvertToTicket}
-                          disabled={isConvertingTicket}
-                          data-testid="inbox-convert-ticket-button"
-                        >
-                          <Ticket />
-                          {isConvertingTicket ? "Creating..." : "Create Ticket"}
-                        </DropdownMenuItem>
+                        {linkedTicket ? (
+                          <DropdownMenuItem asChild data-testid="inbox-linked-ticket-link">
+                            <NextLink href={`/tickets/${linkedTicket._id}`}>
+                              <Ticket />
+                              View Ticket
+                            </NextLink>
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem
+                            onSelect={onConvertToTicket}
+                            disabled={isConvertingTicket}
+                            data-testid="inbox-convert-ticket-button"
+                          >
+                            <Ticket />
+                            {isConvertingTicket ? "Creating..." : "Create Ticket"}
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : null}
                 </div>
               </div>
-              {selectedConversation?.aiWorkflow?.state === "handoff" && (
-                <div
-                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-dashed border-border-strong px-2.5 py-1 font-mono text-[11px] text-muted-foreground"
-                  data-testid="inbox-handoff-context-banner"
-                >
-                  <Bot className="h-3 w-3 shrink-0" />
-                  <span className="shrink-0 font-medium">AI handoff</span>
-                  <span className="truncate">
-                    {getHandoffReasonLabel(selectedConversation.aiWorkflow.handoffReason)}
-                  </span>
+              {(linkedTicket || selectedConversation?.aiWorkflow?.state === "handoff") && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {linkedTicket && (
+                    <NextLink
+                      href={`/tickets/${linkedTicket._id}`}
+                      className="inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-surface-2/80 px-2.5 py-1 text-xs text-foreground transition-colors hover:border-border-strong hover:bg-surface-2"
+                      data-testid="inbox-linked-ticket-banner"
+                    >
+                      <Ticket className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+                        Ticket
+                      </span>
+                      <span className="truncate font-medium">{linkedTicket.subject}</span>
+                      <ArrowUpRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    </NextLink>
+                  )}
+                  {selectedConversation?.aiWorkflow?.state === "handoff" && (
+                    <div
+                      className="inline-flex max-w-full items-center gap-2 rounded-full border border-dashed border-border-strong px-2.5 py-1 font-mono text-[11px] text-muted-foreground"
+                      data-testid="inbox-handoff-context-banner"
+                    >
+                      <Bot className="h-3 w-3 shrink-0" />
+                      <span className="shrink-0 font-medium">AI handoff</span>
+                      <span className="truncate">
+                        {getHandoffReasonLabel(selectedConversation.aiWorkflow.handoffReason)}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

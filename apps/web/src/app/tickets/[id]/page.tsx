@@ -334,9 +334,9 @@ function TicketDetailContent(): React.JSX.Element | null {
             />
 
             {ticket.description && (
-              <div className="mb-4 rounded-lg bg-surface-2 p-3">
+              <div className="mb-4 rounded-lg bg-surface-2 p-3" data-testid="ticket-detail-description">
                 <p className={cn(labelClass, "mb-1")}>Description</p>
-                <p className="text-sm">{ticket.description}</p>
+                <p className="whitespace-pre-wrap text-sm">{ticket.description}</p>
               </div>
             )}
 

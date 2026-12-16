@@ -21,6 +21,12 @@ interface ConversationSummaryForActions {
   status?: ConversationStatus;
 }
 
+export type ConvertToTicketInput = {
+  subject?: string;
+  description?: string;
+  priority?: "low" | "normal" | "high" | "urgent";
+};
+
 interface MutationApi {
   markAsRead: (args: { id: Id<"conversations">; readerType: "agent" }) => Promise<unknown>;
   sendMessage: (args: {
@@ -36,7 +42,9 @@ interface MutationApi {
     mentionedUserIds?: Id<"users">[];
   }) => Promise<unknown>;
   updateStatus: (args: { id: Id<"conversations">; status: "open" | "closed" }) => Promise<unknown>;
-  convertToTicket: (args: { conversationId: Id<"conversations"> }) => Promise<Id<"tickets">>;
+  convertToTicket: (
+    args: { conversationId: Id<"conversations"> } & ConvertToTicketInput
+  ) => Promise<Id<"tickets">>;
 }
 
 interface MutationState {
@@ -77,7 +85,7 @@ export interface UseInboxMessageActionsResult {
   /** Add the composer's text as a note, with the teammates it mentions (#187) */
   handleAddNote: (mentionedUserIds?: Id<"users">[]) => Promise<void>;
   handleResolveConversation: () => Promise<void>;
-  handleConvertToTicket: () => Promise<void>;
+  handleConvertToTicket: (input?: ConvertToTicketInput) => Promise<boolean>;
 }
 
 export function shouldClearOptimisticLastMessage(
@@ -285,26 +293,34 @@ export function useInboxMessageActions({
     }
   }, [api, context.conversations, context.selectedConversationId, patchConversationState, state]);
 
-  const handleConvertToTicket = useCallback(async () => {
-    if (!context.selectedConversationId) {
-      return;
-    }
-    state.setWorkflowError(null);
-    state.setIsConvertingTicket(true);
-    try {
-      const ticketId = await api.convertToTicket({
-        conversationId: context.selectedConversationId,
-      });
-      context.onTicketCreated(ticketId);
-    } catch (error) {
-      console.error("Failed to convert to ticket:", error);
-      state.setWorkflowError(
-        "Failed to convert to ticket. A ticket may already exist for this conversation."
-      );
-    } finally {
-      state.setIsConvertingTicket(false);
-    }
-  }, [api, context, state]);
+  const handleConvertToTicket = useCallback(
+    async (input?: ConvertToTicketInput): Promise<boolean> => {
+      if (!context.selectedConversationId) {
+        return false;
+      }
+      state.setWorkflowError(null);
+      state.setIsConvertingTicket(true);
+      try {
+        const ticketId = await api.convertToTicket({
+          conversationId: context.selectedConversationId,
+          ...(input?.subject !== undefined ? { subject: input.subject } : {}),
+          ...(input?.description !== undefined ? { description: input.description } : {}),
+          ...(input?.priority !== undefined ? { priority: input.priority } : {}),
+        });
+        context.onTicketCreated(ticketId);
+        return true;
+      } catch (error) {
+        console.error("Failed to convert to ticket:", error);
+        state.setWorkflowError(
+          "Failed to convert to ticket. A ticket may already exist for this conversation."
+        );
+        return false;
+      } finally {
+        state.setIsConvertingTicket(false);
+      }
+    },
+    [api, context, state]
+  );
 
   return {
     patchConversationState,

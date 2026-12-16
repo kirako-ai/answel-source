@@ -127,6 +127,14 @@ export interface InboxNote {
   createdAt: number;
 }
 
+// Ticket created from a conversation (#448)
+export interface InboxLinkedTicket {
+  _id: Id<"tickets">;
+  subject: string;
+  status: "submitted" | "in_progress" | "waiting_on_customer" | "resolved";
+  priority: "low" | "normal" | "high" | "urgent";
+}
+
 export type InboxComposerMode = "reply" | "note";
 
 export interface InboxSnippet {

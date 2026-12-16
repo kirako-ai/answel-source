@@ -83,8 +83,9 @@ async function sendReply(page: import("@playwright/test").Page, replyText: strin
 }
 
 async function convertConversationToTicket(
-  page: import("@playwright/test").Page
-): Promise<void> {
+  page: import("@playwright/test").Page,
+  options?: { expectedSubject?: string; customSubject?: string }
+): Promise<string> {
   const convertButton = page.getByTestId("inbox-convert-ticket-button");
   const workflowError = page.getByTestId("inbox-workflow-error");
 
@@ -93,12 +94,27 @@ async function convertConversationToTicket(
     await expect(convertButton).toBeEnabled({ timeout: 10000 });
     await convertButton.click({ timeout: 10000 });
 
+    const dialog = page.getByTestId("inbox-create-ticket-dialog");
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+
+    const subjectInput = page.getByTestId("convert-ticket-subject-input");
+    if (options?.expectedSubject !== undefined) {
+      await expect(subjectInput).toHaveValue(options.expectedSubject);
+    }
+    if (options?.customSubject !== undefined) {
+      await subjectInput.fill(options.customSubject);
+    }
+
+    const confirmButton = page.getByTestId("inbox-confirm-create-ticket-button");
+    await expect(confirmButton).toBeEnabled({ timeout: 10000 });
+    await confirmButton.click();
+
     const navigated = await page
       .waitForURL(/\/tickets\/.+/, { timeout: 15000 })
       .then(() => true)
       .catch(() => false);
     if (navigated) {
-      return;
+      return page.url();
     }
 
     const errorVisible = await workflowError.isVisible({ timeout: 1000 }).catch(() => false);
@@ -275,7 +291,7 @@ test.describe("Inbox deterministic flow", () => {
   test("ticket conversion navigates to ticket detail", async ({ page }) => {
     const visitorName = "e2e_test_ticket_convert";
 
-    await createInboxConversationFixture(workspaceId, {
+    const seeded = await createInboxConversationFixture(workspaceId, {
       visitorName,
       visitorEmail: `${visitorName}@test.example.com`,
       initialMessages: [{ content: "Need ticket", senderType: "visitor" }],
@@ -284,7 +300,29 @@ test.describe("Inbox deterministic flow", () => {
     await openInbox(page);
 
     await openFirstConversationThread(page);
-    await convertConversationToTicket(page);
+    const ticketUrl = await convertConversationToTicket(page, {
+      expectedSubject: "Need ticket",
+      customSubject: "Billing export ticket",
+    });
+    const ticketPath = new URL(ticketUrl).pathname;
+
+    await expect(page.getByTestId("ticket-detail-heading")).toHaveText("Billing export ticket", {
+      timeout: 10000,
+    });
+    await expect(page.getByTestId("ticket-detail-description")).toContainText(
+      "Customer: Need ticket",
+      { timeout: 10000 }
+    );
+
+    await page.goto(`/inbox?conversationId=${seeded.conversationId}`);
+    await expect(page.getByTestId("inbox-linked-ticket-banner")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("inbox-linked-ticket-banner")).toHaveAttribute(
+      "href",
+      ticketPath
+    );
+    await expect(page.getByTestId("inbox-linked-ticket-banner")).toContainText(
+      "Billing export ticket"
+    );
   });
 
   test("uses visitor id fallback label and restores selected thread when returning from contact profile", async ({
