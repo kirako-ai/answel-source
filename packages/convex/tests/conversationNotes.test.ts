@@ -248,6 +248,8 @@ describe("visitor-side code never reads internal notes", () => {
     "schema/inboxNoteTables.ts",
     // Internal-only demo workspace seeder gated by ALLOW_TEST_DATA; never reachable by visitors
     "testData/demoWorkspace.ts",
+    // Internal-only seeder of the product demo workspace (#417): needs the workspace owner's e-mail
+    "testData/appleDemo.ts",
   ]);
 
   function sourceFiles(dir: string): string[] {
