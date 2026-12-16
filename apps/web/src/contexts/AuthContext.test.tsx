@@ -1,8 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
+import { readPendingSignupProfile, savePendingSignupProfile } from "@/lib/pendingSignupProfile";
 
-const { convexSignInMock, authUserRef, homeRouteRef, homeRouteMock } = vi.hoisted(() => ({
+const {
+  convexSignInMock,
+  convexSignOutMock,
+  authTokenRef,
+  completeSignupProfileMutationMock,
+  authUserRef,
+  homeRouteRef,
+  homeRouteMock,
+} = vi.hoisted(() => ({
   convexSignInMock: vi.fn(),
+  convexSignOutMock: vi.fn(),
+  authTokenRef: { current: null as string | null },
+  completeSignupProfileMutationMock: vi.fn(),
   authUserRef: {
     current: null as {
       user: {
@@ -28,12 +40,13 @@ const { convexSignInMock, authUserRef, homeRouteRef, homeRouteMock } = vi.hoiste
 }));
 
 vi.mock("@convex-dev/auth/react", () => ({
-  useAuthActions: () => ({ signIn: convexSignInMock, signOut: vi.fn() }),
+  useAuthActions: () => ({ signIn: convexSignInMock, signOut: convexSignOutMock }),
+  useAuthToken: () => authTokenRef.current,
 }));
 
 vi.mock("./hooks/useAuthConvex", () => ({
   useAuthConvex: () => ({
-    completeSignupProfileMutation: vi.fn(),
+    completeSignupProfileMutation: completeSignupProfileMutationMock,
     convexAuthUser: authUserRef.current,
     switchWorkspaceMutation: vi.fn(),
   }),
@@ -91,6 +104,108 @@ describe("AuthContext OAuth sign-in", () => {
     });
 
     expect(convexSignInMock).toHaveBeenCalledWith("google", { redirectTo: "/invite/accept" });
+  });
+});
+
+describe("AuthContext e-mail code sign-up (#64)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    authTokenRef.current = null;
+    authUserRef.current = null;
+    homeRouteRef.current = { hostedOnboardingState: undefined, myPermissions: undefined };
+    convexSignInMock.mockResolvedValue({ signingIn: true });
+    convexSignOutMock.mockResolvedValue(undefined);
+    completeSignupProfileMutationMock.mockResolvedValue({ success: true });
+  });
+
+  it("closes the session already open in the tab before signing in with a code", async () => {
+    authTokenRef.current = "previous-account-token";
+    const calls: string[] = [];
+    convexSignOutMock.mockImplementation(async () => {
+      calls.push("signOut");
+    });
+    convexSignInMock.mockImplementation(async () => {
+      calls.push("signIn");
+      return { signingIn: true };
+    });
+    const getAuth = renderAuth();
+
+    await act(async () => {
+      await getAuth().loginWithOTP("new@example.com", "123456");
+    });
+
+    expect(calls).toEqual(["signOut", "signIn"]);
+    expect(convexSignInMock).toHaveBeenCalledWith("resend-otp", {
+      email: "new@example.com",
+      code: "123456",
+    });
+  });
+
+  it("signs in with a code directly when no session is open", async () => {
+    const getAuth = renderAuth();
+
+    await act(async () => {
+      await getAuth().loginWithOTP("new@example.com", "123456");
+    });
+
+    expect(convexSignOutMock).not.toHaveBeenCalled();
+    expect(convexSignInMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the details kept at sign-up once their account is signed in, on any page", async () => {
+    savePendingSignupProfile({
+      email: "New@example.com",
+      name: "Ada Lovelace",
+      workspaceName: "Analytical Engines",
+    });
+    authUserRef.current = {
+      user: { _id: "user_new", email: "new@example.com", workspaceId: "ws_new", role: "owner" },
+      workspaces: [{ _id: "ws_new", name: "new's Workspace", role: "owner" }],
+    };
+
+    renderAuth();
+
+    await waitFor(() => {
+      expect(completeSignupProfileMutationMock).toHaveBeenCalledWith({
+        name: "Ada Lovelace",
+        workspaceName: "Analytical Engines",
+      });
+    });
+    await waitFor(() => {
+      expect(readPendingSignupProfile("new@example.com")).toBeNull();
+    });
+    expect(completeSignupProfileMutationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the details for a later load when saving them fails", async () => {
+    completeSignupProfileMutationMock.mockRejectedValue(new Error("Network"));
+    savePendingSignupProfile({ email: "new@example.com", name: "Ada", workspaceName: "" });
+    authUserRef.current = {
+      user: { _id: "user_new", email: "new@example.com", workspaceId: "ws_new", role: "owner" },
+      workspaces: [{ _id: "ws_new", name: "new's Workspace", role: "owner" }],
+    };
+
+    renderAuth();
+
+    await waitFor(() => {
+      expect(completeSignupProfileMutationMock).toHaveBeenCalledWith({ name: "Ada" });
+    });
+    expect(readPendingSignupProfile("new@example.com")).not.toBeNull();
+  });
+
+  it("does not give the details to another account signed in on the browser", async () => {
+    savePendingSignupProfile({ email: "new@example.com", name: "Ada", workspaceName: "Engines" });
+    authUserRef.current = {
+      user: { _id: "user_old", email: "old@example.com", workspaceId: "ws_old", role: "owner" },
+      workspaces: [{ _id: "ws_old", name: "Old", role: "owner" }],
+    };
+
+    renderAuth();
+    await act(async () => {});
+
+    expect(completeSignupProfileMutationMock).not.toHaveBeenCalled();
+    expect(readPendingSignupProfile("new@example.com")).not.toBeNull();
   });
 });
 

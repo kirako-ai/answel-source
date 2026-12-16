@@ -7,11 +7,13 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
 } from "react";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useAuthActions, useAuthToken } from "@convex-dev/auth/react";
 import type { Id } from "@answel/convex/dataModel";
 import { getPostAuthPath } from "@/lib/authUi";
+import { clearPendingSignupProfile, readPendingSignupProfile } from "@/lib/pendingSignupProfile";
 import { useAuthConvex, useAuthHomeRouteConvex } from "./hooks/useAuthConvex";
 
 export interface User {
@@ -50,6 +52,11 @@ interface AuthContextType {
   /** Sends the browser to the provider; signs in, or signs up, on return. */
   signInWithProvider: (provider: OAuthProvider) => Promise<void>;
   completeSignupProfile: (name: string, workspaceName?: string) => Promise<void>;
+  /**
+   * Saves the name and workspace name kept by the sign-up page for this account, if any
+   * (lib/pendingSignupProfile). `sessionEmail` must be the address of the signed-in account.
+   */
+  applyPendingSignupProfile: (sessionEmail: string) => Promise<void>;
   logout: () => Promise<void>;
   switchWorkspace: (workspaceId: Id<"workspaces">) => Promise<void>;
   selectInitialWorkspace: (workspaceId: Id<"workspaces">) => void;
@@ -100,6 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
 
   // Convex Auth hooks
   const { signIn: convexSignIn, signOut: convexSignOut } = useAuthActions();
+  // Session token of this tab, read when signing in (not a render dependency)
+  const sessionToken = useAuthToken();
+  const sessionTokenRef = useRef(sessionToken);
+  sessionTokenRef.current = sessionToken;
   const { completeSignupProfileMutation, convexAuthUser, switchWorkspaceMutation } =
     useAuthConvex();
 
@@ -186,9 +197,16 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
 
   const loginWithOTP = useCallback(
     async (email: string, code: string) => {
+      // A session already open in this tab (another account, #64) is closed first. Otherwise
+      // the new session token is stored but the Convex client keeps sending the old one, since
+      // its auth is only reset when the tab goes from signed out to signed in: the page then
+      // waits for the new account until the old token expires.
+      if (sessionTokenRef.current !== null) {
+        await convexSignOut();
+      }
       await convexSignIn("resend-otp", { email, code });
     },
-    [convexSignIn]
+    [convexSignIn, convexSignOut]
   );
 
   const sendOTPCode = useCallback(
@@ -227,6 +245,42 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
     },
     [completeSignupProfileMutation]
   );
+
+  const pendingProfileRequest = useRef<{ email: string; promise: Promise<void> } | null>(null);
+  const applyPendingSignupProfile = useCallback(
+    (sessionEmail: string): Promise<void> => {
+      const inFlight = pendingProfileRequest.current;
+      if (inFlight && inFlight.email === sessionEmail) {
+        return inFlight.promise;
+      }
+      const profile = readPendingSignupProfile(sessionEmail);
+      if (!profile) {
+        return Promise.resolve();
+      }
+      const promise = completeSignupProfile(profile.name, profile.workspaceName)
+        .then(() => {
+          clearPendingSignupProfile();
+        })
+        .finally(() => {
+          pendingProfileRequest.current = null;
+        });
+      pendingProfileRequest.current = { email: sessionEmail, promise };
+      return promise;
+    },
+    [completeSignupProfile]
+  );
+
+  // Details typed at sign-up are saved as soon as their account is signed in, on any page:
+  // also after a reload, or if the sign-up page was left before saving them.
+  const sessionEmail = user?.email;
+  useEffect(() => {
+    if (!sessionEmail) {
+      return;
+    }
+    applyPendingSignupProfile(sessionEmail).catch(() => {
+      // Kept in storage: tried again on the next load
+    });
+  }, [applyPendingSignupProfile, sessionEmail]);
 
   const logout = useCallback(async () => {
     await convexSignOut();
@@ -275,6 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
         sendOTPCode,
         signInWithProvider,
         completeSignupProfile,
+        applyPendingSignupProfile,
         logout,
         switchWorkspace,
         selectInitialWorkspace,

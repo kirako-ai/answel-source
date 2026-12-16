@@ -73,6 +73,7 @@ async function seed(): Promise<Seed> {
     agent: t.withIdentity({ subject: ids.agent.subject }),
     viewer: t.withIdentity({ subject: ids.viewer.subject }),
     outsider: t.withIdentity({ subject: ids.outsider.subject }),
+    t,
     agentUserId: ids.agent.userId,
   };
 }
@@ -208,5 +209,12 @@ describe("workspaceMembers.getMyPermissions", () => {
       "tours.manage",
     ]);
     expect(await s.outsider.query(api.workspaceMembers.getMyPermissions, args)).toBeNull();
+  });
+
+  it("is null when signed out instead of failing (#488)", async () => {
+    const s = await seed();
+    expect(
+      await s.t.query(api.workspaceMembers.getMyPermissions, { workspaceId: s.workspaceId })
+    ).toBeNull();
   });
 });

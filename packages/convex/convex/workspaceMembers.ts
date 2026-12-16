@@ -11,7 +11,7 @@ import {
 import type { Id } from "./_generated/dataModel";
 import { getAuthenticatedUserFromSession } from "./auth";
 import { buildInvitationEmail, buildWorkspaceAddedEmail, sendEmail } from "./email";
-import { authAction, authMutation, authQuery } from "./lib/authWrappers";
+import { authAction, authMutation } from "./lib/authWrappers";
 import {
   hasPermission,
   requirePermission,
@@ -765,10 +765,16 @@ export const transferOwnership = authMutation({
 // What the signed-in member may do in a workspace (role permissions, or the custom list when
 // one is set). Pages use it to show an access-denied state instead of calling queries that
 // would refuse them (#317). Null for a non-member.
-export const getMyPermissions = authQuery({
+// Null rather than an error when signed out: the app still asks for a moment while one session
+// replaces another in the tab (#488), and an error there takes the whole page down
+export const getMyPermissions = query({
   args: { workspaceId: v.id("workspaces") },
   handler: async (ctx, args) => {
-    const membership = await getWorkspaceMembership(ctx, ctx.user._id, args.workspaceId);
+    const user = await getAuthenticatedUserFromSession(ctx);
+    if (!user) {
+      return null;
+    }
+    const membership = await getWorkspaceMembership(ctx, user._id, args.workspaceId);
     if (!membership) {
       return null;
     }

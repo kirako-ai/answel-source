@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AUTH_REQUEST_TIMEOUT_MS } from "@/lib/authUi";
+import { clearPendingSignupProfile, readPendingSignupProfile } from "@/lib/pendingSignupProfile";
 
 const {
   useAuthOptionalMock,
@@ -9,6 +10,7 @@ const {
   sendOTPCodeMock,
   loginWithOTPMock,
   completeSignupProfileMock,
+  applyPendingSignupProfileMock,
   signInWithProviderMock,
   useWebQueryMock,
 } = vi.hoisted(() => ({
@@ -18,6 +20,7 @@ const {
   sendOTPCodeMock: vi.fn(),
   loginWithOTPMock: vi.fn(),
   completeSignupProfileMock: vi.fn(),
+  applyPendingSignupProfileMock: vi.fn(),
   signInWithProviderMock: vi.fn(),
   useWebQueryMock: vi.fn(),
 }));
@@ -62,6 +65,7 @@ function renderSignupPage(options?: { isAuthenticated?: boolean; userEmail?: str
     sendOTPCode: sendOTPCodeMock,
     loginWithOTP: loginWithOTPMock,
     completeSignupProfile: completeSignupProfileMock,
+    applyPendingSignupProfile: applyPendingSignupProfileMock,
     signInWithProvider: signInWithProviderMock,
   });
 
@@ -96,11 +100,21 @@ describe("signup page", () => {
     sendOTPCodeMock.mockResolvedValue(undefined);
     loginWithOTPMock.mockResolvedValue(undefined);
     completeSignupProfileMock.mockResolvedValue(undefined);
+    // As AuthContext does: saves the details kept for this account, if any
+    applyPendingSignupProfileMock.mockImplementation(async (sessionEmail: string) => {
+      const profile = readPendingSignupProfile(sessionEmail);
+      if (profile) {
+        await completeSignupProfileMock(profile.name, profile.workspaceName);
+        clearPendingSignupProfile();
+      }
+    });
     signInWithProviderMock.mockResolvedValue(undefined);
+    localStorage.clear();
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("offers the e-mail code and three providers, and no password", () => {
@@ -295,6 +309,56 @@ describe("signup page", () => {
     await waitFor(() => {
       expect(completeSignupProfileMock).toHaveBeenCalledWith("New User", "New Workspace");
     });
+  });
+
+  it("keeps the details in the browser until they are saved, should the page be reloaded", async () => {
+    renderSignupPage();
+    fillDetails("Kept User", "Kept-User@example.com", "Kept Workspace");
+
+    fireEvent.click(screen.getByRole("button", { name: /^send verification code$/i }));
+    fireEvent.change(await screen.findByPlaceholderText("000000"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^verify & create account$/i }));
+
+    await waitFor(() => {
+      expect(loginWithOTPMock).toHaveBeenCalledWith("Kept-User@example.com", "123456");
+    });
+    expect(readPendingSignupProfile("kept-user@example.com")).toEqual({
+      email: "kept-user@example.com",
+      name: "Kept User",
+      workspaceName: "Kept Workspace",
+    });
+    expect(readPendingSignupProfile("someone-else@example.com")).toBeNull();
+  });
+
+  it("loads the app in full when the new session does not show up on the page (#64)", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, search: "", assign });
+    const view = renderSignupPage({ isAuthenticated: true, userEmail: "previous@example.com" });
+    fillDetails("Late User", "late-user@example.com", "Late Workspace");
+
+    fireEvent.click(screen.getByRole("button", { name: /^send verification code$/i }));
+    fireEvent.change(await screen.findByPlaceholderText("000000"), {
+      target: { value: "123456" },
+    });
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole("button", { name: /^verify & create account$/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(loginWithOTPMock).toHaveBeenCalledWith("late-user@example.com", "123456");
+    view.rerender(<SignupPage />);
+    expect(assign).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTH_REQUEST_TIMEOUT_MS + 10);
+    });
+
+    expect(assign).toHaveBeenCalledWith("/");
+    expect(completeSignupProfileMock).not.toHaveBeenCalled();
+    // The next page saves them once the new account is signed in (AuthContext)
+    expect(readPendingSignupProfile("late-user@example.com")).not.toBeNull();
   });
 
   describe("from an invitation (#380)", () => {

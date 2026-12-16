@@ -25,8 +25,10 @@ import {
   mapOtpVerifyError,
   getPostAuthPath,
   withAuthRequestTimeout,
+  AUTH_REQUEST_TIMEOUT_MS,
   type AuthUiError,
 } from "@/lib/authUi";
+import { normalizeSignupEmail, savePendingSignupProfile } from "@/lib/pendingSignupProfile";
 import { AlertCircle, Mail } from "lucide-react";
 import { readInvitationToken, useInvitationPreview } from "@/app/invite/useInvitationPreview";
 import { rememberPendingAuthMethod } from "@/lib/analytics";
@@ -113,10 +115,10 @@ function SignupLegalNotice(): React.JSX.Element {
 function SignupForm() {
   const router = useRouter();
   const auth = useAuthOptional();
-  const { sendOTPCode, loginWithOTP, completeSignupProfile, signInWithProvider } = auth ?? {
+  const { sendOTPCode, loginWithOTP, applyPendingSignupProfile, signInWithProvider } = auth ?? {
     sendOTPCode: async () => {},
     loginWithOTP: async () => {},
-    completeSignupProfile: async () => {},
+    applyPendingSignupProfile: async () => {},
     signInWithProvider: async () => {},
   };
   const [name, setName] = useState("");
@@ -131,13 +133,9 @@ function SignupForm() {
   const invitation = useInvitationPreview(invitationLink?.token ?? null);
   // The address the invitation was sent to: the account must use it to join.
   const invitedEmail = invitation?.email ?? (invitationLink?.email || null);
-  // Name and workspace name to save once the new session is active on the server.
-  const [pendingProfile, setPendingProfile] = useState<{
-    email: string;
-    name: string;
-    workspaceName: string;
-  } | null>(null);
-  const sessionEmail = auth?.user?.email?.trim().toLowerCase() ?? null;
+  // Address of the account just signed in with the code, until its session is active here.
+  const [awaitingSessionEmail, setAwaitingSessionEmail] = useState<string | null>(null);
+  const sessionEmail = auth?.user?.email ? normalizeSignupEmail(auth.user.email) : null;
 
   // Read once in the browser: the static page is rendered without a query string.
   useEffect(() => {
@@ -153,23 +151,29 @@ function SignupForm() {
   // The code sign-in resolves before the Convex client sends the new session token, so the
   // profile is saved only once the user query sees the new account's session. Checking the
   // e-mail, not just isAuthenticated, keeps an account already signed in on this browser
-  // from receiving the new account's profile.
+  // from receiving the new account's profile. Should the session not show up here in time,
+  // a full load picks it up from storage, and the profile is saved there (AuthContext).
   useEffect(() => {
-    if (!pendingProfile || sessionEmail !== pendingProfile.email) {
+    if (!awaitingSessionEmail) {
       return;
     }
-    const profile = pendingProfile;
-    setPendingProfile(null);
+    if (sessionEmail !== awaitingSessionEmail) {
+      const fallback = setTimeout(() => {
+        window.location.assign(getPostAuthPath());
+      }, AUTH_REQUEST_TIMEOUT_MS);
+      return () => clearTimeout(fallback);
+    }
+    setAwaitingSessionEmail(null);
     void (async () => {
       try {
-        await completeSignupProfile(profile.name, profile.workspaceName);
+        await applyPendingSignupProfile(sessionEmail);
         router.push(getPostAuthPath());
       } catch (err) {
         setError(mapOtpVerifyError(err));
         setIsLoading(false);
       }
     })();
-  }, [pendingProfile, sessionEmail, completeSignupProfile, router]);
+  }, [awaitingSessionEmail, sessionEmail, applyPendingSignupProfile, router]);
 
   const resetOtpState = () => {
     setEmailCodeStep("details");
@@ -238,15 +242,17 @@ function SignupForm() {
 
     setError(null);
     setIsLoading(true);
+    // Kept until saved on the new account, even if this page is reloaded or left meanwhile
+    savePendingSignupProfile({
+      email,
+      name,
+      // An invited account joins the inviting workspace: no workspace of its own to name
+      workspaceName: invitationLink ? "" : workspaceName,
+    });
     try {
       rememberPendingAuthMethod("email");
       await withAuthRequestTimeout(() => loginWithOTP(email, otpCode.trim()));
-      setPendingProfile({
-        email: email.trim().toLowerCase(),
-        name,
-        // An invited account joins the inviting workspace: no workspace of its own to name
-        workspaceName: invitationLink ? "" : workspaceName,
-      });
+      setAwaitingSessionEmail(normalizeSignupEmail(email));
     } catch (err) {
       setError(mapOtpVerifyError(err));
       setIsLoading(false);

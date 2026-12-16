@@ -141,6 +141,38 @@ test.describe("Authentication - Signup Flows", () => {
 
     await page.waitForURL((url) => !AUTH_ROUTE_RE.test(url.pathname), { timeout: 60000 });
   });
+
+  // #64: with an account already signed in on the browser, the page stayed on "Verifying..."
+  // and the name and workspace name typed in the form were never saved.
+  test("should sign up a second account from a signed-in browser and save its details", async ({
+    page,
+  }) => {
+    const stamp = Date.now();
+    const firstEmail = `e2e-auth-first-${stamp}@test.example.com`;
+    const secondEmail = `e2e-auth-second-${stamp}@test.example.com`;
+    const secondWorkspace = `Second Workspace ${stamp}`;
+
+    await openAuthPage(page, "/signup");
+    await page.getByLabel("Name", { exact: true }).fill("First User");
+    await page.getByLabel("Email", { exact: true }).fill(firstEmail);
+    await requestAndSubmitEmailCode(page, firstEmail);
+    await page.waitForURL((url) => !AUTH_ROUTE_RE.test(url.pathname), { timeout: 60000 });
+
+    await openAuthPage(page, "/signup");
+    await page.getByLabel("Name", { exact: true }).fill("Second User");
+    await page.getByLabel("Email", { exact: true }).fill(secondEmail);
+    await page.getByLabel(/workspace name/i).fill(secondWorkspace);
+    await requestAndSubmitEmailCode(page, secondEmail);
+
+    // Shorter than the page's fallback full load (15 s): the new session is picked up in place
+    await page.waitForURL((url) => !AUTH_ROUTE_RE.test(url.pathname), { timeout: 12000 });
+
+    await page.goto("/inbox");
+    await expect(page.getByTestId("workspace-selector-trigger")).toHaveAccessibleName(
+      new RegExp(secondWorkspace),
+      { timeout: 30000 }
+    );
+  });
 });
 
 test.describe("Authentication - Navigation", () => {
