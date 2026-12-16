@@ -1,10 +1,31 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Script from "next/script";
+import { Alert, AlertDescription, AlertTitle } from "@answel/ui";
+import { AlertTriangle } from "lucide-react";
+import type { Id } from "@answel/convex/dataModel";
 import { useAuthOptional } from "@/contexts/AuthContext";
+import { useWebQuery, webQueryRef } from "@/lib/convex/hooks";
 import { resolveWidgetDemoUser } from "./widgetDemoConfig";
+
+type OriginValidationResult = {
+  valid: boolean;
+  reason?: string;
+} | null;
+
+const VALIDATE_ORIGIN_QUERY_REF = webQueryRef<
+  { workspaceId: Id<"workspaces">; origin: string },
+  OriginValidationResult
+>("workspaces:validateOrigin");
+
+const WORKSPACE_ID_PATTERN = /^[a-z0-9]{32}$/;
+const NON_ORIGIN_FAILURE_REASONS = new Set([
+  "Workspace not found",
+  "Workspace subscription is inactive",
+]);
 
 /**
  * Widget Demo Page - Used for E2E testing of the widget
@@ -42,6 +63,22 @@ function WidgetDemoContent() {
     searchParams.get("workspaceId") ||
     testWorkspaceId ||
     activeWorkspace?._id;
+  const pageOrigin = typeof window !== "undefined" ? window.location.origin : "";
+  const isValidWorkspaceId = Boolean(workspaceId && WORKSPACE_ID_PATTERN.test(workspaceId));
+
+  const originValidation = useWebQuery(
+    VALIDATE_ORIGIN_QUERY_REF,
+    isValidWorkspaceId && pageOrigin
+      ? {
+          workspaceId: workspaceId as Id<"workspaces">,
+          origin: pageOrigin,
+        }
+      : "skip"
+  );
+
+  const isOriginBlocked =
+    originValidation?.valid === false &&
+    (!originValidation.reason || !NON_ORIGIN_FAILURE_REASONS.has(originValidation.reason));
 
   useEffect(() => {
     if (!widgetLoaded || !window.AnswelWidget || !workspaceId || !convexUrl) return;
@@ -131,6 +168,24 @@ function WidgetDemoContent() {
             </p>
           )}
         </div>
+
+        {isOriginBlocked && (
+          <Alert variant="warning" role="status" data-testid="origin-blocked-notice">
+            <AlertTriangle aria-hidden="true" />
+            <AlertTitle>Widget hidden on this origin</AlertTitle>
+            <AlertDescription className="text-foreground">
+              This workspace only allows its widget on its own sites. To preview it here, add{" "}
+              <code className="font-mono text-xs">{pageOrigin}</code> to{" "}
+              <Link
+                href="/settings#allowed-origins"
+                className="font-medium underline underline-offset-4"
+              >
+                Settings &gt; Security &gt; Allowed Origins
+              </Link>
+              .
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Tour Target Elements */}
         <section className="mb-12">
