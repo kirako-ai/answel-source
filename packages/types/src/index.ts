@@ -6,6 +6,7 @@ export * from "./homeConfig";
 export * from "./mentions";
 export * from "./messengerSettings";
 export * from "./routeMatching";
+export * from "./visitorPresence";
 export * from "./visitorReadableId";
 export * from "./widgetLanguage";
 export * from "./emailCampaignCopy";

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { VISITOR_ONLINE_THRESHOLD_MS, isVisitorOnline } from "@answel/types";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { getAuthenticatedUserFromSession } from "../auth";
@@ -25,8 +26,6 @@ export const deviceValidator = v.optional(
   })
 );
 
-const ONLINE_THRESHOLD_MS = 2 * 60 * 1000; // 2 minutes
-
 export const DIRECTORY_DEFAULT_LIMIT = 20;
 export const DIRECTORY_MAX_LIMIT = 50;
 export const DIRECTORY_MAX_SCAN_LIMIT = 500;
@@ -40,12 +39,7 @@ export const MERGE_HISTORY_SCAN_FACTOR = 15;
 export const MERGE_HISTORY_MIN_SCAN = 100;
 export const MERGE_HISTORY_MAX_SCAN = 2000;
 
-export function isVisitorOnline(lastSeenAt?: number): boolean {
-  if (!lastSeenAt) {
-    return false;
-  }
-  return Date.now() - lastSeenAt < ONLINE_THRESHOLD_MS;
-}
+export { VISITOR_ONLINE_THRESHOLD_MS, isVisitorOnline };
 
 export async function getDirectoryAccessStatus(
   ctx: QueryCtx,

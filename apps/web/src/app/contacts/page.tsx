@@ -30,6 +30,7 @@ import { formatVisitorEmailLabel, formatVisitorIdentityLabel } from "@/lib/visit
 import { SegmentsWorkspace } from "@/app/segments/SegmentsWorkspace";
 import { useSegmentsListConvex } from "@/app/segments/hooks/useSegmentsPageConvex";
 import { useVisitorsPageConvex } from "./hooks/useVisitorsConvex";
+import { resolveVisitorOnline, useLiveClock } from "./contactPresence";
 
 function CountPill({ count }: { count: number | undefined }): React.JSX.Element | null {
   if (count === undefined) return null;
@@ -89,13 +90,13 @@ function formatContactFullTimestamp(timestamp: number): string {
   return fullDateTime.format(timestamp);
 }
 
-function RelativeTime({ timestamp }: { timestamp: number }): React.JSX.Element {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const interval = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
-    return () => window.clearInterval(interval);
-  }, []);
+function RelativeTime({
+  timestamp,
+  now,
+}: {
+  timestamp: number;
+  now: number | null;
+}): React.JSX.Element {
   const full = formatContactFullTimestamp(timestamp);
   return (
     <time dateTime={new Date(timestamp).toISOString()} title={full} suppressHydrationWarning>
@@ -152,6 +153,7 @@ function PeopleTab(): React.JSX.Element {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [presenceFilter, setPresenceFilter] = useState<PresenceFilter>("all");
   const [offset, setOffset] = useState(0);
+  const now = useLiveClock();
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -315,68 +317,71 @@ function PeopleTab(): React.JSX.Element {
                 </tr>
               </thead>
               <tbody>
-                {visitors.map((visitor) => (
-                  <tr
-                    key={visitor._id}
-                    data-testid={`visitors-row-${visitor._id}`}
-                    className="group terminal-card-interactive"
-                  >
-                    <td className="max-w-[22rem]">
-                      <div className="flex items-center gap-2.5">
-                        <ContactMonogram
-                          name={visitor.name}
-                          email={visitor.email}
-                          online={visitor.isOnline}
-                        />
-                        <Link href={`/contacts/${visitor._id}`} className="min-w-0 flex-1">
-                          <span
-                            className="block truncate font-medium hover:underline"
-                            data-testid={`visitors-name-${visitor._id}`}
-                          >
-                            {formatVisitorIdentityLabel({
-                              visitorId: visitor._id,
-                              readableId: visitor.readableId,
-                              name: visitor.name,
-                              email: visitor.email,
-                            })}
-                          </span>
-                          <span
-                            className="block truncate text-xs text-muted-foreground"
-                            data-testid={`visitors-email-${visitor._id}`}
-                          >
-                            {formatVisitorEmailLabel({
-                              visitorId: visitor._id,
-                              readableId: visitor.readableId,
-                              email: visitor.email,
-                            })}
-                          </span>
-                        </Link>
-                        {visitor.email?.trim() ? (
-                          <CopyEmailButton email={visitor.email.trim()} />
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="font-mono text-xs text-muted-foreground">
-                      {visitor.externalUserId || "Unknown"}
-                    </td>
-                    <td>
-                      <Badge
-                        variant="status"
-                        dotColor={visitor.isOnline ? "open" : "neutral"}
-                        data-testid={`visitors-presence-${visitor._id}`}
-                      >
-                        {visitor.isOnline ? "Online" : "Offline"}
-                      </Badge>
-                    </td>
-                    <td className="text-right font-mono text-xs tabular-nums text-muted-foreground">
-                      {visitor.lastActiveAt ? (
-                        <RelativeTime timestamp={visitor.lastActiveAt} />
-                      ) : (
-                        "Unknown"
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {visitors.map((visitor) => {
+                  const isOnline = resolveVisitorOnline(visitor, now);
+                  return (
+                    <tr
+                      key={visitor._id}
+                      data-testid={`visitors-row-${visitor._id}`}
+                      className="group terminal-card-interactive"
+                    >
+                      <td className="max-w-[22rem]">
+                        <div className="flex items-center gap-2.5">
+                          <ContactMonogram
+                            name={visitor.name}
+                            email={visitor.email}
+                            online={isOnline}
+                          />
+                          <Link href={`/contacts/${visitor._id}`} className="min-w-0 flex-1">
+                            <span
+                              className="block truncate font-medium hover:underline"
+                              data-testid={`visitors-name-${visitor._id}`}
+                            >
+                              {formatVisitorIdentityLabel({
+                                visitorId: visitor._id,
+                                readableId: visitor.readableId,
+                                name: visitor.name,
+                                email: visitor.email,
+                              })}
+                            </span>
+                            <span
+                              className="block truncate text-xs text-muted-foreground"
+                              data-testid={`visitors-email-${visitor._id}`}
+                            >
+                              {formatVisitorEmailLabel({
+                                visitorId: visitor._id,
+                                readableId: visitor.readableId,
+                                email: visitor.email,
+                              })}
+                            </span>
+                          </Link>
+                          {visitor.email?.trim() ? (
+                            <CopyEmailButton email={visitor.email.trim()} />
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="font-mono text-xs text-muted-foreground">
+                        {visitor.externalUserId || "Unknown"}
+                      </td>
+                      <td>
+                        <Badge
+                          variant="status"
+                          dotColor={isOnline ? "open" : "neutral"}
+                          data-testid={`visitors-presence-${visitor._id}`}
+                        >
+                          {isOnline ? "Online" : "Offline"}
+                        </Badge>
+                      </td>
+                      <td className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                        {visitor.lastActiveAt ? (
+                          <RelativeTime timestamp={visitor.lastActiveAt} now={now} />
+                        ) : (
+                          "Unknown"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

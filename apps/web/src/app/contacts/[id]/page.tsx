@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { AppLayout, AppPageShell } from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -28,6 +27,11 @@ import {
   type ContactEmailSuppression,
 } from "../hooks/useVisitorsConvex";
 import { DuplicateContactsNotice } from "../DuplicateContactsNotice";
+import {
+  formatVisitorLocation,
+  resolveVisitorOnline,
+  useLiveClock,
+} from "../contactPresence";
 import { VisitorDataActions } from "./VisitorDataActions";
 
 const MINUTE_MS = 60_000;
@@ -60,13 +64,13 @@ function formatContactTimestamp(timestamp: number, now: number): string {
   return (sameYear ? shortDate : shortDateWithYear).format(timestamp);
 }
 
-function RelativeTime({ timestamp }: { timestamp: number }): React.JSX.Element {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const interval = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
-    return () => window.clearInterval(interval);
-  }, []);
+function RelativeTime({
+  timestamp,
+  now,
+}: {
+  timestamp: number;
+  now: number | null;
+}): React.JSX.Element {
   const full = fullDateTime.format(timestamp);
   return (
     <time dateTime={new Date(timestamp).toISOString()} title={full} suppressHydrationWarning>
@@ -130,6 +134,7 @@ function VisitorDetailContent(): React.JSX.Element | null {
   const visitorId = params.id as Id<"visitors">;
   const { detail } = useVisitorDetailConvex(activeWorkspace?._id, visitorId);
   const { duplicates, mergeVisitors } = useVisitorDuplicatesConvex(activeWorkspace?._id, visitorId);
+  const now = useLiveClock();
 
   if (!user || !activeWorkspace) {
     return null;
@@ -175,6 +180,8 @@ function VisitorDetailContent(): React.JSX.Element | null {
 
   const visitor = detail.visitor;
   const emailSuppression = detail.emailSuppression;
+  const isOnline = resolveVisitorOnline(visitor, now);
+  const locationLabel = formatVisitorLocation(visitor.location);
   // "data.export" and "data.delete" belong to owners and admins; the server checks them again
   const canManageData = activeWorkspace.role === "owner" || activeWorkspace.role === "admin";
   const customAttributes = Object.entries(visitor.customAttributes ?? {});
@@ -216,7 +223,7 @@ function VisitorDetailContent(): React.JSX.Element | null {
               className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 font-mono text-[11px] font-semibold uppercase text-primary ring-1 ring-primary/30"
             >
               {getPersonInitials({ name: visitor.name, email: visitor.email })}
-              {visitor.isOnline ? (
+              {isOnline ? (
                 <span className="glow-dot-open absolute -bottom-px -right-px ring-2 ring-background" />
               ) : null}
             </span>
@@ -227,10 +234,10 @@ function VisitorDetailContent(): React.JSX.Element | null {
         badge={
           <Badge
             variant="status"
-            dotColor={visitor.isOnline ? "open" : "neutral"}
+            dotColor={isOnline ? "open" : "neutral"}
             data-testid="visitor-detail-presence"
           >
-            {visitor.isOnline ? "Online" : "Offline"}
+            {isOnline ? "Online" : "Offline"}
           </Badge>
         }
         actions={
@@ -301,7 +308,7 @@ function VisitorDetailContent(): React.JSX.Element | null {
               {
                 label: "Last active",
                 value: visitor.lastActiveAt ? (
-                  <RelativeTime timestamp={visitor.lastActiveAt} />
+                  <RelativeTime timestamp={visitor.lastActiveAt} now={now} />
                 ) : (
                   "Unknown"
                 ),
@@ -314,10 +321,15 @@ function VisitorDetailContent(): React.JSX.Element | null {
           <h2 className="text-base font-medium">Context</h2>
           <MetaList
             items={[
-              {
-                label: "Location",
-                value: `${unknown(visitor.location?.city)}, ${unknown(visitor.location?.region)}, ${unknown(visitor.location?.country)}`,
-              },
+              ...(locationLabel
+                ? [
+                    {
+                      label: "Location",
+                      value: locationLabel,
+                      testId: "visitor-context-location",
+                    },
+                  ]
+                : []),
               {
                 label: "Device",
                 value: `${unknown(visitor.device?.deviceType)} / ${unknown(visitor.device?.os)} / ${unknown(visitor.device?.browser)}`,

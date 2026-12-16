@@ -20,6 +20,7 @@ type VisitorDirectoryRecord = {
   email?: string;
   externalUserId?: string;
   isOnline: boolean;
+  lastSeenAt?: number;
   lastActiveAt?: number;
 };
 
@@ -54,6 +55,7 @@ export type VisitorDirectoryDetailResult =
         email?: string;
         externalUserId?: string;
         sessionId?: string;
+        lastSeenAt?: number;
         lastActiveAt?: number;
         isOnline: boolean;
         referrer?: string;

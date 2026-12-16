@@ -1,6 +1,7 @@
 import React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { VISITOR_ONLINE_THRESHOLD_MS } from "@answel/types";
 import type { Id } from "@answel/convex/dataModel";
 import type {
   ContactEmailSuppression,
@@ -52,7 +53,12 @@ vi.mock("./VisitorDataActions", () => ({
 
 import VisitorDetailPage from "./page";
 
-function makeDetail(emailSuppression: ContactEmailSuppression | null): VisitorDirectoryDetailResult {
+type OkVisitor = Extract<VisitorDirectoryDetailResult, { status: "ok" }>["visitor"];
+
+function makeDetail(
+  emailSuppression: ContactEmailSuppression | null,
+  visitorOverrides: Partial<OkVisitor> = {}
+): VisitorDirectoryDetailResult {
   return {
     status: "ok",
     visitor: {
@@ -62,6 +68,7 @@ function makeDetail(emailSuppression: ContactEmailSuppression | null): VisitorDi
       sessionId: "session_1",
       isOnline: false,
       lastActiveAt: Date.UTC(2026, 11, 16, 10, 0),
+      ...visitorOverrides,
     },
     emailSuppression,
     resourceAccess: { conversations: true, tickets: true },
@@ -112,5 +119,87 @@ describe("VisitorDetailPage email suppression status (#451)", () => {
 
     expect(screen.getByTestId("visitor-profile-email")).toHaveTextContent("alice@example.com");
     expect(screen.queryByTestId("visitor-profile-email-status")).not.toBeInTheDocument();
+  });
+});
+
+describe("VisitorDetailPage location and presence", () => {
+  beforeEach(() => {
+    detailState.detail = undefined;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("hides the location row when no location data is known", () => {
+    detailState.detail = makeDetail(null, { location: {} });
+
+    render(<VisitorDetailPage />);
+
+    expect(screen.queryByTestId("visitor-context-location")).not.toBeInTheDocument();
+    expect(screen.getByTestId("visitor-context-panel")).not.toHaveTextContent(/Location/i);
+  });
+
+  it("shows only the known location parts without Unknown placeholders", () => {
+    detailState.detail = makeDetail(null, {
+      location: { city: "Paris", region: "   ", country: "France" },
+    });
+
+    render(<VisitorDetailPage />);
+
+    expect(screen.getByTestId("visitor-context-location")).toHaveTextContent("Paris, France");
+  });
+
+  it("marks a visitor offline when lastSeenAt is older than the presence threshold even if server isOnline is stale", () => {
+    vi.useFakeTimers();
+    const now = Date.UTC(2026, 11, 16, 15, 0);
+    vi.setSystemTime(now);
+
+    detailState.detail = makeDetail(null, {
+      isOnline: true,
+      lastSeenAt: now - VISITOR_ONLINE_THRESHOLD_MS - 1_000,
+      lastActiveAt: now - VISITOR_ONLINE_THRESHOLD_MS - 1_000,
+    });
+
+    render(<VisitorDetailPage />);
+
+    expect(screen.getByTestId("visitor-detail-presence")).toHaveTextContent("Offline");
+  });
+
+  it("marks a visitor online only while lastSeenAt is within the presence threshold and flips offline once it expires", () => {
+    vi.useFakeTimers();
+    const now = Date.UTC(2026, 11, 16, 15, 0);
+    vi.setSystemTime(now);
+
+    detailState.detail = makeDetail(null, {
+      isOnline: true,
+      lastSeenAt: now - 30_000,
+      lastActiveAt: now - 30_000,
+    });
+
+    render(<VisitorDetailPage />);
+    expect(screen.getByTestId("visitor-detail-presence")).toHaveTextContent("Online");
+
+    act(() => {
+      vi.advanceTimersByTime(VISITOR_ONLINE_THRESHOLD_MS);
+    });
+
+    expect(screen.getByTestId("visitor-detail-presence")).toHaveTextContent("Offline");
+  });
+
+  it("marks a visitor without lastSeenAt offline even when created recently", () => {
+    vi.useFakeTimers();
+    const now = Date.UTC(2026, 11, 16, 15, 0);
+    vi.setSystemTime(now);
+
+    detailState.detail = makeDetail(null, {
+      isOnline: true,
+      lastSeenAt: undefined,
+      lastActiveAt: now - 10_000,
+    });
+
+    render(<VisitorDetailPage />);
+
+    expect(screen.getByTestId("visitor-detail-presence")).toHaveTextContent("Offline");
   });
 });
