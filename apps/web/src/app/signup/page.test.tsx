@@ -114,6 +114,35 @@ describe("signup page", () => {
     expect(screen.queryByText(/password/i)).not.toBeInTheDocument();
   });
 
+  it("shows Terms of Service and Privacy Policy links opening in a new tab on signup and code verification", async () => {
+    renderSignupPage();
+
+    const assertLegalLinks = () => {
+      const termsLink = screen.getByRole("link", { name: "Terms of Service" });
+      expect(termsLink).toHaveAttribute("href", "https://answel.com/terms");
+      expect(termsLink).toHaveAttribute("target", "_blank");
+      expect(termsLink).toHaveAttribute("rel", "noopener noreferrer");
+
+      const privacyLink = screen.getByRole("link", { name: "Privacy Policy" });
+      expect(privacyLink).toHaveAttribute("href", "https://answel.com/privacy");
+      expect(privacyLink).toHaveAttribute("target", "_blank");
+      expect(privacyLink).toHaveAttribute("rel", "noopener noreferrer");
+    };
+
+    assertLegalLinks();
+
+    fillDetails("OTP User", "otp-user@example.com");
+    fireEvent.click(screen.getByRole("button", { name: /^send verification code$/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /^verify & create account$/i })
+      ).toBeInTheDocument();
+    });
+
+    assertLegalLinks();
+  });
+
   it.each([
     ["google", /continue with google/i],
     ["github", /continue with github/i],

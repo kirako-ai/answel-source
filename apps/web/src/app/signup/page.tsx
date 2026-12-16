@@ -35,6 +35,8 @@ import { AppCookieSettingsLink } from "@/components/ConsentBanner";
 type EmailCodeStep = "details" | "code";
 
 const INVITE_ACCEPT_PATH = "/invite/accept";
+const TERMS_OF_SERVICE_URL = "https://answel.com/terms";
+const PRIVACY_POLICY_URL = "https://answel.com/privacy";
 
 type InvitationLink = {
   /** The secret of the e-mail link, which alone may reveal the inviting workspace (#380). */
@@ -79,6 +81,32 @@ function AuthError({ message }: { message: string }): React.JSX.Element {
       <AlertCircle />
       <AlertDescription className="text-foreground">{message}</AlertDescription>
     </Alert>
+  );
+}
+
+function SignupLegalNotice(): React.JSX.Element {
+  return (
+    <p className="text-center text-xs leading-relaxed text-muted-foreground">
+      By continuing, you agree to the{" "}
+      <a
+        href={TERMS_OF_SERVICE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-4 transition-colors hover:text-foreground"
+      >
+        Terms of Service
+      </a>{" "}
+      and{" "}
+      <a
+        href={PRIVACY_POLICY_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-4 transition-colors hover:text-foreground"
+      >
+        Privacy Policy
+      </a>
+      .
+    </p>
   );
 }
 
@@ -283,6 +311,8 @@ function SignupForm() {
               {isLoading ? "Verifying..." : "Verify & Create Account"}
             </Button>
 
+            <SignupLegalNotice />
+
             <div className="flex gap-2">
               <Button
                 type="button"
@@ -437,6 +467,8 @@ function SignupForm() {
             {isLoading ? "Sending..." : "Send verification code"}
           </Button>
         </form>
+
+        <SignupLegalNotice />
 
         <div className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
