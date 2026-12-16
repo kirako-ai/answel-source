@@ -228,3 +228,22 @@ export const listMentionedForCurrentUser = authQuery({
     return { conversations: enriched, nextCursor: null };
   },
 });
+
+/**
+ * Full-text search in internal notes for a workspace (#447).
+ * Kept in this member-only module; caller must already have checked `conversations.read`.
+ */
+export async function searchWorkspaceNotes(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">,
+  searchText: string,
+  limit: number
+): Promise<Doc<"conversationNotes">[]> {
+  const hits = await ctx.db
+    .query("conversationNotes")
+    .withSearchIndex("search_content", (q) =>
+      q.search("content", searchText).eq("workspaceId", workspaceId)
+    )
+    .take(limit);
+  return hits.filter((note) => note.workspaceId === workspaceId);
+}

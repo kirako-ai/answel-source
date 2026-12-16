@@ -4,15 +4,17 @@ import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { getAuthenticatedUserFromSession } from "./auth";
 import { hasPermission } from "./permissions";
+import { searchWorkspaceNotes } from "./conversationNotes";
 import { enrichInboxConversations } from "./lib/inboxConversations";
 
 /**
- * Inbox search (#185): full-text search in message content and in contacts (name, e-mail),
+ * Inbox search (#185, #447): full-text search in message content, message translations,
+ * internal notes (for members with `conversations.read`) and contacts (name, e-mail),
  * combined with filters on the conversation (status, assignee, channel, tag, date of the last
- * message). Results come one per conversation, with an excerpt of the best matching message.
+ * message). Results come one per conversation, with an excerpt of the best matching item.
  *
  * Order: conversations whose contact matches come first (most recent first), then those whose
- * messages match, in the relevance order of the search index.
+ * messages, translations or internal notes match, in the relevance order of the search indexes.
  */
 
 const DEFAULT_LIMIT = 50;
@@ -20,6 +22,8 @@ const MAX_LIMIT = 100;
 const MAX_TEXT_LENGTH = 200;
 // Bounded reads: messages are read with their content, which can be a long e-mail
 const MESSAGE_HITS = 150;
+const TRANSLATION_HITS = 150;
+const NOTE_HITS = 150;
 const VISITOR_HITS = 20;
 const CONVERSATIONS_PER_VISITOR = 10;
 // Without text, the filters scan at most this many conversations, most recent first
@@ -36,12 +40,20 @@ type SearchFilters = {
   lastMessageTo?: number;
 };
 
-export type InboxSearchMatch = {
-  messageId: Id<"messages">;
-  snippet: string;
-  senderType: Doc<"messages">["senderType"];
-  createdAt: number;
-};
+export type InboxSearchMatch =
+  | {
+      kind: "message";
+      messageId: Id<"messages">;
+      snippet: string;
+      senderType: Doc<"messages">["senderType"];
+      createdAt: number;
+    }
+  | {
+      kind: "note";
+      noteId: Id<"conversationNotes">;
+      snippet: string;
+      createdAt: number;
+    };
 
 function lastActivity(conversation: Doc<"conversations">): number {
   return conversation.lastMessageAt ?? conversation.createdAt;
@@ -265,24 +277,87 @@ export async function searchInbox(
   }
 
   const searchText = terms.join(" ");
-  const [messageHits, visitorIds] = await Promise.all([
+  const [messageHits, translationHits, noteHits, visitorIds] = await Promise.all([
     ctx.db
       .query("messages")
       .withSearchIndex("search_content", (q) =>
         q.search("content", searchText).eq("workspaceId", workspaceId)
       )
       .take(MESSAGE_HITS),
+    ctx.db
+      .query("messageTranslations")
+      .withSearchIndex("search_text", (q) =>
+        q.search("text", searchText).eq("workspaceId", workspaceId)
+      )
+      .take(TRANSLATION_HITS),
+    searchWorkspaceNotes(ctx, workspaceId, searchText, NOTE_HITS),
     searchVisitors(ctx, workspaceId, searchText),
   ]);
 
-  // The best matching message of each conversation, in relevance order
-  const bestMessageByConversation = new Map<string, Doc<"messages">>();
+  // Best matching message, translation or internal note per conversation, in relevance order
+  const bestMatchByConversation = new Map<string, InboxSearchMatch>();
   for (const message of messageHits) {
     if (message.workspaceId !== workspaceId) {
       continue;
     }
-    if (!bestMessageByConversation.has(message.conversationId)) {
-      bestMessageByConversation.set(message.conversationId, message);
+    if (!bestMatchByConversation.has(message.conversationId)) {
+      bestMatchByConversation.set(message.conversationId, {
+        kind: "message",
+        messageId: message._id,
+        snippet: buildSearchSnippet(message.content, terms),
+        senderType: message.senderType,
+        createdAt: message.createdAt,
+      });
+    }
+  }
+
+  const winningTranslationHits: Doc<"messageTranslations">[] = [];
+  const seenTranslationConversations = new Set<string>();
+  for (const translationHit of translationHits) {
+    if (translationHit.workspaceId !== workspaceId) {
+      continue;
+    }
+    if (
+      bestMatchByConversation.has(translationHit.conversationId) ||
+      seenTranslationConversations.has(translationHit.conversationId)
+    ) {
+      continue;
+    }
+    seenTranslationConversations.add(translationHit.conversationId);
+    winningTranslationHits.push(translationHit);
+  }
+
+  if (winningTranslationHits.length > 0) {
+    const translatedMessages = await Promise.all(
+      winningTranslationHits.map((hit) => ctx.db.get(hit.messageId))
+    );
+    for (let i = 0; i < winningTranslationHits.length; i += 1) {
+      const hit = winningTranslationHits[i];
+      const message = translatedMessages[i];
+      if (!message || (message.workspaceId && message.workspaceId !== workspaceId)) {
+        continue;
+      }
+      bestMatchByConversation.set(hit.conversationId, {
+        kind: "message",
+        messageId: message._id,
+        snippet: buildSearchSnippet(hit.text, terms),
+        senderType: message.senderType,
+        createdAt: message.createdAt,
+      });
+    }
+  }
+
+  for (const note of noteHits) {
+    if (note.workspaceId !== workspaceId) {
+      continue;
+    }
+    if (!bestMatchByConversation.has(note.conversationId)) {
+      bestMatchByConversation.set(note.conversationId, {
+        kind: "note",
+        noteId: note._id,
+        snippet: buildSearchSnippet(note.content, terms),
+        createdAt: note.createdAt,
+      });
     }
   }
 
@@ -301,9 +376,9 @@ export async function searchInbox(
     .sort((left, right) => lastActivity(right) - lastActivity(left));
   const contactConversationIds = new Set<string>(contactConversations.map((c) => c._id));
 
-  const messageConversations = (
+  const matchedConversations = (
     await Promise.all(
-      [...bestMessageByConversation.keys()]
+      [...bestMatchByConversation.keys()]
         .filter((id) => !contactConversationIds.has(id))
         .map((id) => ctx.db.get(id as Id<"conversations">))
     )
@@ -312,28 +387,21 @@ export async function searchInbox(
       conversation !== null && matchesFilters(conversation, workspaceId, filters)
   );
 
-  const ordered = [...contactConversations, ...messageConversations];
+  const ordered = [...contactConversations, ...matchedConversations];
   const page = ordered.slice(0, limit);
   const enriched = await enrichInboxConversations(ctx, page);
 
   return {
-    conversations: enriched.map((conversation) => {
-      const message = bestMessageByConversation.get(conversation._id);
-      const match: InboxSearchMatch | null = message
-        ? {
-            messageId: message._id,
-            snippet: buildSearchSnippet(message.content, terms),
-            senderType: message.senderType,
-            createdAt: message.createdAt,
-          }
-        : null;
-      return {
-        ...conversation,
-        match,
-        matchedContact: contactConversationIds.has(conversation._id),
-      };
-    }),
+    conversations: enriched.map((conversation) => ({
+      ...conversation,
+      match: bestMatchByConversation.get(conversation._id) ?? null,
+      matchedContact: contactConversationIds.has(conversation._id),
+    })),
     terms,
-    truncated: ordered.length > limit || messageHits.length >= MESSAGE_HITS,
+    truncated:
+      ordered.length > limit ||
+      messageHits.length >= MESSAGE_HITS ||
+      translationHits.length >= TRANSLATION_HITS ||
+      noteHits.length >= NOTE_HITS,
   };
 }

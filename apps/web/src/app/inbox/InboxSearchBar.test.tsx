@@ -208,4 +208,25 @@ describe("search results in the conversation list", () => {
       "No conversations match"
     );
   });
+
+  it("labels snippets that matched an internal note", () => {
+    renderResults([
+      {
+        _id: "conv_note" as Id<"conversations">,
+        createdAt: 1,
+        status: "open",
+        visitor: { name: "Alex" },
+        matchedContact: false,
+        match: {
+          kind: "note",
+          noteId: "note_1" as Id<"conversationNotes">,
+          snippet: "Escalate Jane's account",
+          createdAt: 1,
+        },
+      },
+    ]);
+    const snippet = screen.getByTestId("conversation-search-snippet-conv_note");
+    expect(snippet.textContent).toBe("Note:Escalate Jane's account");
+    expect(snippet.querySelector("mark")?.textContent).toBe("Jane");
+  });
 });

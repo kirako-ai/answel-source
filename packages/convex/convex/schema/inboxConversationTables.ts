@@ -193,4 +193,21 @@ export const inboxConversationTables = {
       searchField: "content",
       filterFields: ["workspaceId"],
     }),
+
+  // Search index of translated message texts (#447). Kept in its own table so only translated
+  // messages are indexed and every row carries a string `text`.
+  messageTranslations: defineTable({
+    workspaceId: v.id("workspaces"),
+    conversationId: v.id("conversations"),
+    messageId: v.id("messages"),
+    text: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_message", ["messageId"])
+    .index("by_conversation", ["conversationId"])
+    .index("by_workspace", ["workspaceId"])
+    .searchIndex("search_text", {
+      searchField: "text",
+      filterFields: ["workspaceId"],
+    }),
 };

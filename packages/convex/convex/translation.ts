@@ -122,6 +122,43 @@ async function loadTranslatable(
   return null;
 }
 
+/** Keeps the searchable index of translated message texts in sync (#447). */
+export async function upsertMessageTranslationIndex(
+  ctx: MutationCtx,
+  entry: {
+    workspaceId: Id<"workspaces">;
+    conversationId: Id<"conversations">;
+    messageId: Id<"messages">;
+    text: string;
+    createdAt: number;
+  }
+): Promise<void> {
+  const text = entry.text.trim();
+  if (!text) {
+    return;
+  }
+  const existing = await ctx.db
+    .query("messageTranslations")
+    .withIndex("by_message", (q) => q.eq("messageId", entry.messageId))
+    .first();
+  if (existing) {
+    if (existing.text !== text || existing.workspaceId !== entry.workspaceId) {
+      await ctx.db.patch(existing._id, {
+        text,
+        workspaceId: entry.workspaceId,
+      });
+    }
+    return;
+  }
+  await ctx.db.insert("messageTranslations", {
+    workspaceId: entry.workspaceId,
+    conversationId: entry.conversationId,
+    messageId: entry.messageId,
+    text,
+    createdAt: entry.createdAt,
+  });
+}
+
 async function patchTranslation(
   ctx: MutationCtx,
   item: TranslatableRecord,
@@ -129,6 +166,15 @@ async function patchTranslation(
 ): Promise<void> {
   if (item.kind === "message") {
     await ctx.db.patch(item.record._id, fields);
+    if (fields.translation?.text) {
+      await upsertMessageTranslationIndex(ctx, {
+        workspaceId: item.workspaceId,
+        conversationId: item.conversation._id,
+        messageId: item.record._id,
+        text: fields.translation.text,
+        createdAt: item.record.createdAt,
+      });
+    }
   } else {
     await ctx.db.patch(item.record._id, fields);
   }
@@ -399,6 +445,92 @@ async function announceSentReply(
  * Send a held team reply: with its translation when one came back, as written otherwise
  * (marked failed so the inbox can say so). Runs once; later calls find nothing pending.
  */
+const BACKFILL_TRANSLATION_SEARCH_INDEX_REF = makeFunctionReference<
+  "mutation",
+  { cursor?: string | null; batchSize?: number },
+  { status: "complete" | "in_progress"; processed: number; indexed: number }
+>("translation:backfillTranslationSearchIndex") as unknown as FunctionReference<
+  "mutation",
+  "internal",
+  { cursor?: string | null; batchSize?: number },
+  { status: "complete" | "in_progress"; processed: number; indexed: number }
+>;
+
+const BACKFILL_TRANSLATION_BATCH_SIZE = 200;
+
+/**
+ * Backfills `messageTranslations` for messages translated before #447.
+ * Run with: npx convex run translation:backfillTranslationSearchIndex
+ */
+export const backfillTranslationSearchIndex = internalMutation({
+  args: {
+    cursor: v.optional(v.union(v.string(), v.null())),
+    batchSize: v.optional(v.number()),
+  },
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ status: "complete" | "in_progress"; processed: number; indexed: number }> => {
+    const batchSize = Math.min(Math.max(args.batchSize ?? BACKFILL_TRANSLATION_BATCH_SIZE, 1), 500);
+    const page = await ctx.db
+      .query("messages")
+      .paginate({ cursor: args.cursor ?? null, numItems: batchSize });
+
+    const workspaceByConversation = new Map<Id<"conversations">, Id<"workspaces"> | null>();
+    let indexed = 0;
+
+    for (const message of page.page) {
+      const translatedText = message.translation?.text?.trim();
+      if (!translatedText) {
+        continue;
+      }
+      let workspaceId: Id<"workspaces"> | null | undefined = message.workspaceId;
+      if (!workspaceId) {
+        workspaceId = workspaceByConversation.get(message.conversationId);
+        if (workspaceId === undefined) {
+          const conversation = await ctx.db.get(message.conversationId);
+          workspaceId = conversation?.workspaceId ?? null;
+          workspaceByConversation.set(message.conversationId, workspaceId);
+        }
+      }
+      if (!workspaceId) {
+        continue;
+      }
+      const existing = await ctx.db
+        .query("messageTranslations")
+        .withIndex("by_message", (q) => q.eq("messageId", message._id))
+        .first();
+      if (!existing) {
+        await ctx.db.insert("messageTranslations", {
+          workspaceId,
+          conversationId: message.conversationId,
+          messageId: message._id,
+          text: translatedText,
+          createdAt: message.createdAt,
+        });
+        indexed += 1;
+      } else if (existing.text !== translatedText || existing.workspaceId !== workspaceId) {
+        await ctx.db.patch(existing._id, { text: translatedText, workspaceId });
+        indexed += 1;
+      }
+    }
+
+    if (!page.isDone) {
+      const runAfter = getShallowRunAfter(ctx);
+      await runAfter(0, BACKFILL_TRANSLATION_SEARCH_INDEX_REF, {
+        cursor: page.continueCursor,
+        batchSize,
+      });
+    }
+
+    return {
+      status: page.isDone ? "complete" : "in_progress",
+      processed: page.page.length,
+      indexed,
+    };
+  },
+});
+
 export const completeOutgoing = internalMutation({
   args: {
     ...translationTargetArgs,
@@ -429,6 +561,13 @@ export const completeOutgoing = internalMutation({
           targetLanguage: args.sourceLanguage!,
         },
         translationStatus: undefined,
+      });
+      await upsertMessageTranslationIndex(ctx, {
+        workspaceId: item.workspaceId,
+        conversationId: item.conversation._id,
+        messageId: item.record._id,
+        text: item.record.content,
+        createdAt: item.record.createdAt,
       });
     } else if (translated) {
       await patchTranslation(ctx, item, {

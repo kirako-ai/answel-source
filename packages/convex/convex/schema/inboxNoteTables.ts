@@ -14,5 +14,11 @@ export const inboxNoteTables = {
     // The text keeps a readable "@Name"; this list is what notifies and highlights them.
     mentionedUserIds: v.optional(v.array(v.id("users"))),
     createdAt: v.number(),
-  }).index("by_conversation", ["conversationId"]),
+  })
+    .index("by_conversation", ["conversationId"])
+    // Inbox search in internal notes (#447): queried only from member-only modules
+    .searchIndex("search_content", {
+      searchField: "content",
+      filterFields: ["workspaceId"],
+    }),
 };

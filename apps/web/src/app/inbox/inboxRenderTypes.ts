@@ -58,11 +58,13 @@ export interface InboxConversation {
   matchedContact?: boolean;
 }
 
-// The message of a conversation that matches an inbox search (#185)
+// The message, translation or internal note of a conversation that matches an inbox search (#185, #447)
 export interface InboxSearchMatch {
-  messageId: Id<"messages">;
+  kind?: "message" | "note";
+  messageId?: Id<"messages">;
+  noteId?: Id<"conversationNotes">;
   snippet: string;
-  senderType: "user" | "visitor" | "agent" | "bot";
+  senderType?: "user" | "visitor" | "agent" | "bot";
   createdAt: number;
 }
 

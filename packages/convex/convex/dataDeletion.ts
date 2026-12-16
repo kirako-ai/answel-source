@@ -114,6 +114,13 @@ async function deleteAttachments(
 }
 
 const cleanupMessage: ChildCleanup<"messages"> = async (ctx, message, budget) => {
+  const translationsDone = await drain(ctx, budget, (n) =>
+    ctx.db
+      .query("messageTranslations")
+      .withIndex("by_message", (q) => q.eq("messageId", message._id))
+      .take(n)
+  );
+  if (!translationsDone) return false;
   const attachmentsDone = await deleteAttachments(ctx, budget, (n) =>
     ctx.db
       .query("supportAttachments")
@@ -166,6 +173,12 @@ const cleanupConversation: ChildCleanup<"conversations"> = async (ctx, conversat
           )
           .take(n),
       (message) => cleanupMessage(ctx, message, budget)
+    )) &&
+    (await drain(ctx, budget, (n) =>
+      ctx.db
+        .query("messageTranslations")
+        .withIndex("by_conversation", (q) => q.eq("conversationId", conversation._id))
+        .take(n)
     )) &&
     (await drain(ctx, budget, (n) =>
       ctx.db

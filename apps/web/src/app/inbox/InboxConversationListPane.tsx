@@ -333,6 +333,11 @@ export function InboxConversationListPane({
                         className="text-sm text-muted-foreground mt-1 line-clamp-2"
                         data-testid={`conversation-search-snippet-${conversation._id}`}
                       >
+                        {conversation.match.kind === "note" && (
+                          <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.04em] text-status-snoozed">
+                            Note:
+                          </span>
+                        )}
                         <HighlightedText
                           text={stripMarkdown(conversation.match.snippet)}
                           terms={searchTerms}

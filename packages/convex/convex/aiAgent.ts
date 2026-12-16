@@ -36,7 +36,11 @@ import {
   toWidgetLanguage,
   type WidgetLanguage,
 } from "@answel/types";
-import { getOutgoingTranslation, scheduleOutgoingTranslation } from "./translation";
+import {
+  getOutgoingTranslation,
+  scheduleOutgoingTranslation,
+  upsertMessageTranslationIndex,
+} from "./translation";
 
 const knowledgeSourceValidator = v.union(
   v.literal("articles"),
@@ -874,6 +878,15 @@ export const handoffToHuman = mutation({
       ...(translation ? { translationStatus: "pending" as const } : {}),
       createdAt: now,
     });
+    if (defaultHandoffTranslation) {
+      await upsertMessageTranslationIndex(ctx, {
+        workspaceId: conversation.workspaceId,
+        conversationId: args.conversationId,
+        messageId,
+        text: defaultHandoffTranslation.text,
+        createdAt: now,
+      });
+    }
 
     // Update conversation to ensure it's open and visible to agents
     await ctx.db.patch(args.conversationId, {

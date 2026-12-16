@@ -29,7 +29,8 @@ type Member = { userId: Id<"users">; sessionId: Id<"authSessions"> };
 async function addMember(
   workspaceId: Id<"workspaces">,
   email: string,
-  role: "admin" | "agent" | "viewer"
+  role: "admin" | "agent" | "viewer",
+  permissions?: string[]
 ): Promise<Member> {
   return await t.run(async (ctx) => {
     const now = Date.now();
@@ -39,7 +40,13 @@ async function addMember(
       role: role === "admin" ? "admin" : "agent",
       createdAt: now,
     });
-    await ctx.db.insert("workspaceMembers", { userId, workspaceId, role, createdAt: now });
+    await ctx.db.insert("workspaceMembers", {
+      userId,
+      workspaceId,
+      role,
+      ...(permissions ? { permissions } : {}),
+      createdAt: now,
+    });
     const sessionId = await ctx.db.insert("authSessions", {
       userId,
       expirationTime: now + 3_600_000,
@@ -332,5 +339,123 @@ describe("inboxSearch.search", () => {
     await t.mutation(internal.migrations.backfillMessageWorkspaceId.migrate, {});
     const after = await search(s.alice, { workspaceId: s.workspaceId, text: "legacy" });
     expect(after.conversations.map((c) => c._id)).toEqual([legacy]);
+  });
+
+  it("finds conversations by a word present only in a message translation (#447)", async () => {
+    const s = await seed();
+    const visitor = await addVisitor(s.workspaceId);
+    const conversationId = await addConversation(s.workspaceId, visitor, {
+      messages: ["Bonjour, ma facture comporte une erreur"],
+    });
+    const messageId = await t.run(async (ctx) => {
+      const msg = await ctx.db
+        .query("messages")
+        .withIndex("by_conversation", (q) => q.eq("conversationId", conversationId))
+        .first();
+      return msg!._id;
+    });
+
+    await t.mutation(internal.translation.applyIncoming, {
+      messageId,
+      teamLanguage: "en",
+      detectedLanguage: "fr",
+      translatedText: "Hello, my invoice contains a discrepancy",
+      usage: { inputTokens: 20, outputTokens: 10 },
+    });
+
+    const result = await search(s.alice, {
+      workspaceId: s.workspaceId,
+      text: "discrepancy",
+    });
+
+    expect(result.conversations.map((c) => c._id)).toEqual([conversationId]);
+    expect(result.conversations[0]?.match).toMatchObject({
+      kind: "message",
+      messageId,
+    });
+    expect(result.conversations[0]?.match?.snippet.toLowerCase()).toContain("discrepancy");
+  });
+
+  it("finds pre-existing translated messages once the translation backfill has run (#447)", async () => {
+    const s = await seed();
+    const visitor = await addVisitor(s.workspaceId);
+    const conversationId = await addConversation(s.workspaceId, visitor, {
+      messages: ["Ich habe eine Frage"],
+    });
+    await t.run(async (ctx) => {
+      const msg = await ctx.db
+        .query("messages")
+        .withIndex("by_conversation", (q) => q.eq("conversationId", conversationId))
+        .first();
+      await ctx.db.patch(msg!._id, {
+        translation: {
+          text: "I have a reimbursement inquiry",
+          sourceLanguage: "de",
+          targetLanguage: "en",
+        },
+      });
+    });
+
+    const before = await search(s.alice, { workspaceId: s.workspaceId, text: "reimbursement" });
+    expect(before.conversations).toEqual([]);
+
+    await t.mutation(internal.translation.backfillTranslationSearchIndex, {});
+
+    const after = await search(s.alice, { workspaceId: s.workspaceId, text: "reimbursement" });
+    expect(after.conversations.map((c) => c._id)).toEqual([conversationId]);
+    expect(after.conversations[0]?.match?.snippet.toLowerCase()).toContain("reimbursement");
+  });
+
+  it("finds conversations by a word present only in an internal note, for authorized members only (#447)", async () => {
+    const s = await seed();
+    const visitor = await addVisitor(s.workspaceId);
+    const otherVisitor = await addVisitor(s.otherWorkspaceId);
+    const conversationId = await addConversation(s.workspaceId, visitor, {
+      messages: ["Just saying hello"],
+    });
+    const otherConversationId = await addConversation(s.otherWorkspaceId, otherVisitor, {
+      messages: ["Hello from other workspace"],
+    });
+
+    const noteId = await as(s.alice).mutation(api.conversationNotes.add, {
+      conversationId,
+      content: "Escalate this zebra-code account to finance",
+    });
+    await as(s.mallory).mutation(api.conversationNotes.add, {
+      conversationId: otherConversationId,
+      content: "Other workspace zebra-code note",
+    });
+
+    // Admin and viewer both hold conversations.read and can see notes
+    const asAdmin = await search(s.alice, { workspaceId: s.workspaceId, text: "zebra-code" });
+    expect(asAdmin.conversations.map((c) => c._id)).toEqual([conversationId]);
+    expect(asAdmin.conversations[0]?.match).toMatchObject({
+      kind: "note",
+      noteId,
+    });
+    expect(asAdmin.conversations[0]?.match?.snippet.toLowerCase()).toContain("zebra-code");
+
+    const asViewer = await search(s.vera, { workspaceId: s.workspaceId, text: "zebra-code" });
+    expect(asViewer.conversations.map((c) => c._id)).toEqual([conversationId]);
+
+    // A member whose custom permissions omit conversations.read gets nothing
+    const restricted = await addMember(s.workspaceId, "restricted@example.com", "viewer", [
+      "articles.read",
+    ]);
+    const asRestricted = await search(restricted, {
+      workspaceId: s.workspaceId,
+      text: "zebra-code",
+    });
+    expect(asRestricted.conversations).toEqual([]);
+
+    // Unauthenticated callers and members of other workspaces cannot read notes via search
+    const anonymous = await t.query(api.inboxSearch.search, {
+      workspaceId: s.workspaceId,
+      text: "zebra-code",
+    });
+    expect(anonymous.conversations).toEqual([]);
+
+    const outsider = await search(s.mallory, { workspaceId: s.workspaceId, text: "zebra-code" });
+    expect(outsider.conversations).toEqual([]);
   });
 });

@@ -241,6 +241,8 @@ describe("visitor-side code never reads internal notes", () => {
   const ALLOWED = new Set([
     "conversationNotes.ts",
     "dataDeletion.ts",
+    // Member-only inbox search (#447): requires conversations.read; never reachable by visitors
+    "inboxSearch.ts",
     "privacy.ts",
     // Public API (#33): a workspace's secret key, for its team; the widget never reaches it
     "publicApi/routes/conversations.ts",

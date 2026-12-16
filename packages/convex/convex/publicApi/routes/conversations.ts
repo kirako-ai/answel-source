@@ -200,23 +200,40 @@ export const conversationRoutes = [
       const found = result.conversations as Array<
         Doc<"conversations"> & {
           matchedContact: boolean;
-          match: { messageId: Id<"messages">; snippet: string; createdAt: number } | null;
+          match:
+            | {
+                kind: "message";
+                messageId: Id<"messages">;
+                snippet: string;
+                createdAt: number;
+              }
+            | {
+                kind: "note";
+                noteId: Id<"conversationNotes">;
+                snippet: string;
+                createdAt: number;
+              }
+            | null;
         }
       >;
       const conversations = await loadConversations(ctx, found);
       return listOf(
-        conversations.map((conversation, index) => ({
-          object: "conversation_search_result",
-          conversation,
-          matchedContact: found[index].matchedContact,
-          match: found[index].match
-            ? {
-                messageId: found[index].match!.messageId,
-                snippet: found[index].match!.snippet,
-                createdAt: toIsoRequired(found[index].match!.createdAt),
-              }
-            : null,
-        }))
+        conversations.map((conversation, index) => {
+          const hit = found[index].match;
+          return {
+            object: "conversation_search_result",
+            conversation,
+            matchedContact: found[index].matchedContact,
+            match:
+              hit && hit.kind === "message"
+                ? {
+                    messageId: hit.messageId,
+                    snippet: hit.snippet,
+                    createdAt: toIsoRequired(hit.createdAt),
+                  }
+                : null,
+          };
+        })
       );
     },
   }),
