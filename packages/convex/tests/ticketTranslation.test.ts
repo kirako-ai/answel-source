@@ -79,12 +79,12 @@ function translateLikeHaiku() {
   mockParse.mockImplementation(
     async (request: { system: string; messages: { content: string }[] }) => {
       const text = request.messages[0].content;
-      if (request.system.includes('"language"')) {
-        return text === VISITOR_TEXT
-          ? parsed({ language: "de", translation: VISITOR_TEXT_EN })
-          : parsed({ language: "en", translation: text });
+      if (request.system.includes("a reply a support agent wrote")) {
+        return parsed({ language: "en", translation: TO_GERMAN[text] ?? text });
       }
-      return parsed({ translation: TO_GERMAN[text] ?? text });
+      return text === VISITOR_TEXT
+        ? parsed({ language: "de", translation: VISITOR_TEXT_EN })
+        : parsed({ language: "en", translation: text });
     }
   );
 }

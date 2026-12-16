@@ -75,12 +75,15 @@ function translateLikeHaiku() {
   mockParse.mockImplementation(
     async (request: { system: string; messages: { content: string }[] }) => {
       const text = request.messages[0].content;
-      if (request.system.includes('"language"')) {
-        return text === AI_ANSWER_FR
-          ? parsed({ language: "fr", translation: AI_ANSWER_EN })
-          : parsed({ language: "en", translation: text });
+      if (request.system.includes("a reply a support agent wrote")) {
+        return parsed({
+          language: "en",
+          translation: text === CUSTOM_HANDOFF ? CUSTOM_HANDOFF_FR : text,
+        });
       }
-      return parsed({ translation: text === CUSTOM_HANDOFF ? CUSTOM_HANDOFF_FR : text });
+      return text === AI_ANSWER_FR
+        ? parsed({ language: "fr", translation: AI_ANSWER_EN })
+        : parsed({ language: "en", translation: text });
     }
   );
 }

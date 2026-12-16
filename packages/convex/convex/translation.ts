@@ -534,6 +534,7 @@ export const backfillTranslationSearchIndex = internalMutation({
 export const completeOutgoing = internalMutation({
   args: {
     ...translationTargetArgs,
+    detectedLanguage: v.optional(v.string()),
     sourceLanguage: v.optional(v.string()),
     targetLanguage: v.optional(v.string()),
     translatedText: v.optional(v.string()),
@@ -549,16 +550,31 @@ export const completeOutgoing = internalMutation({
     }
 
     const text = args.translatedText?.trim();
-    const translated = Boolean(text && args.sourceLanguage && args.targetLanguage);
-    if (translated && item.kind === "message" && item.record.senderType === "bot") {
+    const detectedLanguage = normalizeLanguageCode(args.detectedLanguage);
+    const targetLanguage = normalizeLanguageCode(args.targetLanguage);
+    const sourceLanguage = detectedLanguage ?? normalizeLanguageCode(args.sourceLanguage);
+    const succeeded = Boolean(text && sourceLanguage && targetLanguage);
+    const alreadyInTargetLanguage =
+      succeeded &&
+      (detectedLanguage === targetLanguage || text === item.record.content.trim());
+
+    if (alreadyInTargetLanguage) {
+      // The reply is already in the visitor's language (or needed no change): lift the pending
+      // hold and deliver the original without recording a misleading translation.
+      await ctx.db.patch(item.record._id, { translationStatus: undefined });
+      await announceSentReply(ctx, item, item.record.content);
+      return null;
+    }
+
+    if (succeeded && item.kind === "message" && item.record.senderType === "bot") {
       // A bot message is worded for the visitor: they read the translation, in `content`, and
       // the team keeps what the client wrote in `translation`.
       await ctx.db.patch(item.record._id, {
         content: text!,
         translation: {
           text: item.record.content,
-          sourceLanguage: args.targetLanguage!,
-          targetLanguage: args.sourceLanguage!,
+          sourceLanguage: targetLanguage!,
+          targetLanguage: sourceLanguage!,
         },
         translationStatus: undefined,
       });
@@ -569,12 +585,12 @@ export const completeOutgoing = internalMutation({
         text: item.record.content,
         createdAt: item.record.createdAt,
       });
-    } else if (translated) {
+    } else if (succeeded) {
       await patchTranslation(ctx, item, {
         translation: {
           text: text!,
-          sourceLanguage: args.sourceLanguage!,
-          targetLanguage: args.targetLanguage!,
+          sourceLanguage: sourceLanguage!,
+          targetLanguage: targetLanguage!,
         },
         translationStatus: undefined,
       });
@@ -582,7 +598,7 @@ export const completeOutgoing = internalMutation({
       await patchTranslation(ctx, item, { translationStatus: "failed" });
     }
 
-    await announceSentReply(ctx, item, translated ? text! : item.record.content);
+    await announceSentReply(ctx, item, succeeded ? text! : item.record.content);
     return null;
   },
 });

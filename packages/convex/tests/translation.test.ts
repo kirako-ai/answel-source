@@ -69,12 +69,12 @@ function parsed(output: Record<string, string>) {
 function translateLikeHaiku() {
   mockParse.mockImplementation(async (request: { system: string; messages: { content: string }[] }) => {
     const text = request.messages[0].content;
-    if (request.system.includes('"language"')) {
-      return text === VISITOR_TEXT
-        ? parsed({ language: "de", translation: VISITOR_TEXT_EN })
-        : parsed({ language: "en", translation: text });
+    if (request.system.includes("a reply a support agent wrote")) {
+      return parsed({ language: "en", translation: text === REPLY ? REPLY_DE : text });
     }
-    return parsed({ translation: text === REPLY ? REPLY_DE : text });
+    return text === VISITOR_TEXT
+      ? parsed({ language: "de", translation: VISITOR_TEXT_EN })
+      : parsed({ language: "en", translation: text });
   });
 }
 
@@ -357,6 +357,54 @@ describe("automatic translation", () => {
     const replyId = await memberReplies(s, REPLY);
 
     expect((await visitorView(s)).find((m) => m._id === replyId)?.content).toBe(REPLY);
+  });
+
+  it("does not label a reply already in the visitor's language as English", async () => {
+    const frenchReply = "Bonjour, nous traitons votre demande.";
+    mockParse.mockResolvedValue(parsed({ language: "fr", translation: frenchReply }));
+    const s = await seed({ visitorLanguage: "fr" });
+
+    const replyId = await memberReplies(s, frenchReply);
+    await settle();
+
+    const teamReply = (await teamView(s)).find((m) => m._id === replyId);
+    expect(teamReply?.content).toBe(frenchReply);
+    expect(teamReply?.translation).toBeUndefined();
+    expect(teamReply?.translationStatus).toBeUndefined();
+
+    const visitorReply = (await visitorView(s)).find((m) => m._id === replyId);
+    expect(visitorReply?.content).toBe(frenchReply);
+    expect((await readConversation(s))?.unreadByVisitor).toBe(1);
+  });
+
+  it("records the detected source language when an agent replies in a third language", async () => {
+    const spanishReply = "Hola, revisamos tu factura hoy.";
+    const frenchTranslation = "Bonjour, nous vérifions votre facture aujourd'hui.";
+    mockParse.mockResolvedValue(parsed({ language: "es", translation: frenchTranslation }));
+    const s = await seed({ visitorLanguage: "fr" });
+
+    const replyId = await memberReplies(s, spanishReply);
+    await settle();
+
+    const teamReply = (await teamView(s)).find((m) => m._id === replyId);
+    expect(teamReply).toMatchObject({
+      content: spanishReply,
+      translation: { text: frenchTranslation, sourceLanguage: "es", targetLanguage: "fr" },
+    });
+    expect((await visitorView(s)).find((m) => m._id === replyId)?.content).toBe(frenchTranslation);
+  });
+
+  it("skips storing a translation when the reply needs no change", async () => {
+    mockParse.mockResolvedValue(parsed({ language: "und", translation: "#1234" }));
+    const s = await seed({ visitorLanguage: "fr" });
+
+    const replyId = await memberReplies(s, "#1234");
+    await settle();
+
+    const teamReply = (await teamView(s)).find((m) => m._id === replyId);
+    expect(teamReply?.translation).toBeUndefined();
+    expect(teamReply?.translationStatus).toBeUndefined();
+    expect((await visitorView(s)).find((m) => m._id === replyId)?.content).toBe("#1234");
   });
 });
 

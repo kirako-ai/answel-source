@@ -574,7 +574,10 @@ describe("translation", () => {
   it("sends the reply in the visitor's language, never the team's original", async () => {
     setEnv("ANTHROPIC_API_KEY", "test-anthropic-key");
     mockParse.mockImplementation(async (request: { messages: { content: string }[] }) =>
-      parsed({ translation: request.messages[0].content === REPLY ? REPLY_DE : "x" })
+      parsed({
+        language: "en",
+        translation: request.messages[0].content === REPLY ? REPLY_DE : "x",
+      })
     );
     const s = await seed();
     await t.run(async (ctx) => {
