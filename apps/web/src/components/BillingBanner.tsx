@@ -12,10 +12,18 @@ import { founderCurrency, getFounderOfferEndsAt } from "./founder-offer/offer";
 export const BILLING_SETTINGS_HREF = "/settings?section=billing";
 
 export type BillingBannerContent = {
-  kind: "trial_ended" | "payment_failed" | "subscription_ended" | "payment_retrying";
+  kind:
+    | "trial_ended"
+    | "payment_failed"
+    | "subscription_ended"
+    | "payment_retrying"
+    | "suspended";
   message: string;
   linkLabel: string;
+  href?: string;
 };
+
+const SUPPORT_MAILTO = "mailto:support@answel.com";
 
 function deletionSentence(dataDeletionAt: number | null): string {
   return dataDeletionAt === null
@@ -33,6 +41,15 @@ export function getBillingBannerContent(
   billing: BillingBannerStatus | null | undefined,
   now: number
 ): BillingBannerContent | null {
+  if (billing?.suspended) {
+    return {
+      kind: "suspended",
+      message: "This workspace is suspended. It is read-only and the chat widget is hidden.",
+      linkLabel: "Contact support",
+      href: SUPPORT_MAILTO,
+    };
+  }
+
   if (!billing || !billing.enforced) {
     return null;
   }
@@ -114,12 +131,21 @@ export function BillingBanner({
     >
       <AlertTriangle className="h-4 w-4 shrink-0 text-status-snoozed" aria-hidden="true" />
       <span className="flex-1 min-w-0">{content.message}</span>
-      <Link
-        href={BILLING_SETTINGS_HREF}
-        className="font-medium underline underline-offset-2 whitespace-nowrap hover:opacity-90"
-      >
-        {content.linkLabel}
-      </Link>
+      {content.href ? (
+        <a
+          href={content.href}
+          className="font-medium underline underline-offset-2 whitespace-nowrap hover:opacity-90"
+        >
+          {content.linkLabel}
+        </a>
+      ) : (
+        <Link
+          href={BILLING_SETTINGS_HREF}
+          className="font-medium underline underline-offset-2 whitespace-nowrap hover:opacity-90"
+        >
+          {content.linkLabel}
+        </Link>
+      )}
     </div>
   );
 }

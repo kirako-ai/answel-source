@@ -88,7 +88,10 @@ export const operationsAiTables = {
     translationInputTokens: v.optional(v.number()),
     translationOutputTokens: v.optional(v.number()),
     updatedAt: v.number(),
-  }).index("by_workspace_and_period_start", ["workspaceId", "periodStart"]),
+  })
+    .index("by_workspace_and_period_start", ["workspaceId", "periodStart"])
+    // Platform admin alerts (#416): the periods running now, across workspaces
+    .index("by_period_end", ["periodEnd"]),
 
   // Prepaid packs of AI replies used beyond the included quota (#49)
   aiReplyPacks: defineTable({

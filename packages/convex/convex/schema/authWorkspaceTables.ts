@@ -66,6 +66,10 @@ export const authWorkspaceTables = {
     // Signed widget sessions (always on — sessionLifetimeMs configures per-workspace lifetime)
     sessionLifetimeMs: v.optional(v.number()),
     supportAttachmentCleanupScheduledAt: v.optional(v.number()),
+    // Suspended by a Kirako platform admin for abuse (#416): read-only for its members, widget,
+    // AI agent and sending stopped, whatever the subscription. Cleared on reactivation.
+    suspendedAt: v.optional(v.number()),
+    suspendedReason: v.optional(v.string()),
   })
     .index("by_name", ["name"])
     .index("by_created_at", ["createdAt"])

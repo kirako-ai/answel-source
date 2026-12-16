@@ -17,6 +17,7 @@ import {
   Plug,
   SunMoon,
   Settings,
+  ShieldCheck,
   UserRound,
   X,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import {
 } from "@/lib/inboxNotificationCues";
 import { playInboxBingSound } from "@/lib/playInboxBingSound";
 import { useAppSidebarConvex } from "@/components/hooks/useAppSidebarConvex";
+import { usePlatformAdminAccess } from "@/components/hooks/usePlatformAdminAccessConvex";
 import { WorkspaceSelector } from "./WorkspaceSelector";
 import { AnswelLogo } from "./AnswelLogo";
 import { ThemeToggle, toggleLightDarkTheme } from "./ThemeToggle";
@@ -117,7 +119,15 @@ const SETTINGS_PILLAR: SidebarPillar = {
   matches: ["/audit-logs", "/widget-preview"],
 };
 
-const PLATFORM_PILLARS: SidebarPillar[] = [DEVELOPERS_PILLAR, SETTINGS_PILLAR];
+// Kirako platform admins only (#416): shown when the server says so, checked again by every
+// platform function.
+const KIRAKO_ADMIN_PILLAR: SidebarPillar = {
+  href: "/platform",
+  label: "Kirako admin",
+  icon: ShieldCheck,
+};
+
+const PLATFORM_PILLARS: SidebarPillar[] = [DEVELOPERS_PILLAR, SETTINGS_PILLAR, KIRAKO_ADMIN_PILLAR];
 
 const ALL_PILLARS: SidebarPillar[] = [
   INBOX_PILLAR,
@@ -234,11 +244,13 @@ function PlatformNavList({
   rail,
   onNavigate,
   isMcpActive,
+  isPlatformAdmin = false,
 }: {
   pathname: string;
   rail: boolean;
   onNavigate?: () => void;
   isMcpActive: boolean;
+  isPlatformAdmin?: boolean;
 }): React.JSX.Element {
   const entries: Array<{ pillar: SidebarPillar; isActive: boolean; testId?: string }> = [
     { pillar: MCP_PILLAR, isActive: isMcpActive, testId: "sidebar-mcp-shortcut" },
@@ -248,6 +260,13 @@ function PlatformNavList({
     },
     { pillar: SETTINGS_PILLAR, isActive: isPillarActive(pathname, SETTINGS_PILLAR) },
   ];
+  if (isPlatformAdmin) {
+    entries.push({
+      pillar: KIRAKO_ADMIN_PILLAR,
+      isActive: isPillarActive(pathname, KIRAKO_ADMIN_PILLAR),
+      testId: "sidebar-platform-admin",
+    });
+  }
 
   return (
     <ul className="space-y-0.5">
@@ -375,10 +394,12 @@ function PlatformNav({
   pathname,
   rail,
   onNavigate,
+  isPlatformAdmin,
 }: {
   pathname: string;
   rail: boolean;
   onNavigate?: () => void;
+  isPlatformAdmin: boolean;
 }): React.JSX.Element {
   const searchParams = useSearchParams();
   const isMcpActive = matchesRoute(pathname, "/developers") && searchParams.get("tab") === "mcp";
@@ -388,6 +409,7 @@ function PlatformNav({
       rail={rail}
       onNavigate={onNavigate}
       isMcpActive={isMcpActive}
+      isPlatformAdmin={isPlatformAdmin}
     />
   );
 }
@@ -422,6 +444,7 @@ export function AppSidebar({
     apiKeys,
     myPermissions,
   } = useAppSidebarConvex(activeWorkspace?._id, isAdmin);
+  const isPlatformAdmin = usePlatformAdminAccess(Boolean(user)) === true;
   // The mobile drawer always shows the full column.
   const rail = collapsed && !showCloseButton;
   const inboxCuePreferencesRef = useRef<{
@@ -772,10 +795,16 @@ export function AppSidebar({
               rail={rail}
               onNavigate={onNavigate}
               isMcpActive={false}
+              isPlatformAdmin={isPlatformAdmin}
             />
           }
         >
-          <PlatformNav pathname={pathname} rail={rail} onNavigate={onNavigate} />
+          <PlatformNav
+            pathname={pathname}
+            rail={rail}
+            onNavigate={onNavigate}
+            isPlatformAdmin={isPlatformAdmin}
+          />
         </Suspense>
       </nav>
 

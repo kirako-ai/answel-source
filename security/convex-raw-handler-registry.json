@@ -7,7 +7,8 @@
     "getAuthenticatedUserFromSession",
     "resolveVisitorFromSession",
     "requireValidOrigin",
-    "assertWebhookInternalAccess"
+    "assertWebhookInternalAccess",
+    "getPlatformAdmin"
   ],
   "moduleSnapshots": [
     {
@@ -141,6 +142,12 @@
       "handlerCount": 2,
       "digest": "d2bc0a54a33cb45608f3dd49ed2e88eec69f02772fbf62dd401151476b1a0436",
       "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
+    },
+    {
+      "file": "packages/convex/convex/platformAdmin.ts",
+      "handlerCount": 1,
+      "digest": "9aaf5463ba758d7beed05ee99008bd9cb11494217e36acb3d74541e19b00f55f",
+      "rationale": "amIPlatformAdmin is a raw query that only tells the caller whether they are a platform admin (#416), to show the menu entry; it returns a boolean about the caller and nothing else. Every other export of the module goes through platformAdminQuery or platformAdminMutation (lib/platformAdmin.ts), which check the verified e-mail against PLATFORM_ADMIN_EMAILS on the server; tests/platformAdmin.test.ts fails if an export bypasses them."
     },
     {
       "file": "packages/convex/convex/pushCredentials.ts",

@@ -11,6 +11,8 @@ type WorkspaceArgs = {
 export type BillingBannerStatus = {
   status: "trialing" | "active" | "past_due" | "canceled" | "trial_expired" | "none";
   access: "full" | "read_only";
+  // Suspended by a platform admin (#416). Optional: older backends do not return it.
+  suspended?: boolean;
   enforced: boolean;
   canManage?: boolean;
   readOnlySince: number | null;

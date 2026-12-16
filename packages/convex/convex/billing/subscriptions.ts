@@ -45,6 +45,8 @@ const LIFECYCLE_BATCH_SIZE = 50;
 export type BillingStatus = {
   status: SubscriptionStatus | "none";
   access: WorkspaceAccess;
+  // Suspended by a platform admin (#416): read-only whatever the subscription
+  suspended: boolean;
   enforced: boolean;
   configured: boolean;
   canManage: boolean;
@@ -90,12 +92,19 @@ export const getBillingStatus = authQuery({
     const subscription = await getWorkspaceSubscription(ctx, args.workspaceId);
     const now = Date.now();
     const enforced = isBillingEnforced();
-    const access = enforced ? getWorkspaceAccess(subscription, now) : "full";
+    const workspace = await ctx.db.get(args.workspaceId);
+    const suspended = workspace?.suspendedAt !== undefined;
+    const access = suspended
+      ? "read_only"
+      : enforced
+        ? getWorkspaceAccess(subscription, now)
+        : "full";
     const members = await countWorkspaceMembers(ctx, args.workspaceId);
     const founderConfigured = isFounderOfferConfigured();
     return {
       status: subscription?.status ?? "none",
       access,
+      suspended,
       enforced,
       configured: isBillingConfigured(),
       canManage: memberHasPermission(

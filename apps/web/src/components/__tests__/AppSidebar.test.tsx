@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@answel/ui";
 
-const { roleRef, sidebarDataRef } = vi.hoisted(() => ({
+const { platformAdminRef, roleRef, sidebarDataRef } = vi.hoisted(() => ({
+  platformAdminRef: { current: undefined as boolean | undefined },
   roleRef: { current: "agent" as "owner" | "admin" | "agent" | "viewer" },
   sidebarDataRef: {
     current: {
@@ -33,6 +34,10 @@ vi.mock("@/contexts/AuthContext", () => ({
 
 vi.mock("@/components/hooks/useAppSidebarConvex", () => ({
   useAppSidebarConvex: () => sidebarDataRef.current,
+}));
+
+vi.mock("@/components/hooks/usePlatformAdminAccessConvex", () => ({
+  usePlatformAdminAccess: () => platformAdminRef.current,
 }));
 
 vi.mock("../WorkspaceSelector", () => ({
@@ -93,5 +98,28 @@ describe("AppSidebar Setup card visibility", () => {
     renderSidebar();
 
     expect(screen.getByTestId("sidebar-setup-card")).toBeInTheDocument();
+  });
+});
+
+describe("AppSidebar Kirako admin entry (#416)", () => {
+  beforeEach(() => {
+    roleRef.current = "owner";
+  });
+
+  it("is hidden while loading and for anyone the server does not confirm", () => {
+    platformAdminRef.current = undefined;
+    const { unmount } = renderSidebar();
+    expect(screen.queryByTestId("sidebar-platform-admin")).not.toBeInTheDocument();
+    unmount();
+
+    platformAdminRef.current = false;
+    renderSidebar();
+    expect(screen.queryByTestId("sidebar-platform-admin")).not.toBeInTheDocument();
+  });
+
+  it("links to /platform for a platform admin", () => {
+    platformAdminRef.current = true;
+    renderSidebar();
+    expect(screen.getByTestId("sidebar-platform-admin")).toHaveAttribute("href", "/platform");
   });
 });

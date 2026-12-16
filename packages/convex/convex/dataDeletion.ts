@@ -1201,6 +1201,13 @@ function workspaceSteps(workspaceId: Id<"workspaces">): Step[] {
         .withIndex("by_workspace", (q) => q.eq("workspaceId", ws))
         .take(n)
     ),
+    // Platform admin actions on the workspace (#416): deleted with it, like its own audit log
+    byWorkspace("platformAuditLogs", (ctx, n) =>
+      ctx.db
+        .query("platformAuditLogs")
+        .withIndex("by_workspace_and_created_at", (q) => q.eq("workspaceId", ws))
+        .take(n)
+    ),
     byWorkspace("auditLogSettings", (ctx, n) =>
       ctx.db
         .query("auditLogSettings")

@@ -106,17 +106,32 @@ export async function startWorkspaceTrial(
   });
 }
 
-/** Effective access of a workspace, taking into account whether billing is enforced. */
+export const WORKSPACE_SUSPENDED_MESSAGE =
+  "This workspace is suspended. Contact support@answel.com to restore it.";
+
+/**
+ * Effective access of a workspace, taking into account whether billing is enforced. A
+ * workspace suspended by a platform admin (#416) is read-only whatever its subscription, even
+ * where billing is not enforced.
+ */
 export async function getEffectiveWorkspaceAccess(
   ctx: ReaderCtx,
   workspaceId: Id<"workspaces">,
   now: number = Date.now()
-): Promise<{ access: WorkspaceAccess; subscription: Doc<"workspaceSubscriptions"> | null }> {
+): Promise<{
+  access: WorkspaceAccess;
+  subscription: Doc<"workspaceSubscriptions"> | null;
+  suspended: boolean;
+}> {
   const subscription = await getWorkspaceSubscription(ctx, workspaceId);
-  if (!isBillingEnforced()) {
-    return { access: "full", subscription };
+  const workspace = await ctx.db.get(workspaceId);
+  if (workspace?.suspendedAt !== undefined) {
+    return { access: "read_only", subscription, suspended: true };
   }
-  return { access: getWorkspaceAccess(subscription, now), subscription };
+  if (!isBillingEnforced()) {
+    return { access: "full", subscription, suspended: false };
+  }
+  return { access: getWorkspaceAccess(subscription, now), subscription, suspended: false };
 }
 
 function readOnlyMessage(status: SubscriptionStatus): string {
@@ -135,7 +150,10 @@ export async function assertWorkspaceWritable(
   ctx: ReaderCtx,
   workspaceId: Id<"workspaces">
 ): Promise<void> {
-  const { access, subscription } = await getEffectiveWorkspaceAccess(ctx, workspaceId);
+  const { access, subscription, suspended } = await getEffectiveWorkspaceAccess(ctx, workspaceId);
+  if (suspended) {
+    throw createError("WORKSPACE_READ_ONLY", WORKSPACE_SUSPENDED_MESSAGE);
+  }
   if (access === "read_only" && subscription) {
     throw createError("WORKSPACE_READ_ONLY", readOnlyMessage(subscription.status));
   }

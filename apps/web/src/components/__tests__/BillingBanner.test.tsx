@@ -59,6 +59,14 @@ describe("getBillingBannerContent", () => {
     ).toBeNull();
   });
 
+  it("explains a suspension, even where billing is not enforced (#416)", () => {
+    const content = getBillingBannerContent(
+      status({ status: "active", access: "read_only", enforced: false, suspended: true }),
+      NOW
+    );
+    expect(content).toMatchObject({ kind: "suspended", href: "mailto:support@answel.com" });
+  });
+
   it("explains an ended trial with the deletion date", () => {
     for (const value of ["trialing", "trial_expired"] as const) {
       const billing = readOnly(value);

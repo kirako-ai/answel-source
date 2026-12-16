@@ -10,6 +10,7 @@ import { inboxNoteTables } from "./schema/inboxNoteTables";
 import { inboxNotificationTables } from "./schema/inboxNotificationTables";
 import { operationsTables } from "./schema/operationsTables";
 import { outboundSupportTables } from "./schema/outboundSupportTables";
+import { platformAdminTables } from "./schema/platformAdminTables";
 import { supportAttachmentTables } from "./schema/supportAttachmentTables";
 import { visitorAgentTables } from "./schema/visitorAgentTables";
 import { webhookTables } from "./schema/webhookTables";
@@ -29,4 +30,5 @@ export default defineSchema({
   ...inboxNoteTables,
   ...visitorAgentTables,
   ...webhookTables,
+  ...platformAdminTables,
 });

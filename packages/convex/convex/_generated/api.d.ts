@@ -98,6 +98,7 @@ import type * as lib_mentions from "../lib/mentions.js";
 import type * as lib_messageTranslation from "../lib/messageTranslation.js";
 import type * as lib_notificationPreferences from "../lib/notificationPreferences.js";
 import type * as lib_oauth from "../lib/oauth.js";
+import type * as lib_platformAdmin from "../lib/platformAdmin.js";
 import type * as lib_pushCrypto from "../lib/pushCrypto.js";
 import type * as lib_pushProviders from "../lib/pushProviders.js";
 import type * as lib_replySender from "../lib/replySender.js";
@@ -144,6 +145,7 @@ import type * as originValidation from "../originValidation.js";
 import type * as outboundContracts from "../outboundContracts.js";
 import type * as outboundMessages from "../outboundMessages.js";
 import type * as permissions from "../permissions.js";
+import type * as platformAdmin from "../platformAdmin.js";
 import type * as privacy from "../privacy.js";
 import type * as publicApi_authors from "../publicApi/authors.js";
 import type * as publicApi_dispatch from "../publicApi/dispatch.js";
@@ -205,6 +207,7 @@ import type * as schema_operationsReportingTables from "../schema/operationsRepo
 import type * as schema_operationsTables from "../schema/operationsTables.js";
 import type * as schema_operationsWorkflowTables from "../schema/operationsWorkflowTables.js";
 import type * as schema_outboundSupportTables from "../schema/outboundSupportTables.js";
+import type * as schema_platformAdminTables from "../schema/platformAdminTables.js";
 import type * as schema_supportAttachmentTables from "../schema/supportAttachmentTables.js";
 import type * as schema_visitorAgentTables from "../schema/visitorAgentTables.js";
 import type * as schema_webhookTables from "../schema/webhookTables.js";
@@ -393,6 +396,7 @@ declare const fullApi: ApiFromModules<{
   "lib/messageTranslation": typeof lib_messageTranslation;
   "lib/notificationPreferences": typeof lib_notificationPreferences;
   "lib/oauth": typeof lib_oauth;
+  "lib/platformAdmin": typeof lib_platformAdmin;
   "lib/pushCrypto": typeof lib_pushCrypto;
   "lib/pushProviders": typeof lib_pushProviders;
   "lib/replySender": typeof lib_replySender;
@@ -439,6 +443,7 @@ declare const fullApi: ApiFromModules<{
   outboundContracts: typeof outboundContracts;
   outboundMessages: typeof outboundMessages;
   permissions: typeof permissions;
+  platformAdmin: typeof platformAdmin;
   privacy: typeof privacy;
   "publicApi/authors": typeof publicApi_authors;
   "publicApi/dispatch": typeof publicApi_dispatch;
@@ -500,6 +505,7 @@ declare const fullApi: ApiFromModules<{
   "schema/operationsTables": typeof schema_operationsTables;
   "schema/operationsWorkflowTables": typeof schema_operationsWorkflowTables;
   "schema/outboundSupportTables": typeof schema_outboundSupportTables;
+  "schema/platformAdminTables": typeof schema_platformAdminTables;
   "schema/supportAttachmentTables": typeof schema_supportAttachmentTables;
   "schema/visitorAgentTables": typeof schema_visitorAgentTables;
   "schema/webhookTables": typeof schema_webhookTables;

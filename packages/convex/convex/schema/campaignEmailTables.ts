@@ -64,7 +64,9 @@ export const campaignEmailTables = {
     updatedAt: v.number(),
   })
     .index("by_workspace", ["workspaceId"])
-    .index("by_workspace_status", ["workspaceId", "status"]),
+    .index("by_workspace_status", ["workspaceId", "status"])
+    // Platform admin alerts (#416): campaigns sent recently, across workspaces
+    .index("by_status_and_sent_at", ["status", "sentAt"]),
 
   emailTemplates: defineTable({
     workspaceId: v.id("workspaces"),
@@ -196,7 +198,10 @@ export const campaignEmailTables = {
     lowCreditAlertSent: v.optional(v.boolean()),
     exhaustedAlertSent: v.optional(v.boolean()),
     updatedAt: v.number(),
-  }).index("by_workspace_and_period_start", ["workspaceId", "periodStart"]),
+  })
+    .index("by_workspace_and_period_start", ["workspaceId", "periodStart"])
+    // Platform admin alerts (#416): the periods running now, across workspaces
+    .index("by_period_end", ["periodEnd"]),
 
   // Prepaid packs of e-mails used beyond the included ones (#184)
   emailCreditPacks: defineTable({
