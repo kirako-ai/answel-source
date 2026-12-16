@@ -33,6 +33,7 @@ export const DIRECTORY_MAX_SCAN_LIMIT = 500;
 // Reason of merges made before #264, when an e-mail alone was enough to merge two visitors
 export const MERGE_REASON_EMAIL_MATCH = "email_match";
 export const MERGE_REASON_VERIFIED_IDENTITY = "verified_identity";
+export const MERGE_REASON_MANUAL = "manual";
 export const MERGE_HISTORY_DEFAULT_LIMIT = 20;
 export const MERGE_HISTORY_MAX_LIMIT = 100;
 export const MERGE_HISTORY_SCAN_FACTOR = 15;
@@ -71,6 +72,7 @@ export type VisitorTriggerChange = {
 
 type VisitorMergeTransferSummary = {
   reassignedConversations: number;
+  reassignedTickets: number;
   reassignedSessions: number;
   migratedPushTokens: number;
   reassignedEvents: number;
@@ -224,7 +226,7 @@ export async function scheduleSeriesTriggerChanges(
   }
 }
 
-function compareVisitorsForCanonicalChoice(a: Doc<"visitors">, b: Doc<"visitors">): number {
+export function compareVisitorsForCanonicalChoice(a: Doc<"visitors">, b: Doc<"visitors">): number {
   if (a.createdAt !== b.createdAt) {
     return a.createdAt - b.createdAt;
   }
@@ -310,6 +312,41 @@ export function hasTrustedEmail(visitor: Doc<"visitors">): boolean {
   return SERVER_VISITOR_SESSION_ID_PATTERN.test(visitor.sessionId);
 }
 
+/**
+ * Preserves trusted e-mail provenance when merging two contacts sharing an address (#425): if
+ * either contact's e-mail was trusted, the merged contact keeps a trusted provenance matching
+ * the normalized address so future inbound e-mails attach to it.
+ */
+export function resolveMergedEmailProvenance(
+  target: Doc<"visitors">,
+  source: Doc<"visitors">,
+  normalizedEmail: string
+): Doc<"visitors">["emailProvenance"] {
+  const targetTrusted = hasTrustedEmail(target);
+  const sourceTrusted = hasTrustedEmail(source);
+  if (!targetTrusted && !sourceTrusted) {
+    return undefined;
+  }
+
+  let provenanceSource: "email" | "api" = "email";
+  if (targetTrusted && target.emailProvenance && target.emailProvenance.email === target.email) {
+    provenanceSource = target.emailProvenance.source;
+  } else if (
+    sourceTrusted &&
+    source.emailProvenance &&
+    source.emailProvenance.email === source.email
+  ) {
+    provenanceSource = source.emailProvenance.source;
+  } else if (
+    (targetTrusted && target.sessionId.startsWith("api-")) ||
+    (sourceTrusted && source.sessionId.startsWith("api-"))
+  ) {
+    provenanceSource = "api";
+  }
+
+  return { email: normalizedEmail, source: provenanceSource };
+}
+
 export async function reassignVisitorLinksBeforeDeletion(
   ctx: MutationCtx,
   args: {
@@ -320,6 +357,7 @@ export async function reassignVisitorLinksBeforeDeletion(
   }
 ): Promise<VisitorMergeTransferSummary> {
   let reassignedConversations = 0;
+  let reassignedTickets = 0;
   let reassignedSessions = 0;
   let migratedPushTokens = 0;
   let reassignedEvents = 0;
@@ -336,6 +374,20 @@ export async function reassignVisitorLinksBeforeDeletion(
       visitorId: args.targetVisitorId,
     });
     reassignedConversations += 1;
+  }
+
+  const tickets = await ctx.db
+    .query("tickets")
+    .withIndex("by_visitor", (q) => q.eq("visitorId", args.sourceVisitorId))
+    .collect();
+  for (const ticket of tickets) {
+    if (ticket.workspaceId !== args.workspaceId) {
+      continue;
+    }
+    await ctx.db.patch(ticket._id, {
+      visitorId: args.targetVisitorId,
+    });
+    reassignedTickets += 1;
   }
 
   const sessions = await ctx.db
@@ -416,8 +468,20 @@ export async function reassignVisitorLinksBeforeDeletion(
     await ctx.db.patch(lead._id, { visitorId: args.targetVisitorId });
   }
 
+  const surveyResponses = await ctx.db
+    .query("surveyResponses")
+    .withIndex("by_visitor", (q) => q.eq("visitorId", args.sourceVisitorId))
+    .collect();
+  for (const response of surveyResponses) {
+    if (response.workspaceId !== args.workspaceId) {
+      continue;
+    }
+    await ctx.db.patch(response._id, { visitorId: args.targetVisitorId });
+  }
+
   return {
     reassignedConversations,
+    reassignedTickets,
     reassignedSessions,
     migratedPushTokens,
     reassignedEvents,

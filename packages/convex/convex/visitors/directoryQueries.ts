@@ -1,6 +1,9 @@
 import { v } from "convex/values";
+import type { Doc, Id } from "../_generated/dataModel";
 import { query } from "../_generated/server";
+import { authQuery } from "../lib/authWrappers";
 import { hasPermission } from "../permissions";
+import { normalizeEmail } from "../utils/strings";
 import {
   DIRECTORY_DEFAULT_LIMIT,
   DIRECTORY_MAX_LIMIT,
@@ -11,11 +14,27 @@ import {
   MERGE_HISTORY_MIN_SCAN,
   MERGE_HISTORY_SCAN_FACTOR,
   type VisitorMergeHistoryEntry,
+  compareVisitorsForCanonicalChoice,
   formatReadableVisitorId,
   getDirectoryAccessStatus,
+  hasTrustedEmail,
   isVisitorOnline,
   toVisitorMergeHistoryEntry,
 } from "./helpers";
+
+const DUPLICATES_MAX_RESULTS = 20;
+const DUPLICATES_MAX_SCAN = 50;
+
+export type DuplicateContactSummary = {
+  _id: Id<"visitors">;
+  readableId: string;
+  name?: string;
+  email: string;
+  externalUserId?: string;
+  identityVerified?: boolean;
+  hasTrustedEmail: boolean;
+  createdAt: number;
+};
 
 export const listDirectory = query({
   args: {
@@ -274,5 +293,81 @@ export const getDirectoryDetail = query({
         tickets: canReadLinkedResources,
       },
     };
+  },
+});
+
+/**
+ * Other contacts of the same workspace sharing this contact's e-mail address (#425).
+ * Looks up the exact `by_email` index and the case-insensitive e-mail search index so
+ * unnormalized addresses stored from the widget still match normalized inbound e-mail contacts.
+ */
+export const findDuplicatesByEmail = authQuery({
+  args: {
+    workspaceId: v.id("workspaces"),
+    visitorId: v.id("visitors"),
+  },
+  permission: "users.read",
+  deniedResult: [] as DuplicateContactSummary[],
+  handler: async (ctx, args): Promise<DuplicateContactSummary[]> => {
+    const visitor = await ctx.db.get(args.visitorId);
+    if (!visitor || visitor.workspaceId !== args.workspaceId || !visitor.email) {
+      return [];
+    }
+
+    const normalizedEmail = normalizeEmail(visitor.email);
+    if (!normalizedEmail) {
+      return [];
+    }
+
+    const exactNormalized = await ctx.db
+      .query("visitors")
+      .withIndex("by_email", (q) =>
+        q.eq("workspaceId", args.workspaceId).eq("email", normalizedEmail)
+      )
+      .take(DUPLICATES_MAX_SCAN);
+
+    const exactRaw =
+      visitor.email !== normalizedEmail
+        ? await ctx.db
+            .query("visitors")
+            .withIndex("by_email", (q) =>
+              q.eq("workspaceId", args.workspaceId).eq("email", visitor.email)
+            )
+            .take(DUPLICATES_MAX_SCAN)
+        : [];
+
+    const searchMatches = await ctx.db
+      .query("visitors")
+      .withSearchIndex("search_visitors_email", (q) =>
+        q.search("email", normalizedEmail).eq("workspaceId", args.workspaceId)
+      )
+      .take(DUPLICATES_MAX_SCAN);
+
+    const byId = new Map<Id<"visitors">, Doc<"visitors">>();
+    for (const candidate of [...exactNormalized, ...exactRaw, ...searchMatches]) {
+      if (candidate._id === args.visitorId || candidate.workspaceId !== args.workspaceId) {
+        continue;
+      }
+      if (!candidate.email || normalizeEmail(candidate.email) !== normalizedEmail) {
+        continue;
+      }
+      if (!byId.has(candidate._id)) {
+        byId.set(candidate._id, candidate);
+      }
+    }
+
+    return Array.from(byId.values())
+      .sort(compareVisitorsForCanonicalChoice)
+      .slice(0, DUPLICATES_MAX_RESULTS)
+      .map((candidate) => ({
+        _id: candidate._id,
+        readableId: candidate.readableId ?? formatReadableVisitorId(candidate._id),
+        name: candidate.name,
+        email: candidate.email!,
+        externalUserId: candidate.externalUserId,
+        identityVerified: candidate.identityVerified,
+        hasTrustedEmail: hasTrustedEmail(candidate),
+        createdAt: candidate.createdAt,
+      }));
   },
 });

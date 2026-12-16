@@ -1,6 +1,9 @@
 import { v } from "convex/values";
+import type { Id } from "../_generated/dataModel";
 import { mutation } from "../_generated/server";
 import { getAuthenticatedUserFromSession } from "../auth";
+import { assertWorkspaceWritable } from "../billing/access";
+import { authMutation } from "../lib/authWrappers";
 import { hasPermission } from "../permissions";
 import {
   clientPlatformValidator,
@@ -16,6 +19,7 @@ import {
   reassignContactEventsOnMerge,
 } from "../webhooks/emit";
 import {
+  MERGE_REASON_MANUAL,
   MERGE_REASON_VERIFIED_IDENTITY,
   collectCustomAttributeChanges,
   collectStateChanges,
@@ -26,10 +30,12 @@ import {
   locationValidator,
   mergeCustomAttributes,
   reassignVisitorLinksBeforeDeletion,
+  resolveMergedEmailProvenance,
   sanitizeCustomAttributesPatch,
   scheduleSeriesTriggerChanges,
 } from "./helpers";
-import { createError } from "../utils/errors";
+import { createError, throwNotFound, throwPermissionDenied } from "../utils/errors";
+import { normalizeEmail } from "../utils/strings";
 import { toWidgetLanguage } from "@answel/types";
 
 export const identify = mutation({
@@ -455,5 +461,188 @@ export const heartbeat = mutation({
     await ctx.db.patch(resolvedVisitorId, {
       lastSeenAt: Date.now(),
     });
+  },
+});
+
+export type MergeVisitorsResult = {
+  targetVisitorId: Id<"visitors">;
+  sourceVisitorId: Id<"visitors">;
+  reassignedConversations: number;
+  reassignedTickets: number;
+  reassignedSessions: number;
+  migratedPushTokens: number;
+  reassignedEvents: number;
+};
+
+/**
+ * Manually merge a duplicate source contact into a target contact sharing the same e-mail (#425).
+ * Allowed only for workspace members with `data.delete` permission (the same permission as contact
+ * deletion). Never alters automatic #269 rules; the team explicitly attests both contacts are the
+ * same person.
+ */
+export const merge = authMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    sourceVisitorId: v.id("visitors"),
+    targetVisitorId: v.id("visitors"),
+  },
+  permission: "data.delete",
+  handler: async (ctx, args): Promise<MergeVisitorsResult> => {
+    await assertWorkspaceWritable(ctx, args.workspaceId);
+
+    if (args.sourceVisitorId === args.targetVisitorId) {
+      throw createError("INVALID_INPUT", "Cannot merge a contact into itself");
+    }
+
+    const [source, target] = await Promise.all([
+      ctx.db.get(args.sourceVisitorId),
+      ctx.db.get(args.targetVisitorId),
+    ]);
+    if (!source) {
+      throwNotFound("Source contact");
+    }
+    if (!target) {
+      throwNotFound("Target contact");
+    }
+    if (source.workspaceId !== args.workspaceId || target.workspaceId !== args.workspaceId) {
+      throwPermissionDenied();
+    }
+
+    const sourceEmail = source.email ? normalizeEmail(source.email) : "";
+    const targetEmail = target.email ? normalizeEmail(target.email) : "";
+    if (!sourceEmail || !targetEmail || sourceEmail !== targetEmail) {
+      throw createError("INVALID_INPUT", "Contacts must share the same email address to be merged");
+    }
+
+    const now = Date.now();
+    const targetReadableId = target.readableId ?? formatReadableVisitorId(target._id);
+    const sourceReadableId = source.readableId ?? formatReadableVisitorId(source._id);
+
+    const mergedEmailProvenance = resolveMergedEmailProvenance(target, source, targetEmail);
+    const mergedEmail = mergedEmailProvenance ? targetEmail : target.email;
+
+    const targetHasName = Boolean(target.name?.trim());
+    const mergedName = targetHasName ? target.name : source.name;
+
+    // Keep verified identity on the target; if the target is not verified and the source is,
+    // carry over the source's verified identity so widget sessions keep resolving to the target.
+    const preserveTargetVerified = target.identityVerified === true;
+    const adoptSourceVerified = !preserveTargetVerified && source.identityVerified === true;
+    const mergedExternalUserId = preserveTargetVerified
+      ? target.externalUserId
+      : adoptSourceVerified
+        ? source.externalUserId
+        : (target.externalUserId ?? source.externalUserId);
+
+    const sourceCustomAttributes = source.customAttributes as Record<string, unknown> | undefined;
+    const targetCustomAttributes = target.customAttributes as Record<string, unknown> | undefined;
+    const mergedCustomAttributes = mergeCustomAttributes(
+      sourceCustomAttributes,
+      targetCustomAttributes
+    );
+
+    const firstSeenAt =
+      target.firstSeenAt !== undefined && source.firstSeenAt !== undefined
+        ? Math.min(target.firstSeenAt, source.firstSeenAt)
+        : (target.firstSeenAt ?? source.firstSeenAt);
+    const lastSeenAt =
+      target.lastSeenAt !== undefined && source.lastSeenAt !== undefined
+        ? Math.max(target.lastSeenAt, source.lastSeenAt)
+        : (target.lastSeenAt ?? source.lastSeenAt);
+
+    const stateChanges = collectStateChanges(
+      {
+        email: target.email,
+        name: target.name,
+        externalUserId: target.externalUserId,
+      },
+      {
+        email: mergedEmail,
+        name: mergedName,
+        externalUserId: mergedExternalUserId,
+      }
+    );
+    const attributeChanges = collectCustomAttributeChanges(
+      targetCustomAttributes,
+      mergedCustomAttributes
+    );
+
+    const transferSummary = await reassignVisitorLinksBeforeDeletion(ctx, {
+      workspaceId: args.workspaceId,
+      sourceVisitorId: source._id,
+      targetVisitorId: target._id,
+      now,
+    });
+
+    await ctx.db.patch(target._id, {
+      ...(target.readableId ? {} : { readableId: targetReadableId }),
+      ...(mergedEmail !== target.email && mergedEmail !== undefined ? { email: mergedEmail } : {}),
+      ...(mergedEmailProvenance ? { emailProvenance: mergedEmailProvenance } : {}),
+      ...(!targetHasName && source.name ? { name: source.name } : {}),
+      ...(adoptSourceVerified
+        ? {
+            ...(source.externalUserId ? { externalUserId: source.externalUserId } : {}),
+            identityVerified: true,
+            ...(source.identityVerifiedAt !== undefined
+              ? { identityVerifiedAt: source.identityVerifiedAt }
+              : {}),
+          }
+        : !preserveTargetVerified && !target.externalUserId && source.externalUserId
+          ? { externalUserId: source.externalUserId }
+          : {}),
+      ...(!target.location && source.location ? { location: source.location } : {}),
+      ...(!target.device && source.device ? { device: source.device } : {}),
+      ...(!target.referrer && source.referrer ? { referrer: source.referrer } : {}),
+      ...(!target.currentUrl && source.currentUrl ? { currentUrl: source.currentUrl } : {}),
+      ...(!target.language && source.language ? { language: source.language } : {}),
+      ...(firstSeenAt !== undefined && firstSeenAt !== target.firstSeenAt ? { firstSeenAt } : {}),
+      ...(lastSeenAt !== undefined && lastSeenAt !== target.lastSeenAt ? { lastSeenAt } : {}),
+      ...(mergedCustomAttributes !== undefined ? { customAttributes: mergedCustomAttributes } : {}),
+    });
+
+    await reassignContactEventsOnMerge(ctx, source._id, target._id);
+    await ctx.db.delete(source._id);
+
+    await scheduleSeriesTriggerChanges(ctx, {
+      workspaceId: args.workspaceId,
+      visitorId: target._id,
+      source: "visitor_state_changed",
+      changes: stateChanges,
+    });
+    await scheduleSeriesTriggerChanges(ctx, {
+      workspaceId: args.workspaceId,
+      visitorId: target._id,
+      source: "visitor_attribute_changed",
+      changes: attributeChanges,
+    });
+
+    await logAudit(ctx, {
+      workspaceId: args.workspaceId,
+      actorId: ctx.user._id,
+      actorType: "user",
+      action: "visitor.merged",
+      resourceType: "visitor",
+      resourceId: target._id,
+      metadata: {
+        sourceVisitorId: source._id,
+        sourceVisitorReadableId: sourceReadableId,
+        targetVisitorId: target._id,
+        targetVisitorReadableId: targetReadableId,
+        workspaceId: args.workspaceId,
+        reason: MERGE_REASON_MANUAL,
+        mergedAt: now,
+        reassignedConversations: transferSummary.reassignedConversations,
+        reassignedTickets: transferSummary.reassignedTickets,
+        reassignedSessions: transferSummary.reassignedSessions,
+        migratedPushTokens: transferSummary.migratedPushTokens,
+        reassignedEvents: transferSummary.reassignedEvents,
+      },
+    });
+
+    return {
+      targetVisitorId: target._id,
+      sourceVisitorId: source._id,
+      ...transferSummary,
+    };
   },
 });

@@ -20,7 +20,8 @@ import { useParams } from "next/navigation";
 import type { Id } from "@answel/convex/dataModel";
 import { getPersonInitials } from "@/lib/personIdentity";
 import { formatVisitorIdentityLabel } from "@/lib/visitorIdentity";
-import { useVisitorDetailConvex } from "../hooks/useVisitorsConvex";
+import { useVisitorDetailConvex, useVisitorDuplicatesConvex } from "../hooks/useVisitorsConvex";
+import { DuplicateContactsNotice } from "../DuplicateContactsNotice";
 import { VisitorDataActions } from "./VisitorDataActions";
 
 const MINUTE_MS = 60_000;
@@ -113,6 +114,7 @@ function VisitorDetailContent(): React.JSX.Element | null {
   const params = useParams();
   const visitorId = params.id as Id<"visitors">;
   const { detail } = useVisitorDetailConvex(activeWorkspace?._id, visitorId);
+  const { duplicates, mergeVisitors } = useVisitorDuplicatesConvex(activeWorkspace?._id, visitorId);
 
   if (!user || !activeWorkspace) {
     return null;
@@ -171,6 +173,13 @@ function VisitorDetailContent(): React.JSX.Element | null {
       toast.success("Contact ID copied");
     });
   };
+  const handleMergeDuplicate = async (sourceVisitorId: Id<"visitors">) => {
+    await mergeVisitors({
+      workspaceId: activeWorkspace._id,
+      sourceVisitorId,
+      targetVisitorId: visitor._id,
+    });
+  };
 
   return (
     <AppPageShell className="h-full overflow-y-auto">
@@ -219,6 +228,13 @@ function VisitorDetailContent(): React.JSX.Element | null {
             Copy ID
           </button>
         }
+      />
+
+      <DuplicateContactsNotice
+        duplicates={duplicates ?? []}
+        targetLabel={contactLabel}
+        canMerge={canManageData}
+        onMerge={handleMergeDuplicate}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">

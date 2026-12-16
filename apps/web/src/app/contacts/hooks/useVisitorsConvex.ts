@@ -1,7 +1,7 @@
 "use client";
 
 import type { Id } from "@answel/convex/dataModel";
-import { useWebQuery, webQueryRef } from "@/lib/convex/hooks";
+import { useWebMutation, useWebQuery, webMutationRef, webQueryRef } from "@/lib/convex/hooks";
 
 type PresenceFilter = "all" | "online" | "offline";
 
@@ -85,11 +85,44 @@ type VisitorDetailArgs = {
   visitorId: Id<"visitors">;
 };
 
+export type DuplicateContactSummary = {
+  _id: Id<"visitors">;
+  readableId: string;
+  name?: string;
+  email: string;
+  externalUserId?: string;
+  identityVerified?: boolean;
+  hasTrustedEmail: boolean;
+  createdAt: number;
+};
+
+type MergeVisitorsArgs = {
+  workspaceId: Id<"workspaces">;
+  sourceVisitorId: Id<"visitors">;
+  targetVisitorId: Id<"visitors">;
+};
+
+export type MergeVisitorsResult = {
+  targetVisitorId: Id<"visitors">;
+  sourceVisitorId: Id<"visitors">;
+  reassignedConversations: number;
+  reassignedTickets: number;
+  reassignedSessions: number;
+  migratedPushTokens: number;
+  reassignedEvents: number;
+};
+
 const VISITORS_DIRECTORY_QUERY_REF = webQueryRef<VisitorsDirectoryArgs, VisitorDirectoryResult>(
   "visitors:listDirectory"
 );
 const VISITOR_DETAIL_QUERY_REF = webQueryRef<VisitorDetailArgs, VisitorDirectoryDetailResult>(
   "visitors:getDirectoryDetail"
+);
+const FIND_DUPLICATES_BY_EMAIL_REF = webQueryRef<VisitorDetailArgs, DuplicateContactSummary[]>(
+  "visitors:findDuplicatesByEmail"
+);
+const MERGE_VISITORS_REF = webMutationRef<MergeVisitorsArgs, MergeVisitorsResult>(
+  "visitors:merge"
 );
 
 export function useVisitorsPageConvex(
@@ -121,5 +154,18 @@ export function useVisitorDetailConvex(workspaceId?: Id<"workspaces">, visitorId
       VISITOR_DETAIL_QUERY_REF,
       workspaceId && visitorId ? { workspaceId, visitorId } : "skip"
     ),
+  };
+}
+
+export function useVisitorDuplicatesConvex(
+  workspaceId?: Id<"workspaces">,
+  visitorId?: Id<"visitors">
+) {
+  return {
+    duplicates: useWebQuery(
+      FIND_DUPLICATES_BY_EMAIL_REF,
+      workspaceId && visitorId ? { workspaceId, visitorId } : "skip"
+    ),
+    mergeVisitors: useWebMutation(MERGE_VISITORS_REF),
   };
 }

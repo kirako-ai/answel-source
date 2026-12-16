@@ -69,6 +69,8 @@ import {
   useContactPanelPreference,
   useElementWidth,
 } from "./inboxThreadLayout";
+import { DuplicateContactsNotice } from "../contacts/DuplicateContactsNotice";
+import type { DuplicateContactSummary } from "../contacts/hooks/useVisitorsConvex";
 import { MentionPicker, mentionFieldProps } from "@/components/mentions/MentionPicker";
 import { MentionText } from "@/components/mentions/MentionText";
 import type { MentionPickerState } from "@/components/mentions/useMentionAutocomplete";
@@ -163,6 +165,10 @@ interface InboxThreadPaneProps {
   /** Other loaded conversations with the same contact. */
   visitorHistory?: InboxVisitorHistoryItem[];
   onSelectVisitorHistory?: (conversationId: Id<"conversations">) => void;
+  /** Other contacts in the workspace sharing this contact's e-mail (#425). */
+  duplicateContacts?: DuplicateContactSummary[];
+  canMergeContacts?: boolean;
+  onMergeContact?: (sourceVisitorId: Id<"visitors">) => Promise<void>;
 }
 
 function getContentTypeIcon(type: "article" | "internalArticle" | "snippet"): React.JSX.Element {
@@ -350,14 +356,22 @@ function VisitorContextPanel({
   details,
   history,
   onSelectHistory,
+  duplicateContacts,
+  targetLabel,
+  canMergeContacts,
+  onMergeContact,
   className,
 }: {
   details: VisitorContextDetails | null;
   history: InboxVisitorHistoryItem[];
   onSelectHistory?: (conversationId: Id<"conversations">) => void;
+  duplicateContacts: DuplicateContactSummary[];
+  targetLabel: string;
+  canMergeContacts: boolean;
+  onMergeContact?: (sourceVisitorId: Id<"visitors">) => Promise<void>;
   className?: string;
 }): React.JSX.Element | null {
-  if (!details && history.length === 0) return null;
+  if (!details && history.length === 0 && duplicateContacts.length === 0) return null;
   return (
     <aside className={cn("flex flex-col gap-3", className)} data-testid="inbox-visitor-context">
       {details ? (
@@ -411,6 +425,15 @@ function VisitorContextPanel({
             </div>
           ) : null}
         </section>
+      ) : null}
+      {duplicateContacts.length > 0 ? (
+        <DuplicateContactsNotice
+          duplicates={duplicateContacts}
+          targetLabel={targetLabel}
+          canMerge={canMergeContacts && Boolean(onMergeContact)}
+          onMerge={onMergeContact ?? (async () => {})}
+          compact
+        />
       ) : null}
       {history.length > 0 ? (
         <section className="terminal-card space-y-2 rounded-2xl p-3.5">
@@ -511,6 +534,9 @@ export function InboxThreadPane({
   getHandoffReasonLabel,
   visitorHistory = [],
   onSelectVisitorHistory,
+  duplicateContacts = [],
+  canMergeContacts = false,
+  onMergeContact,
 }: InboxThreadPaneProps): React.JSX.Element {
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const modifierKeyLabel = useModifierKeyLabel();
@@ -696,7 +722,11 @@ export function InboxThreadPane({
     </div>
   );
 
-  const hasContactPanel = Boolean(visitorDetails) || visitorHistory.length > 0;
+  const hasContactPanel =
+    Boolean(visitorDetails) || visitorHistory.length > 0 || duplicateContacts.length > 0;
+  const selectedContactLabel = selectedConversation
+    ? getConversationIdentityLabel(selectedConversation)
+    : "this contact";
   const [setPaneNode, paneWidth] = useElementWidth<HTMLDivElement>();
   const [contactPanelPreferred, setContactPanelPreferred] = useContactPanelPreference();
   const [isContactOverlayOpen, setIsContactOverlayOpen] = useState(false);
@@ -1501,6 +1531,10 @@ export function InboxThreadPane({
               details={visitorDetails}
               history={visitorHistory}
               onSelectHistory={onSelectVisitorHistory}
+              duplicateContacts={duplicateContacts}
+              targetLabel={selectedContactLabel}
+              canMergeContacts={canMergeContacts}
+              onMergeContact={onMergeContact}
               className="w-64 shrink-0 overflow-y-auto border-l border-border/70 bg-surface/40 p-4"
             />
           ) : null}
@@ -1543,6 +1577,10 @@ export function InboxThreadPane({
                   details={visitorDetails}
                   history={visitorHistory}
                   onSelectHistory={onSelectVisitorHistory}
+                  duplicateContacts={duplicateContacts}
+                  targetLabel={selectedContactLabel}
+                  canMergeContacts={canMergeContacts}
+                  onMergeContact={onMergeContact}
                   className="min-h-0 flex-1 overflow-y-auto p-4"
                 />
               </div>

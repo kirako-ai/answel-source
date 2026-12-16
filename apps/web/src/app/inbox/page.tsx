@@ -27,6 +27,7 @@ import {
 import { AtSign } from "lucide-react";
 import { sanitizeUiError } from "../ai-agent/format";
 import { TicketsWorkspace } from "../tickets/TicketsWorkspace";
+import { useVisitorDuplicatesConvex } from "../contacts/hooks/useVisitorsConvex";
 import {
   InboxViewTabs,
   parseInboxView,
@@ -346,6 +347,25 @@ function InboxContent(): React.JSX.Element | null {
 
   const selectedConversation =
     conversations?.find((conversation) => conversation._id === selectedConversationId) ?? null;
+  const { duplicates: duplicateContacts, mergeVisitors } = useVisitorDuplicatesConvex(
+    activeWorkspace?._id,
+    selectedConversation?.visitorId
+  );
+  const canMergeContacts =
+    activeWorkspace?.role === "owner" || activeWorkspace?.role === "admin";
+  const handleMergeDuplicateContact = useCallback(
+    async (sourceVisitorId: Id<"visitors">) => {
+      if (!activeWorkspace?._id || !selectedConversation?.visitorId) {
+        return;
+      }
+      await mergeVisitors({
+        workspaceId: activeWorkspace._id,
+        sourceVisitorId,
+        targetVisitorId: selectedConversation.visitorId,
+      });
+    },
+    [activeWorkspace?._id, mergeVisitors, selectedConversation?.visitorId]
+  );
   const visitorHistory = useMemo<InboxVisitorHistoryItem[]>(() => {
     const visitorId = selectedConversation?.visitorId;
     if (!visitorId) {
@@ -1211,6 +1231,9 @@ function InboxContent(): React.JSX.Element | null {
                   onSelectVisitorHistory={(conversationId) => {
                     void handleSelectConversation(conversationId);
                   }}
+                  duplicateContacts={duplicateContacts ?? []}
+                  canMergeContacts={canMergeContacts}
+                  onMergeContact={handleMergeDuplicateContact}
                 />
                 {selectedConversationId && (
                   <AdaptiveSecondaryPanel
