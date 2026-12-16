@@ -104,6 +104,45 @@ function CampaignsContent() {
     seriesList,
   } = useCampaignsPageConvex(activeWorkspace?._id);
 
+  const handleDeleteEmail = async (campaign: { _id: Id<"emailCampaigns">; name: string }) => {
+    const confirmed = await appConfirm({
+      title: "Delete email campaign",
+      message: `Delete "${campaign.name}"? This cannot be undone.`,
+      confirmText: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    await deleteEmailCampaign({ id: campaign._id });
+  };
+
+  const handleDeletePush = async (campaign: { _id: Id<"pushCampaigns">; name: string }) => {
+    const confirmed = await appConfirm({
+      title: "Delete push campaign",
+      message: `Delete "${campaign.name}"? This cannot be undone.`,
+      confirmText: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    await deletePushCampaign({ id: campaign._id });
+  };
+
+  const handleDeleteSeries = async (series: { _id: Id<"series">; name: string }) => {
+    const confirmed = await appConfirm({
+      title: "Delete series",
+      message: `Delete "${series.name}"? This cannot be undone.`,
+      confirmText: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    await deleteSeries({ id: series._id });
+  };
+
   const handleDeleteCarousel = async (id: Id<"carousels">) => {
     setCarouselActionError(null);
     if (!(await appConfirm("Delete this carousel? This also removes impression analytics."))) {
@@ -288,7 +327,7 @@ function CampaignsContent() {
               campaigns={emailCampaigns?.filter((c: NonNullable<typeof emailCampaigns>[number]) =>
                 c.name.toLowerCase().includes(searchQuery.toLowerCase())
               )}
-              onDelete={deleteEmailCampaign}
+              onDelete={handleDeleteEmail}
               onPause={pauseEmailCampaign}
             />
           )}
@@ -298,7 +337,7 @@ function CampaignsContent() {
               campaigns={pushCampaigns?.filter((c: NonNullable<typeof pushCampaigns>[number]) =>
                 c.name.toLowerCase().includes(searchQuery.toLowerCase())
               )}
-              onDelete={deletePushCampaign}
+              onDelete={handleDeletePush}
               onPause={pausePushCampaign}
             />
           )}
@@ -319,7 +358,7 @@ function CampaignsContent() {
               series={seriesList?.filter((s: NonNullable<typeof seriesList>[number]) =>
                 s.name.toLowerCase().includes(searchQuery.toLowerCase())
               )}
-              onDelete={deleteSeries}
+              onDelete={handleDeleteSeries}
               onPause={pauseSeries}
               onActivate={activateSeries}
             />
@@ -345,7 +384,7 @@ function EmailCampaignsList({
         createdAt: number;
       }>
     | undefined;
-  onDelete: (args: { id: Id<"emailCampaigns"> }) => Promise<null>;
+  onDelete: (campaign: { _id: Id<"emailCampaigns">; name: string }) => Promise<void>;
   onPause: (args: { id: Id<"emailCampaigns"> }) => Promise<null>;
 }) {
   const now = useNow(Boolean(campaigns?.some((c) => c.audienceBuild)));
@@ -423,9 +462,10 @@ function EmailCampaignsList({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => onDelete({ id: campaign._id })}
+                      onClick={() => void onDelete({ _id: campaign._id, name: campaign.name })}
                       className="text-status-error hover:text-status-error"
                       title="Delete"
+                      aria-label={`Delete ${campaign.name}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -454,7 +494,7 @@ function PushCampaignsList({
         createdAt: number;
       }>
     | undefined;
-  onDelete: (args: { id: Id<"pushCampaigns"> }) => Promise<null>;
+  onDelete: (campaign: { _id: Id<"pushCampaigns">; name: string }) => Promise<void>;
   onPause: (args: { id: Id<"pushCampaigns"> }) => Promise<null>;
 }) {
   if (!campaigns?.length) {
@@ -517,9 +557,10 @@ function PushCampaignsList({
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => onDelete({ id: campaign._id })}
+                    onClick={() => void onDelete({ _id: campaign._id, name: campaign.name })}
                     className="text-status-error hover:text-status-error"
                     title="Delete"
+                    aria-label={`Delete ${campaign.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -656,7 +697,7 @@ function SeriesList({
         createdAt: number;
       }>
     | undefined;
-  onDelete: (args: { id: Id<"series"> }) => Promise<null>;
+  onDelete: (series: { _id: Id<"series">; name: string }) => Promise<void>;
   onPause: (args: { id: Id<"series"> }) => Promise<null>;
   onActivate: (args: { id: Id<"series"> }) => Promise<null>;
 }) {
@@ -724,9 +765,10 @@ function SeriesList({
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => onDelete({ id: s._id })}
+                    onClick={() => void onDelete({ _id: s._id, name: s.name })}
                     className="text-status-error hover:text-status-error"
                     title="Delete"
+                    aria-label={`Delete ${s.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

@@ -20,7 +20,7 @@ async function openSeriesTab(page: Page) {
   await expect(seriesTabButton).toBeVisible({ timeout: 10000 });
   await seriesTabButton.click();
 
-  await expect(page.getByRole("button", { name: /new\s+series/i })).toBeVisible({
+  await expect(page.getByRole("button", { name: /^new\s+series$/i })).toBeVisible({
     timeout: 10000,
   });
 }
@@ -28,7 +28,7 @@ async function openSeriesTab(page: Page) {
 async function openSeriesBuilderForNewSeries(page: Page) {
   await openSeriesTab(page);
 
-  const newSeriesButton = page.getByRole("button", { name: /new\s+series/i });
+  const newSeriesButton = page.getByRole("button", { name: /^new\s+series$/i });
   for (let attempt = 0; attempt < 3; attempt++) {
     await expect(newSeriesButton).toBeVisible({ timeout: 10000 });
     await newSeriesButton.click();
@@ -57,7 +57,7 @@ test.describe("Series Builder", () => {
   test("should display series list", async ({ page }) => {
     await openSeriesTab(page);
 
-    await expect(page.getByRole("button", { name: /new\s+series/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^new\s+series$/i })).toBeVisible();
   });
 
   test("should create a new series", async ({ page }) => {

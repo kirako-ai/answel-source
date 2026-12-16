@@ -34,7 +34,7 @@ test.describe("Checklists", () => {
     await page.waitForLoadState("networkidle").catch(() => {});
 
     // Look for New Checklist button
-    const createBtn = page.getByRole("button", { name: /new checklist/i });
+    const createBtn = page.getByRole("button", { name: /^new checklist$/i });
     if (await createBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await createBtn.click();
       await page.waitForLoadState("networkidle").catch(() => {});
@@ -48,7 +48,7 @@ test.describe("Checklists", () => {
     await page.waitForLoadState("networkidle").catch(() => {});
 
     // Look for checklist creation
-    const createBtn = page.getByRole("button", { name: /new checklist/i });
+    const createBtn = page.getByRole("button", { name: /^new checklist$/i });
     if (await createBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await createBtn.click();
       await page.waitForLoadState("networkidle").catch(() => {});
@@ -71,7 +71,7 @@ test.describe("Checklists", () => {
     await page.waitForLoadState("networkidle").catch(() => {});
 
     // Navigate and look for task functionality
-    const createBtn = page.getByRole("button", { name: /new checklist/i });
+    const createBtn = page.getByRole("button", { name: /^new checklist$/i });
     if (await createBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await createBtn.click();
       await page.waitForLoadState("networkidle").catch(() => {});

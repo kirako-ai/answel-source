@@ -41,7 +41,7 @@ test.describe("Email Campaigns", () => {
     await gotoWithAuthRecovery(page, "/campaigns");
 
     // Click create email campaign button
-    const createBtn = page.getByRole("button", { name: /new.*email|create.*email|email/i });
+    const createBtn = page.getByRole("button", { name: /^(new.*email|create.*email|email)/i });
     if (await createBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       await createBtn.click();
 
@@ -54,7 +54,7 @@ test.describe("Email Campaigns", () => {
     await gotoWithAuthRecovery(page, "/campaigns");
 
     // Create a new email campaign
-    const createBtn = page.getByRole("button", { name: /new.*email|create.*email|email/i });
+    const createBtn = page.getByRole("button", { name: /^(new.*email|create.*email|email)/i });
     if (await createBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       await createBtn.click();
       await page.waitForURL(/\/campaigns\/email\//);
@@ -86,7 +86,7 @@ test.describe("Email Campaigns", () => {
   test("should show email preview", async ({ page }) => {
     await gotoWithAuthRecovery(page, "/campaigns");
 
-    const createBtn = page.getByRole("button", { name: /new.*email|create.*email|email/i });
+    const createBtn = page.getByRole("button", { name: /^(new.*email|create.*email|email)/i });
     if (await createBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       await createBtn.click();
       await page.waitForURL(/\/campaigns\/email\//);
