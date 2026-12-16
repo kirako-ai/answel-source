@@ -364,6 +364,7 @@ const CREATE_CHECKOUT_SESSION_REF = webActionRef<
     interval: BillingInterval;
     billingCountry: string;
     analytics?: CheckoutAnalyticsContext;
+    withPromotionCode?: boolean;
   },
   { url: string }
 >("billing/stripe:createCheckoutSession");

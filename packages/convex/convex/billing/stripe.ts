@@ -90,6 +90,11 @@ async function ensureStripeCustomer(
  * Open a Stripe Checkout page to subscribe the workspace, monthly or yearly. `billingCountry`
  * is an ISO 3166-1 alpha-2 code, or `OTHER` for a country outside Europe: it sets the
  * currency (euros for the EEA, Switzerland and the United Kingdom, US dollars elsewhere).
+ *
+ * `withPromotionCode`: the customer has a promotion code to enter on the Checkout page (codes
+ * offering the plan to friends, decided 2026-12-16). The rest of the trial is not kept, so
+ * that Checkout knows what is due now, and no payment method is asked when nothing is due.
+ * Without it, the Checkout page is unchanged.
  */
 export const createCheckoutSession = authAction({
   args: {
@@ -97,10 +102,12 @@ export const createCheckoutSession = authAction({
     interval: billingIntervalValidator,
     billingCountry: v.string(),
     analytics: v.optional(checkoutAnalyticsValidator),
+    withPromotionCode: v.optional(v.boolean()),
   },
   permission: BILLING_MANAGE_PERMISSION,
   handler: async (ctx, args): Promise<{ url: string }> => {
     const interval = args.interval as BillingInterval;
+    const withPromotionCode = args.withPromotionCode === true;
     const billingCountry = args.billingCountry.trim().toUpperCase();
     if (!/^([A-Z]{2}|OTHER)$/.test(billingCountry)) {
       throw createError("INVALID_INPUT", "Select a billing country.");
@@ -164,7 +171,10 @@ export const createCheckoutSession = authAction({
       [STRIPE_PLAN_VALUE_METADATA_KEY]: String(committedValue),
       ...buildCheckoutAnalyticsMetadata(args.analytics),
     };
-    const trialEnd = checkoutTrialEnd(context.trialEndsAt, Date.now());
+    // With a trial, Checkout would ask for a card even when the code makes everything free
+    const trialEnd = withPromotionCode
+      ? undefined
+      : checkoutTrialEnd(context.trialEndsAt, Date.now());
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
@@ -175,6 +185,10 @@ export const createCheckoutSession = authAction({
       // chosen in the app.
       currency: currencyForBillingCountry(billingCountry),
       line_items: lineItems,
+      // A 100% code on the plan leaves only the extra seats to pay: no card when there are none
+      ...(withPromotionCode
+        ? { allow_promotion_codes: true, payment_method_collection: "if_required" as const }
+        : {}),
       // A session holding a founder slot expires with the slot
       ...(founder
         ? { expires_at: Math.floor((Date.now() + FOUNDER_CHECKOUT_TTL_MS) / 1000) }
@@ -411,10 +425,12 @@ async function dispatchStripePurchaseToGa4(
   const currency = (session.currency ?? "usd").toUpperCase();
   const taxCents = session.total_details?.amount_tax ?? 0;
   const subtotalCents = session.amount_subtotal ?? session.amount_total ?? 0;
+  // A promotion code lowers what was really bought (to 0 for a plan offered to a friend)
+  const discountCents = session.total_details?.amount_discount ?? 0;
   const fallbackValue = Number(session.metadata?.[STRIPE_PLAN_VALUE_METADATA_KEY]);
   const value =
     subtotalCents > 0
-      ? subtotalCents / 100
+      ? Math.max(0, subtotalCents - discountCents) / 100
       : Number.isFinite(fallbackValue) && fallbackValue > 0
         ? fallbackValue
         : 0;

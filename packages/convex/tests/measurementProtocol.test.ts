@@ -343,6 +343,52 @@ describe("Stripe Checkout and webhook GA4 Measurement Protocol integration", () 
     expect(gaCalls).toHaveLength(1);
   });
 
+  it("reports the price really paid when a promotion code applies: 0 for a plan offered", async () => {
+    const seed = await seedWorkspace();
+    const gaCalls: Array<Record<string, unknown>> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith("https://www.google-analytics.com/mp/collect")) {
+        gaCalls.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+
+    const signed = await signWebhook({
+      id: "evt_mp_promo",
+      object: "event",
+      type: "checkout.session.completed",
+      created: 1712345700,
+      data: {
+        object: {
+          id: "cs_mp_promo",
+          object: "checkout.session",
+          mode: "subscription",
+          customer: "cus_promo",
+          subscription: "sub_promo",
+          currency: "eur",
+          amount_subtotal: 1900,
+          amount_total: 0,
+          total_details: { amount_discount: 1900, amount_tax: 0 },
+          metadata: {
+            answelWorkspaceId: seed.workspaceId,
+            answelAnalyticsConsent: "1",
+            answelGaClientId: "555555.1712345678",
+            answelPlanValue: "19",
+          },
+        },
+      },
+    });
+
+    const result = await t.action(internal.billing.stripe.handleStripeWebhook, signed);
+    expect(result).toEqual({ status: "processed" });
+    expect(gaCalls).toHaveLength(1);
+    expect(gaCalls[0]).toMatchObject({
+      events: [{ name: "purchase", params: { transaction_id: "cs_mp_promo", value: 0 } }],
+    });
+  });
+
   it("sends zero GA4 requests when analytics consent was refused at Checkout", async () => {
     const seed = await seedWorkspace();
     const fetchSpy = vi.spyOn(globalThis, "fetch");

@@ -1,10 +1,12 @@
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Id } from "@answel/convex/dataModel";
 import type { BillingStatus } from "./hooks/useSettingsSectionsConvex";
 
-const { billingStatusRef, aiUsageRef } = vi.hoisted(() => ({
+const { billingStatusRef, aiUsageRef, createCheckoutSessionMock } = vi.hoisted(() => ({
+  // Never resolves: the test does not follow the redirect to Stripe
+  createCheckoutSessionMock: vi.fn(() => new Promise<{ url: string }>(() => {})),
   billingStatusRef: { current: undefined as BillingStatus | undefined },
   aiUsageRef: {
     current: undefined as
@@ -31,7 +33,7 @@ vi.mock("./hooks/useSettingsSectionsConvex", () => ({
   useBillingSettingsSectionConvex: () => ({
     aiUsage: aiUsageRef.current,
     billingStatus: billingStatusRef.current,
-    createCheckoutSession: vi.fn(),
+    createCheckoutSession: createCheckoutSessionMock,
     createPortalSession: vi.fn(),
   }),
 }));
@@ -141,5 +143,31 @@ describe("BillingSettingsSection", () => {
     const overview = screen.getByTestId("billing-usage-overview");
     expect(overview.className).toContain("sm:grid-cols-2");
     expect(overview.children[2]?.className).toContain("sm:col-span-2");
+  });
+
+  it("opens Checkout with the promotion code option only when the box is checked", () => {
+    billingStatusRef.current = makeBilling({
+      status: "trialing",
+      trialEndsAt: Date.now() + 10 * 24 * 60 * 60 * 1000,
+      hasBillingAccount: false,
+      founder: { current: false, atCheckout: true, endsAt: Date.UTC(2027, 0, 1, 0, 0, 0) },
+    });
+    createCheckoutSessionMock.mockClear();
+    render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+
+    expect(screen.queryByText(/Enter it on the payment page/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("billing-promotion-code"));
+    expect(screen.getByText(/Enter it on the payment page/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Billing country"), { target: { value: "FR" } });
+    fireEvent.click(screen.getByRole("button", { name: "Subscribe monthly" }));
+    expect(createCheckoutSessionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: WORKSPACE_ID,
+        interval: "month",
+        billingCountry: "FR",
+        withPromotionCode: true,
+      })
+    );
   });
 });

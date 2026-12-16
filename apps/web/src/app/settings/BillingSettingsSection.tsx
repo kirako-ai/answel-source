@@ -7,6 +7,7 @@ import {
   AlertDescription,
   Badge,
   Button,
+  Checkbox,
   SettingGroup,
   SettingRow,
   cn,
@@ -253,6 +254,7 @@ export function BillingSettingsSection({
   const checkoutSessionId = searchParams.get("session_id");
   const [pendingAction, setPendingAction] = useState<BillingInterval | "portal" | null>(null);
   const [billingCountry, setBillingCountry] = useState("");
+  const [withPromotionCode, setWithPromotionCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const userEmail = auth?.user?.email;
@@ -335,7 +337,9 @@ export function BillingSettingsSection({
       : "USD";
     const base = isFounder ? (interval === "year" ? 190 : 19) : interval === "year" ? 290 : 29;
     const seatUnit = interval === "year" ? 90 : 9;
-    const value = base + (billingStatus?.seats.paid ?? 0) * seatUnit;
+    // The promotion codes offer the plan: only the extra seats are paid
+    const value =
+      (withPromotionCode ? 0 : base) + (billingStatus?.seats.paid ?? 0) * seatUnit;
     const itemId = `plan_${isFounder ? "founder" : "standard"}_${interval}`;
     const itemName = `answel ${isFounder ? "Founder" : "Standard"} Plan (${interval === "year" ? "Yearly" : "Monthly"})`;
     const items = [
@@ -358,6 +362,7 @@ export function BillingSettingsSection({
         interval,
         billingCountry,
         ...(analytics ? { analytics } : {}),
+        ...(withPromotionCode ? { withPromotionCode: true } : {}),
       })
     );
   };
@@ -523,6 +528,26 @@ export function BillingSettingsSection({
                 ))}
               </NativeSelect>
             </SettingRow>
+          )}
+
+          {canSubscribe && (
+            <div className="space-y-2 px-5 py-4">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Checkbox
+                  checked={withPromotionCode}
+                  onCheckedChange={(checked) => setWithPromotionCode(checked === true)}
+                  data-testid="billing-promotion-code"
+                />
+                I have a promo code
+              </label>
+              {withPromotionCode && (
+                <p className="text-sm text-muted-foreground">
+                  Enter it on the payment page. With a code, the rest of the trial is not kept:
+                  what the code does not cover is charged right away, and no card is asked when
+                  nothing is due.
+                </p>
+              )}
+            </div>
           )}
 
           {(canSubscribe || canOpenPortal || error) && (

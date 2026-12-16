@@ -589,3 +589,68 @@ describe("founder price", () => {
     expect(body.get("line_items[0][price]")).toBe("price_monthly");
   });
 });
+
+describe("promotion codes (plan offered to friends)", () => {
+  async function checkoutWithCode(seed: Awaited<ReturnType<typeof seedWorkspace>>) {
+    const requests = stubStripeApi(CHECKOUT_RESPONSES);
+    await asMember(seed).action(api.billing.stripe.createCheckoutSession, {
+      workspaceId: seed.workspaceId,
+      interval: "month",
+      billingCountry: "FR",
+      withPromotionCode: true,
+    });
+    vi.restoreAllMocks();
+    return requests.find((request) => request.path === "/v1/checkout/sessions")!.body;
+  }
+
+  it("leaves the usual Checkout unchanged: no code field, card asked, trial kept", async () => {
+    const seed = await seedWorkspace();
+    const body = await checkout(seed);
+    expect(body.get("allow_promotion_codes")).toBeNull();
+    expect(body.get("payment_method_collection")).toBeNull();
+    expect(body.get("subscription_data[trial_end]")).not.toBeNull();
+  });
+
+  it("opens Checkout with the code field, without the trial, and without a card when nothing is due", async () => {
+    const seed = await seedWorkspace();
+    const body = await checkoutWithCode(seed);
+    expect(body.get("allow_promotion_codes")).toBe("true");
+    expect(body.get("payment_method_collection")).toBe("if_required");
+    expect(body.get("subscription_data[trial_end]")).toBeNull();
+    // Still Managed Payments, at the price the workspace would get anyway
+    expect(body.get("managed_payments[enabled]")).toBe("true");
+    expect(body.get("line_items[0][price]")).toMatch(/^price_(founder_)?monthly$/);
+  });
+
+  it("bills the extra seats: the code covers the plan only, so a card is asked for them", async () => {
+    const seed = await seedWorkspace();
+    await insertMembers(seed.workspaceId, 4);
+    const body = await checkoutWithCode(seed);
+    expect(body.get("line_items[1][price]")).toBe("price_seat_monthly");
+    expect(body.get("line_items[1][quantity]")).toBe("2");
+    expect(body.get("payment_method_collection")).toBe("if_required");
+  });
+
+  it("activates the workspace for a subscription fully discounted, without a payment method", async () => {
+    const seed = await seedWorkspace();
+    await checkoutWithCode(seed);
+    // What Stripe sends for a plan at 0: an active subscription, no payment method, a discount
+    await postSubscriptionEvent("customer.subscription.created", {
+      ...subscriptionObject({
+        status: "active",
+        workspaceId: seed.workspaceId,
+        items: [{ id: "si_base", price: "price_founder_monthly", quantity: 1 }],
+      }),
+      default_payment_method: null,
+      discounts: ["di_friend"],
+    });
+    const row = await getSubscription(seed.workspaceId);
+    expect(row).toMatchObject({ status: "active", founderPricing: true, seatQuantity: 0 });
+    expect(row?.readOnlySince).toBeUndefined();
+    expect(row?.founderReservedUntil).toBeUndefined();
+    const status = await asMember(seed).query(api.billing.subscriptions.getBillingStatus, {
+      workspaceId: seed.workspaceId,
+    });
+    expect(status.access).toBe("full");
+  });
+});
