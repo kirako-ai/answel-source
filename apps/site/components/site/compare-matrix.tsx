@@ -515,9 +515,9 @@ const FEATURES: FeatureRow[] = [
   {
     id: "dev-mcp",
     category: "developers",
-    name: "First-party Hosted MCP Server (OAuth + API keys, 27+ AI clients)",
-    detail: "Claude, ChatGPT, Cursor, VS Code, OpenClaw, Hermes, n8n & more",
-    answel: inc("Included · 27+ clients"),
+    name: "First-party Hosted MCP Server (OAuth + API keys)",
+    detail: "Claude, ChatGPT, Cursor and any remote MCP client",
+    answel: inc("Included"),
     intercom: part("Beta / limited"),
     crisp: no(),
     chatwoot: part("3rd-party community only"),
@@ -930,7 +930,7 @@ export function CompareScoreboardSummary() {
     { name: "Tours, Tooltips, Checklists & Series", answel: "All 8 included", others: "+$99/mo add-on or missing" },
     { name: "Tickets, Kanban & Analytics", answel: "All 7 included", others: "$295/mo Plus on Crisp" },
     { name: "Native iOS, Android & RN SDKs", answel: "All 5 included", others: "WebView / community on Chatwoot" },
-    { name: "MCP (27+ AI clients) & Open Source", answel: "All 7 included", others: "Closed source or no hosted MCP" },
+    { name: "MCP & Open Source", answel: "All 7 included", others: "Closed source or no hosted MCP" },
   ];
 
   return (

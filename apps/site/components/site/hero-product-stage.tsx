@@ -3,12 +3,10 @@
 import { useState } from "react";
 import { Logo } from "./logo";
 
-type HeroTab = "inbox" | "ai-agent" | "analytics" | "mcp";
+type HeroTab = "inbox" | "mcp";
 
 const TABS: { id: HeroTab; label: string; url: string; badge?: string }[] = [
   { id: "inbox", label: "Inbox", url: "app.answel.com/inbox", badge: "2" },
-  { id: "ai-agent", label: "AI Agent", url: "app.answel.com/ai-agent", badge: "105/500" },
-  { id: "analytics", label: "Analytics", url: "app.answel.com/analytics" },
   { id: "mcp", label: "MCP & Apps", url: "app.answel.com/developers?tab=mcp" },
 ];
 
@@ -18,7 +16,7 @@ const CONVERSATIONS = [
     initials: "ML",
     name: "Maya Lin",
     subject: "Switch plans & cancel anytime?",
-    preview: "That's super clear — upgrading now!",
+    preview: "That's super clear, upgrading now!",
     time: "2m",
     status: "open" as const,
     ai: "AI HANDLED",
@@ -196,7 +194,7 @@ function InboxPane() {
           <div className="ml-auto max-w-[85%] rounded-xl rounded-br-sm border border-[#5ce1e6]/25 bg-[#5ce1e6]/[0.06] px-3.5 py-2.5 text-white/90">
             <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] text-[#5ce1e6]">
               <i className="size-1.5 rounded-full bg-[#5ce1e6] shadow-[0_0_8px_#5ce1e6]" />
-              <span>AI AGENT · ANSWERED FROM YOUR DOCS · 96% CONFIDENCE</span>
+              <span>AI AGENT · ANSWERED FROM YOUR DOCS</span>
             </div>
             <p>
               Yes! Up to 3 teammates are already included at no extra cost, and you can cancel in 1
@@ -204,10 +202,10 @@ function InboxPane() {
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px]">
               <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-white/75">
-                Plans &amp; billing · 98%
+                Plans &amp; billing
               </span>
               <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-white/75">
-                Inviting teammates · 92%
+                Inviting teammates
               </span>
             </div>
           </div>
@@ -215,7 +213,7 @@ function InboxPane() {
           {/* Internal note */}
           <div className="ml-auto max-w-[80%] rounded-xl border border-dashed border-[#fbbf24]/30 bg-[#fbbf24]/[0.05] px-3 py-2 text-[11.5px] text-white/80">
             <span className="font-mono text-[10px] text-[#fbbf24]">INTERNAL NOTE · @SAM</span>
-            <p className="mt-0.5">She just signed up from Product Hunt — let&apos;s send a quick welcome!</p>
+            <p className="mt-0.5">She just signed up. Let&apos;s send a quick welcome!</p>
           </div>
         </div>
 
@@ -240,136 +238,6 @@ function InboxPane() {
             </span>
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function AiAgentPane() {
-  return (
-    <div className="flex h-[430px] flex-col justify-between gap-4 overflow-hidden bg-[#09090b] p-4 text-left sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-mono text-[10px] tracking-[0.08em] text-[#5ce1e6]">AI AGENT</p>
-          <p className="text-[15px] font-medium text-white">Answers users 24/7 from your Help Center</p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#4ade80]/30 bg-[#4ade80]/10 px-2.5 py-0.5 font-mono text-[10px] text-[#4ade80]">
-          <i className="size-1.5 rounded-full bg-[#4ade80] shadow-[0_0_8px_#4ade80]" />
-          ACTIVE · POWERED BY CLAUDE
-        </span>
-      </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: "AI REPLIES", value: "105", sub: "395 left of 500", tone: "text-[#5ce1e6]" },
-          { label: "AUTO-RESOLVED", value: "75.2%", sub: "Without you lifting a finger", tone: "text-[#4ade80]" },
-          { label: "SATISFACTION", value: "92.6%", sub: "Rated helpful by users", tone: "text-[#4ade80]" },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-xl border border-white/[0.08] bg-[#111114] p-3.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
-          >
-            <p className="font-mono text-[9.5px] tracking-[0.06em] text-white/45">{kpi.label}</p>
-            <p className="mt-1.5 text-[24px] leading-none font-medium tracking-[-0.03em] text-white tabular-nums">
-              {kpi.value}
-            </p>
-            <p className={`mt-1.5 font-mono text-[10px] ${kpi.tone}`}>{kpi.sub}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <i className="size-2 rounded-full bg-[#fbbf24] shadow-[0_0_8px_#fbbf24]" />
-            <span className="text-[12.5px] font-medium text-white">Missing Help Articles (Knowledge Gaps)</span>
-          </div>
-          <span className="font-mono text-[10px] text-white/45">FIX IN 1 CLICK</span>
-        </div>
-        <ul className="mt-3 divide-y divide-white/[0.06] text-[12px]">
-          {[
-            { q: "How do I download a VAT invoice?", count: "7× asked", conf: "42% conf." },
-            { q: "How do I change our workspace domain?", count: "5× asked", conf: "58% conf." },
-            { q: "Do you offer annual billing discounts?", count: "4× asked", conf: "51% conf." },
-          ].map((gap) => (
-            <li key={gap.q} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-              <span className="min-w-0 flex-1 truncate text-white/85">{gap.q}</span>
-              <span className="font-mono text-[10px] text-white/45">{gap.count}</span>
-              <span className="rounded border border-[#fbbf24]/25 bg-[#fbbf24]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#fbbf24]">
-                {gap.conf}
-              </span>
-              <span className="rounded-md border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-white">
-                + Create article
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-function AnalyticsPane() {
-  return (
-    <div className="flex h-[430px] flex-col justify-between gap-4 overflow-hidden bg-[#09090b] p-4 text-left sm:p-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="font-mono text-[10px] tracking-[0.08em] text-[#5ce1e6]">ANALYTICS</p>
-          <p className="text-[15px] font-medium text-white">Support volume &amp; customer happiness</p>
-        </div>
-        <div className="flex items-center gap-1.5 font-mono text-[10px]">
-          <span className="rounded-full border border-[#5ce1e6]/40 bg-[#5ce1e6]/10 px-2.5 py-0.5 text-[#5ce1e6]">
-            30d
-          </span>
-          <span className="rounded-full border border-white/[0.1] px-2.5 py-0.5 text-white/55">
-            Export CSV
-          </span>
-        </div>
-      </div>
-
-      {/* Luminous neon area chart */}
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4">
-        <svg viewBox="0 0 600 180" className="h-[170px] w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="heroAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#5ce1e6" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#5ce1e6" stopOpacity="0.01" />
-            </linearGradient>
-            <filter id="heroNeon" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          <path
-            d="M0 142 C40 130, 55 155, 90 120 C125 88, 150 132, 195 104 C240 76, 265 110, 310 82 C355 54, 385 96, 430 62 C475 28, 510 58, 555 26 C575 16, 588 30, 600 38 L600 180 L0 180 Z"
-            fill="url(#heroAreaFill)"
-          />
-          <path
-            d="M0 142 C40 130, 55 155, 90 120 C125 88, 150 132, 195 104 C240 76, 265 110, 310 82 C355 54, 385 96, 430 62 C475 28, 510 58, 555 26 C575 16, 588 30, 600 38"
-            fill="none"
-            stroke="#5ce1e6"
-            strokeWidth="2.5"
-            filter="url(#heroNeon)"
-          />
-          <circle cx="555" cy="26" r="4.5" fill="#5ce1e6" filter="url(#heroNeon)" />
-        </svg>
-      </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { k: "AI RESPONSES", v: "105", d: "+18% vs earlier", c: "text-[#5ce1e6]" },
-          { k: "HANDOFF RATE", v: "24.8%", d: "-6.2% vs earlier", c: "text-[#fbbf24]" },
-          { k: "SATISFACTION", v: "92.6%", d: "+4.1% vs earlier", c: "text-[#4ade80]" },
-        ].map((item) => (
-          <div key={item.k} className="rounded-xl border border-white/[0.08] bg-[#111114] p-3.5">
-            <p className="font-mono text-[9.5px] text-white/45">{item.k}</p>
-            <p className="mt-1 text-[22px] font-medium text-white tabular-nums">{item.v}</p>
-            <p className={`mt-1 font-mono text-[10px] ${item.c}`}>{item.d}</p>
-          </div>
-        ))}
       </div>
     </div>
   );
@@ -414,8 +282,8 @@ function McpPane() {
       </div>
 
       <div className="rounded-xl border border-white/[0.08] bg-[#111114] px-3.5 py-2.5 font-mono text-[11px] text-white/60">
-        <span className="text-[#4ade80]">●</span> +19 more: DeepSeek · Kimi · Mistral · Windsurf ·
-        Cline · Zed · Raycast · n8n · Zapier · Make · LangChain
+        <span className="text-[#4ade80]">●</span> Any other remote MCP client, with OAuth or an API
+        key
       </div>
     </div>
   );
@@ -450,6 +318,7 @@ export function HeroProductStage() {
               <i className="size-2.5 rounded-full bg-white/[0.14]" />
             </span>
             <span className="ml-2 font-mono text-[11px] text-white/45">{current.url}</span>
+            <span className="font-mono text-[10px] text-white/30">Sample data</span>
           </div>
           <div
             role="tablist"
@@ -499,11 +368,11 @@ export function HeroProductStage() {
               {(
                 [
                   { id: "inbox" as const, label: "Inbox", pill: "2" },
-                  { id: "ai-agent" as const, label: "AI Agent", pill: "105/500", ai: true },
+                  { id: null, label: "AI Agent" },
                   { id: null, label: "Knowledge" },
                   { id: null, label: "Engage" },
                   { id: null, label: "Contacts" },
-                  { id: "analytics" as const, label: "Analytics" },
+                  { id: null, label: "Analytics" },
                 ] as const
               ).map((item) => {
                 const active = item.id !== null && item.id === activeTab;
@@ -530,13 +399,7 @@ export function HeroProductStage() {
                       )}
                       <span>{item.label}</span>
                       {"pill" in item && item.pill && (
-                        <span
-                          className={`rounded-full px-1.5 py-px font-mono text-[9.5px] ${
-                            "ai" in item && item.ai
-                              ? "border border-[#5ce1e6]/30 bg-[#5ce1e6]/10 text-[#5ce1e6]"
-                              : "border border-white/[0.12] bg-white/[0.06] text-white/85"
-                          }`}
-                        >
+                        <span className="rounded-full border border-white/[0.12] bg-white/[0.06] px-1.5 py-px font-mono text-[9.5px] text-white/85">
                           {item.pill}
                         </span>
                       )}
@@ -578,8 +441,6 @@ export function HeroProductStage() {
           {/* Active workspace content */}
           <div className="min-w-0">
             {activeTab === "inbox" && <InboxPane />}
-            {activeTab === "ai-agent" && <AiAgentPane />}
-            {activeTab === "analytics" && <AnalyticsPane />}
             {activeTab === "mcp" && <McpPane />}
           </div>
         </div>
@@ -619,7 +480,7 @@ export function HeroProductStage() {
               AI
             </div>
             <p className="text-white/85">
-              Yes — 3 seats are already included, and you can cancel in 1 click anytime.
+              Yes, 3 seats are already included, and you can cancel in 1 click anytime.
             </p>
             <div className="mt-2 space-y-1 border-t border-white/[0.07] pt-2">
               <p className="font-mono text-[9.5px] text-white/45">HELP CENTER SOURCES</p>
@@ -700,15 +561,14 @@ export function HelpCenterMiniPreview() {
             <p className="font-mono text-[9.5px] tracking-[0.06em] text-white/45">POPULAR ARTICLES</p>
             <ul className="mt-2 divide-y divide-white/[0.06] text-[12px]">
               {[
-                { title: "How to invite teammates & manage roles", helpful: "98% helpful" },
-                { title: "Connect your custom domain in 2 minutes", helpful: "95% helpful" },
-                { title: "Export invoices & add your VAT number", helpful: "96% helpful" },
-                { title: "Restrict articles to signed-in users only", helpful: "94% helpful" },
-                { title: "Set up automatic email forwarding", helpful: "97% helpful" },
-              ].map((art) => (
-                <li key={art.title} className="flex items-center justify-between gap-2 py-2">
-                  <span className="truncate text-white/85">{art.title}</span>
-                  <span className="shrink-0 font-mono text-[10px] text-[#4ade80]">{art.helpful}</span>
+                "How to invite teammates & manage roles",
+                "Connect your custom domain in 2 minutes",
+                "Export invoices & add your VAT number",
+                "Restrict articles to signed-in users only",
+                "Set up automatic email forwarding",
+              ].map((title) => (
+                <li key={title} className="py-2">
+                  <span className="block truncate text-white/85">{title}</span>
                 </li>
               ))}
             </ul>

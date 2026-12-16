@@ -13,7 +13,7 @@ import { links } from "@/lib/shared";
 export const metadata: Metadata = {
   title: "Features",
   description:
-    "Chat widget, shared inbox, tickets, help center, product tours, surveys, email campaigns and an AI agent. Plus a REST API, webhooks and an MCP server that works with 27+ clients.",
+    "Chat widget, shared inbox, tickets, help center, product tours, surveys, email campaigns and an AI agent. Plus a REST API, webhooks and an MCP server for Claude, ChatGPT, Cursor and any remote MCP client.",
   alternates: { canonical: "/features" },
 };
 
@@ -187,7 +187,7 @@ export default function FeaturesPage() {
         <div className="site-container flex flex-col items-center gap-5 pt-14 pb-12 text-center md:pt-20 md:pb-16">
           <p className="font-mono text-xs tracking-[0.06em] text-a-accent">PRODUCT</p>
           <h1 className="max-w-[900px] text-[36px] leading-[1.04] font-medium tracking-[-0.045em] text-balance sm:text-[54px] md:text-[66px]">
-            <span className="home-title">Everything you need to support, guide, and grow your users.</span>
+            <span className="home-title">The whole product, page by page.</span>
           </h1>
           <p className="max-w-[620px] text-lg text-a-muted">
             8 integrated pillars. One flat <PromoPrice suffix="/month" /> plan. Zero feature gates.
@@ -297,7 +297,7 @@ export default function FeaturesPage() {
         id="mcp"
         label="06 · MCP"
         title="Let your agents run support."
-        lead="One MCP endpoint, 27+ clients. Your agents read conversations, reply, triage tickets and update the help center."
+        lead="One MCP endpoint for Claude, ChatGPT, Cursor and any remote MCP client. Your agents read conversations, reply, triage tickets and update the help center."
         areas={[area("MCP"), area("YOUR DATA")]}
         flip
         beam="cyan"

@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: Connect Claude, Claude Duet, ChatGPT, Cursor, VS Code, Codex CLI, Grok Bot, Muse Spark, DeepSeek, Kimi, T3 Code, OpenBot, OpenClaw, Hermes, ReRun.build, Windsurf, Cline, Zed, n8n, Zapier or any MCP client to your answel workspace.
+description: Connect Claude, ChatGPT, Cursor, VS Code, Claude Code or any MCP client to your answel workspace.
 ---
 
 The answel MCP server gives an AI agent the daily operations of a workspace: read and search conversations, reply, leave internal notes, handle tickets, search and edit help center articles, and look up contacts.
@@ -153,15 +153,9 @@ Each of these clients supports remote **Streamable HTTP** MCP servers:
 - **OpenBot ([openbot.run](https://openbot.run/))**: open **Plugins / MCP > Add custom MCP server**, choose **Streamable HTTP**, and paste `https://mcp.answel.com/mcp`.
 - **ReRun.build**: open your **Vault**, add a custom MCP server with `https://mcp.answel.com/mcp` (OAuth sign-in or Bearer API key), and toggle it on for the AI coworkers that should access your support workspace.
 
-### Other compatible AI assistants & automation tools
+### Other clients
 
-Because answel exposes a standard Streamable HTTP MCP server (`https://mcp.answel.com/mcp`) with OAuth 2.1 and Bearer API key authentication, it works out of the box with:
-
-- **AI assistants**: Claude Duet, Muse Spark, DeepSeek, Kimi, Mistral Le Chat, Gemini, Perplexity, LibreChat
-- **Coding editors & launchers**: Windsurf, Cline, Zed, GitHub Copilot, Raycast
-- **Workflow & agent frameworks**: n8n (MCP Client Tool node), Zapier MCP, Make, LangChain (`MultiServerMCPClient`)
-
-Any other client that supports a remote HTTP MCP server with OAuth or an `Authorization` header works the same way.
+Any client that supports a remote MCP server over HTTP, with OAuth or an `Authorization` header, should work. If one does not, tell us.
 
 ### claude.ai and ChatGPT
 

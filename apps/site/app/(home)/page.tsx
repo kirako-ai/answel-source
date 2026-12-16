@@ -52,9 +52,9 @@ import {
  * light system, living demos, code highlighted at build time. Same content scope as before.
  */
 
-const pageTitle = "answel — Customer support, AI agent, help center & onboarding";
+const pageTitle = "answel: talk to your users, ship the rest";
 const pageDescription =
-  "All-in-one customer support and user onboarding for solo founders and small teams. Live chat widget, AI support agent, shared inbox, help center, tickets, product tours, surveys and email campaigns.";
+  "A chat widget, a shared inbox for chat and email, a help center, and an AI agent that answers from it. One script tag, one plan, code on GitHub.";
 
 export const metadata: Metadata = {
   title: { absolute: pageTitle },
@@ -116,7 +116,7 @@ const faqItems = [
   },
   {
     q: "Can I connect Claude, ChatGPT or Cursor to my workspace?",
-    a: "Yes. Connect 27+ MCP clients (Claude.ai, Claude Code, ChatGPT, Cursor, VS Code, Grok, OpenClaw, Hermes, Windsurf, n8n and more) to https://mcp.answel.com/mcp using OAuth or a scoped workspace API key. You choose read-only or read-and-write access, scoped strictly to one workspace.",
+    a: "Yes. Connect Claude, ChatGPT, Cursor or any remote MCP client to https://mcp.answel.com/mcp using OAuth or a scoped workspace API key. You choose read-only or read-and-write access, scoped strictly to one workspace.",
   },
   {
     q: "Is answel open source? Can I self-host it?",
@@ -332,17 +332,14 @@ export default function HomePage() {
           </Link>
 
           <h1 className="home-rise home-rise-2 mt-4 max-w-[1040px] text-[34px] leading-[1.06] font-medium tracking-[-0.04em] sm:text-[50px] md:text-[60px]">
-            <span className="home-title">Customer support &amp; onboarding.</span>
+            <span className="home-title">Talk to your users.</span>
             <br />
-            <span className="text-a-text/75">
-              Everything in one <PromoPrice suffix="/mo" /> tool.
-            </span>
+            <span className="text-a-text/75">Ship the rest.</span>
           </h1>
 
           <p className="home-rise home-rise-3 mt-4 max-w-[660px] text-[16px] leading-relaxed text-balance text-a-muted md:text-[17.5px]">
-            Add a chat bubble to your website or app in 2 minutes. Let AI answer common questions
-            from your help docs, reply to chat &amp; email in one inbox, and guide new users with
-            tours, surveys and emails.
+            A chat widget, a shared inbox for chat and email, a help center, and an AI agent that
+            answers from it. One script tag, one plan, code on GitHub.
           </p>
 
           <div className="home-rise home-rise-3 mt-5 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
@@ -377,7 +374,7 @@ export default function HomePage() {
               WHAT ANSWEL DOES FOR YOUR PRODUCT
             </p>
             <h2 className="mt-3 text-[28px] leading-[1.1] font-medium tracking-[-0.035em] text-balance sm:text-[38px] md:text-[44px]">
-              Everything you need to talk to users after you launch.
+              For the conversations that start after you launch.
             </h2>
             <p className="mt-3 text-[16px] leading-relaxed text-a-muted md:text-[17px]">
               Instead of stitching together 5 separate tools (or paying Intercom $500+/month), get
@@ -720,7 +717,7 @@ export default function HomePage() {
                   <span className="block text-a-muted">Ready for your AI agents.</span>
                 </>
               }
-              intro="Connect 27+ MCP clients (Claude, ChatGPT, Cursor, VS Code, OpenClaw…) in 1 click, or call our OpenAPI 3.1 REST API & Standard Webhooks."
+              intro="Connect Claude, ChatGPT, Cursor and any remote MCP client, or call our OpenAPI 3.1 REST API & Standard Webhooks."
             />
             <Link href="/features#developers" className="site-btn-secondary !min-h-10 !text-sm">
               12 framework guides &amp; API →
@@ -748,7 +745,7 @@ export default function HomePage() {
             "Managed cloud infrastructure with live uptime monitoring on status.answel.com and full transparency on /subprocessors.",
             "A public sub-processors page with an RSS feed. Error reports are stripped of visitor data and stored in the EU.",
             "Prefer full control? Self-host the published code on your own infrastructure, with no feature lock-in.",
-            "Export any visitor or your whole workspace as JSON, or delete it from the app at any time. No tracking cookies on answel.com.",
+            "Export any visitor or your whole workspace as JSON, or delete it from the app at any time. Analytics and ad cookies on answel.com are set only after you accept them.",
           ].map((t) => (
             <p key={t} className="flex gap-3">
               <Check />
@@ -766,6 +763,28 @@ export default function HomePage() {
           <TextLink href="/dpa">DPA →</TextLink>
           <TextLink href="/subprocessors">Sub-processors →</TextLink>
           <TextLink href="/privacy">Privacy →</TextLink>
+        </div>
+      </section>
+
+      <Hairline />
+
+      {/* FOUNDER */}
+      <section id="founder" className="site-container py-16 md:py-20">
+        <div className="home-reveal flex max-w-[760px] flex-col gap-4">
+          <p className="font-mono text-[12px] tracking-[0.06em] text-a-muted">Who builds answel</p>
+          <p className="text-[20px] leading-relaxed text-pretty text-a-text md:text-[23px]">
+            I&apos;m Gauthier Huguenin. I founded and run Kirako, a company in Paris that designs and
+            deploys AI agents for businesses. The chat on kirako.ai has run on answel since
+            December 16, 2026. The code is public under the AGPL, and there is one plan.
+          </p>
+          <p className="text-[15px] text-a-muted">
+            <a
+              href="https://x.com/leploutos"
+              className="text-a-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent"
+            >
+              Gauthier
+            </a>
+          </p>
         </div>
       </section>
 

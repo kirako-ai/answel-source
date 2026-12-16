@@ -5,8 +5,8 @@ import { BrandLogo, type BrandMark } from "@/components/site/home/brand-logo";
 import { SiteLink } from "@/components/site/site-link";
 
 /*
- * Flagship MCP showcase: a prompt playground that replays a realistic tool trace, the 12 clients
- * documented in the app (apps/web/src/app/developers/mcp-tab.tsx) and the 15 ecosystem clients.
+ * Flagship MCP showcase: a prompt playground that replays a realistic tool trace and the 12 clients
+ * documented in the app (apps/web/src/app/developers/mcp-tab.tsx).
  * The traces are illustrative: tool names are the real tools of the answel MCP server.
  */
 const MCP_URL = "https://mcp.answel.com/mcp";
@@ -98,24 +98,6 @@ const flagship: Client[] = [
   { name: "OpenClaw", note: "Streamable HTTP, API key", mark: { src: logo("openclaw.svg"), size: 28 } },
   { name: "Hermes", note: "One CLI command, OAuth", mark: { src: themed("hermes"), size: 28 } },
   { name: "ReRun.build", badge: "VAULT", note: "Add to your Vault", mark: { src: logo("rerun.png"), size: 36 } },
-];
-
-const ecosystem: { name: string; mark: BrandMark }[] = [
-  { name: "DeepSeek", mark: { src: logo("deepseek.svg"), size: 18 } },
-  { name: "Kimi", mark: { src: logo("kimi.svg"), size: 18 } },
-  { name: "Mistral", mark: { src: logo("mistral.svg"), size: 18 } },
-  { name: "Gemini", mark: { src: logo("gemini.svg"), size: 18 } },
-  { name: "Perplexity", mark: { src: logo("perplexity.svg"), size: 18 } },
-  { name: "Windsurf", mark: { src: themed("windsurf"), size: 18 } },
-  { name: "Cline", mark: { src: themed("cline"), size: 18 } },
-  { name: "Zed", mark: { src: themed("zed"), size: 18 } },
-  { name: "GitHub Copilot", mark: { src: themed("githubcopilot"), size: 18 } },
-  { name: "Raycast", mark: { src: themed("raycast"), size: 18 } },
-  { name: "LibreChat", mark: { src: logo("librechat.svg"), size: 18 } },
-  { name: "n8n", mark: { src: logo("n8n.svg"), size: 18 } },
-  { name: "Zapier", mark: { src: logo("zapier.svg"), size: 18 } },
-  { name: "Make", mark: { src: themed("make"), size: 18 } },
-  { name: "LangChain", mark: { src: themed("langchain"), size: 18 } },
 ];
 
 function useCopy() {
@@ -282,27 +264,6 @@ export function McpShowcase({ compact = false }: { compact?: boolean }) {
             <ClientCard key={c.name} client={c} />
           ))}
         </div>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <p className="font-mono text-[11px] tracking-[0.06em] text-a-muted">
-          AND {ecosystem.length} MORE IN THE ECOSYSTEM
-        </p>
-        <ul className="flex flex-wrap gap-2" aria-label="More MCP clients">
-          {ecosystem.map((e) => (
-            <li key={e.name}>
-              <SiteLink
-                href="/docs/mcp"
-                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-a-line px-3 text-xs text-a-muted transition-colors hover:border-a-strong hover:text-a-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent"
-              >
-                <span className="home-logo-tile home-logo-tile-sm !h-6 !w-6 !rounded-md" aria-hidden="true">
-                  <BrandLogo mark={e.mark} scale={0.8} />
-                </span>
-                {e.name}
-              </SiteLink>
-            </li>
-          ))}
-        </ul>
       </div>
     </div>
   );
