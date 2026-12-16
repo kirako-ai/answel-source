@@ -370,17 +370,38 @@ export function Widget({
   // - `useWidgetUnreadCues` owns unread cue side effects and suppression rules.
   // - `useWidgetTourBridge` owns host callback registration/update/cleanup.
 
-  const { sessionId, visitorId, setVisitorId, visitorIdRef, sessionToken, sessionTokenRef } =
-    useWidgetSession({
-      activeWorkspaceId,
-      userInfo,
-      workspaceValidation,
-      isOpen: view !== "launcher",
-      onboardingVerificationToken,
-      verificationToken,
-      clientVersion,
-      clientIdentifier,
-    });
+  const {
+    sessionId,
+    visitorId,
+    setVisitorId,
+    visitorIdRef,
+    sessionToken,
+    sessionTokenRef,
+    bootError,
+  } = useWidgetSession({
+    activeWorkspaceId,
+    userInfo,
+    workspaceValidation,
+    isOpen: view !== "launcher",
+    onboardingVerificationToken,
+    verificationToken,
+    clientVersion,
+    clientIdentifier,
+  });
+
+  // The page's origin is refused, by the origin check or by the session boot: the widget stays
+  // hidden and says why once in the console (#469)
+  const blockedOriginReason =
+    originError ?? (bootError?.code === "PERMISSION_DENIED" ? bootError.message : null);
+  const originWarningShownRef = useRef(false);
+  useEffect(() => {
+    if (!blockedOriginReason || originWarningShownRef.current) return;
+    originWarningShownRef.current = true;
+    console.warn(
+      `[answel widget] The widget is disabled on ${window.location.origin}: ${blockedOriginReason}. ` +
+        "Add it in Settings > Security > Allowed Origins."
+    );
+  }, [blockedOriginReason]);
 
   const { messengerSettings, effectiveTheme } = useWidgetSettings(
     activeWorkspaceId,
@@ -1365,8 +1386,7 @@ export function Widget({
     );
   }
 
-  if (originError) {
-    console.error("[answel widget] Origin validation failed:", originError);
+  if (blockedOriginReason) {
     return null;
   }
 

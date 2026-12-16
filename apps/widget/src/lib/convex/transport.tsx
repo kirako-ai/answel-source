@@ -240,11 +240,17 @@ export function WidgetConvexProvider({
     () => ({
       queries,
       runOverHttp: async (kind, ref, args) => {
+        if (kind === "mutation") {
+          // A mutation that throws is rolled back: nothing changed, so nothing to refetch.
+          // Refetching after a refusal fed the boot retry loop of #469.
+          const result = await http.mutation(ref as FunctionReference<"mutation", "public">, args);
+          queries.invalidateAll();
+          return result;
+        }
         try {
-          return kind === "mutation"
-            ? await http.mutation(ref as FunctionReference<"mutation", "public">, args)
-            : await http.action(ref as FunctionReference<"action", "public">, args);
+          return await http.action(ref as FunctionReference<"action", "public">, args);
         } finally {
+          // An action may have written before it failed
           queries.invalidateAll();
         }
       },

@@ -4,7 +4,7 @@ import { generateSessionId } from "../utils/session";
 import { detectDevice } from "../utils/device";
 import type { UserIdentification } from "../main";
 import { useWidgetMutation, widgetMutationRef } from "../lib/convex/hooks";
-import { getErrorMessage } from "@answel/web-shared";
+import { getErrorCode, getErrorMessage } from "@answel/web-shared";
 import { setDestroySessionCallback } from "../lib/sessionBridge";
 import { buildCustomAttributesPatch } from "../utils/customAttributes";
 
@@ -32,6 +32,46 @@ type RefreshSessionResult = {
 
 type HostedOnboardingVerificationResult = {
   accepted: boolean;
+};
+
+/**
+ * Boot refusals that the same call will get again: the session stays down until the workspace or
+ * the visitor's identity changes. Anything else (network, server) is retried with a backoff.
+ */
+const DEFINITIVE_BOOT_ERROR_CODES = new Set([
+  "PERMISSION_DENIED",
+  "NOT_FOUND",
+  "NOT_AUTHENTICATED",
+  "INVALID_INPUT",
+  "WORKSPACE_READ_ONLY",
+]);
+
+/**
+ * Same visitor identity for the boot: identify() builds a new object on each call, so a refusal
+ * is kept until the identity itself changes, not its object (#469).
+ */
+function isSameIdentity(
+  a: UserIdentification | undefined,
+  b: UserIdentification | undefined
+): boolean {
+  return a?.userId === b?.userId && a?.email === b?.email && a?.userHash === b?.userHash;
+}
+
+export const BOOT_RETRY_BASE_DELAY_MS = 1_000;
+export const BOOT_RETRY_MAX_DELAY_MS = 60_000;
+
+export function bootRetryDelay(attempt: number): number {
+  return Math.min(BOOT_RETRY_BASE_DELAY_MS * 2 ** attempt, BOOT_RETRY_MAX_DELAY_MS);
+}
+
+export type WidgetBootError = {
+  code: string;
+  message: string;
+};
+
+type BootBlock = WidgetBootError & {
+  workspaceId: string;
+  userInfo: UserIdentification | undefined;
 };
 
 const bootWidgetSessionMutationRef = widgetMutationRef<Record<string, unknown>, BootSessionResult>(
@@ -75,6 +115,12 @@ export function useWidgetSession({
   const sessionExpiresAtRef = useRef<number | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initializingSessionRef = useRef(false);
+  // Set after a definitive refusal: no new boot for the same workspace and identity (#469)
+  const [bootBlock, setBootBlock] = useState<BootBlock | null>(null);
+  // Bumped by the backoff timer to boot again after a transient failure
+  const [bootRetryTick, setBootRetryTick] = useState(0);
+  const bootRetryAttemptRef = useRef(0);
+  const bootRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
   const destroyedRef = useRef(false);
   const visitorIdRef = useRef<Id<"visitors"> | null>(null);
@@ -89,6 +135,15 @@ export function useWidgetSession({
   );
   const lastRecordedVerificationTokenRef = useRef<string | null>(null);
   const resolvedVerificationToken = onboardingVerificationToken ?? verificationToken;
+  // The boot only needs to know that the workspace exists. Its query result is a new object on
+  // each HTTP refetch, and depending on it re-ran the boot in a loop after a refusal (#469).
+  const workspaceReady = workspaceValidation !== undefined && workspaceValidation !== null;
+  const activeBootBlock =
+    bootBlock &&
+    bootBlock.workspaceId === activeWorkspaceId &&
+    isSameIdentity(bootBlock.userInfo, userInfo)
+      ? bootBlock
+      : null;
 
   // Schedule a session token refresh when <25% lifetime remains
   const scheduleTokenRefresh = useCallback(
@@ -135,6 +190,10 @@ export function useWidgetSession({
     isMountedRef.current = true;
     const handleDestroySession = () => {
       destroyedRef.current = true;
+      if (bootRetryTimerRef.current) {
+        clearTimeout(bootRetryTimerRef.current);
+        bootRetryTimerRef.current = null;
+      }
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = null;
@@ -152,6 +211,10 @@ export function useWidgetSession({
     return () => {
       isMountedRef.current = false;
       setDestroySessionCallback(null);
+      if (bootRetryTimerRef.current) {
+        clearTimeout(bootRetryTimerRef.current);
+        bootRetryTimerRef.current = null;
+      }
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = null;
@@ -169,12 +232,9 @@ export function useWidgetSession({
           return;
         }
 
-        // Verify workspace exists before proceeding
-        if (workspaceValidation === undefined) {
-          return; // Still loading
-        }
-        if (workspaceValidation === null) {
-          return; // Workspace not found - error already set
+        // Wait until the workspace is known to exist (a missing one is reported by validation)
+        if (!workspaceReady) {
+          return;
         }
 
         const workspaceId = activeWorkspaceId as Id<"workspaces">;
@@ -200,6 +260,7 @@ export function useWidgetSession({
           clientVersion,
           clientIdentifier,
         });
+        bootRetryAttemptRef.current = 0;
         if (!bootResult?.visitor) return;
 
         if (!isMountedRef.current || destroyedRef.current) {
@@ -238,18 +299,38 @@ export function useWidgetSession({
         // Schedule automatic token refresh
         scheduleTokenRefresh(bootResult.sessionToken, bootResult.expiresAt);
       } catch (error) {
-        const msg = getErrorMessage(error, "");
-        if (
-          msg.includes("Origin validation failed") ||
-          msg.includes("Identity verification failed")
-        ) {
-          // These errors are surfaced via workspace/origin validation
-        } else {
-          console.error("Failed to initialize chat:", error);
+        if (!isMountedRef.current || destroyedRef.current || !activeWorkspaceId) {
+          return;
         }
+        const code = getErrorCode(error);
+        if (code && DEFINITIVE_BOOT_ERROR_CODES.has(code)) {
+          const message = getErrorMessage(error, code);
+          // An origin refusal is reported once by the widget shell, which also hides the widget
+          if (code !== "PERMISSION_DENIED") {
+            console.warn(`[answel widget] Widget session refused: ${message}`);
+          }
+          setBootBlock({ code, message, workspaceId: activeWorkspaceId, userInfo });
+          return;
+        }
+        const delay = bootRetryDelay(bootRetryAttemptRef.current);
+        bootRetryAttemptRef.current += 1;
+        console.warn(
+          `[answel widget] Could not start the widget session, retrying in ${Math.round(delay / 1000)}s:`,
+          error
+        );
+        if (bootRetryTimerRef.current) {
+          clearTimeout(bootRetryTimerRef.current);
+        }
+        bootRetryTimerRef.current = setTimeout(() => {
+          bootRetryTimerRef.current = null;
+          setBootRetryTick((tick) => tick + 1);
+        }, delay);
       }
     }
 
+    if (activeBootBlock || bootRetryTimerRef.current) {
+      return;
+    }
     if (!visitorId && !initializingSessionRef.current) {
       initializingSessionRef.current = true;
       initChat().finally(() => {
@@ -261,7 +342,9 @@ export function useWidgetSession({
     sessionId,
     userInfo,
     activeWorkspaceId,
-    workspaceValidation,
+    workspaceReady,
+    activeBootBlock,
+    bootRetryTick,
     onboardingVerificationToken,
     verificationToken,
     resolvedVerificationToken,
@@ -316,5 +399,8 @@ export function useWidgetSession({
     visitorIdRef,
     sessionToken,
     sessionTokenRef,
+    bootError: activeBootBlock
+      ? { code: activeBootBlock.code, message: activeBootBlock.message }
+      : null,
   };
 }
