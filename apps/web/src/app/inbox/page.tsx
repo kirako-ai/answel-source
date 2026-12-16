@@ -211,12 +211,9 @@ function InboxContent(): React.JSX.Element | null {
     InboxConversation[] | undefined
   >(undefined);
   const [mentionsUnavailable, setMentionsUnavailable] = useState(false);
-  const handleMentionedConversations = useCallback(
-    (next: InboxConversation[] | undefined) => {
-      setMentionedConversations((current) => (current === next ? current : next));
-    },
-    []
-  );
+  const handleMentionedConversations = useCallback((next: InboxConversation[] | undefined) => {
+    setMentionedConversations((current) => (current === next ? current : next));
+  }, []);
   const assigneeView = toAssigneeView(view);
   const handleViewChange = useCallback(
     (nextView: InboxView) => {
@@ -248,6 +245,9 @@ function InboxContent(): React.JSX.Element | null {
   const [ticketDraftSubject, setTicketDraftSubject] = useState("");
   const [ticketDraftDescription, setTicketDraftDescription] = useState("");
   const [ticketDraftPriority, setTicketDraftPriority] = useState<TicketPriority>("normal");
+  // Set once the agent types in the subject or description: the prefill then stops following
+  // the messages that keep loading or translating after the dialog opened
+  const ticketDraftEditedRef = useRef(false);
   const [readSyncConversationId, setReadSyncConversationId] = useState<Id<"conversations"> | null>(
     null
   );
@@ -364,8 +364,7 @@ function InboxContent(): React.JSX.Element | null {
     activeWorkspace?._id,
     selectedConversation?.visitorId
   );
-  const canMergeContacts =
-    activeWorkspace?.role === "owner" || activeWorkspace?.role === "admin";
+  const canMergeContacts = activeWorkspace?.role === "owner" || activeWorkspace?.role === "admin";
   const handleMergeDuplicateContact = useCallback(
     async (sourceVisitorId: Id<"visitors">) => {
       if (!activeWorkspace?._id || !selectedConversation?.visitorId) {
@@ -601,12 +600,24 @@ function InboxContent(): React.JSX.Element | null {
       selectedConversation as InboxConversation | null,
       messages as InboxMessage[] | undefined
     );
+    ticketDraftEditedRef.current = false;
     setTicketDraftSubject(draft.subject);
     setTicketDraftDescription(draft.description);
     setTicketDraftPriority("normal");
     setWorkflowError(null);
     setIsCreateTicketDialogOpen(true);
   }, [messages, selectedConversation]);
+
+  // Opened before the messages had loaded (or finished translating): fill the draft once they do
+  useEffect(() => {
+    if (!isCreateTicketDialogOpen || ticketDraftEditedRef.current) return;
+    const draft = buildTicketDraftFromConversation(
+      selectedConversation as InboxConversation | null,
+      messages as InboxMessage[] | undefined
+    );
+    setTicketDraftSubject(draft.subject);
+    setTicketDraftDescription(draft.description);
+  }, [isCreateTicketDialogOpen, messages, selectedConversation]);
 
   const handleSubmitCreateTicketDialog = useCallback(async () => {
     const created = await handleConvertToTicket({
@@ -1356,7 +1367,10 @@ function InboxContent(): React.JSX.Element | null {
               <Input
                 id="convert-ticket-subject"
                 value={ticketDraftSubject}
-                onChange={(event) => setTicketDraftSubject(event.target.value)}
+                onChange={(event) => {
+                  ticketDraftEditedRef.current = true;
+                  setTicketDraftSubject(event.target.value);
+                }}
                 placeholder="Brief description of the issue"
                 data-testid="convert-ticket-subject-input"
               />
@@ -1372,7 +1386,10 @@ function InboxContent(): React.JSX.Element | null {
               <Textarea
                 id="convert-ticket-description"
                 value={ticketDraftDescription}
-                onChange={(event) => setTicketDraftDescription(event.target.value)}
+                onChange={(event) => {
+                  ticketDraftEditedRef.current = true;
+                  setTicketDraftDescription(event.target.value);
+                }}
                 placeholder="Conversation context..."
                 className="min-h-[140px]"
                 data-testid="convert-ticket-description-input"
