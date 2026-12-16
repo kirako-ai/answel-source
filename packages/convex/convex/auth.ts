@@ -3,7 +3,7 @@ import { mutation, query, QueryCtx, MutationCtx, internalMutation } from "./_gen
 import { Doc, Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { createError } from "./utils/errors";
-import { createOwnWorkspace, defaultWorkspaceName } from "./lib/signupWorkspace";
+import { adoptHelpCenterSlugFromName, createOwnWorkspace } from "./lib/signupWorkspace";
 
 // Re-export Convex Auth functions so they're available as api.auth.signIn, api.auth.signOut
 export { signIn, signOut, store, isAuthenticated } from "./authConvex";
@@ -189,6 +189,7 @@ export const completeSignupProfile = mutation({
           const fallbackName = user.name?.trim() || trimmedName;
           const defaultWorkspaceNames = new Set(
             [
+              "My Workspace",
               `${emailPrefix}'s Workspace`,
               fallbackName ? `${fallbackName}'s Workspace` : "",
             ].filter((candidate) => candidate.length > 0)
@@ -199,6 +200,7 @@ export const completeSignupProfile = mutation({
 
           if (isDefaultWorkspaceName && currentName !== trimmedWorkspaceName) {
             await ctx.db.patch(workspace._id, { name: trimmedWorkspaceName });
+            await adoptHelpCenterSlugFromName(ctx.db, workspace, trimmedWorkspaceName);
             workspaceNameUpdated = true;
           }
         }
@@ -244,8 +246,12 @@ export const createFirstWorkspace = mutation({
         `Workspace name must be ${MAX_WORKSPACE_NAME_LENGTH} characters or less`
       );
     }
-    const workspaceName = trimmedName || defaultWorkspaceName(user.name, user.email);
-    const workspaceId = await createOwnWorkspace(ctx.db, userId, workspaceName, Date.now());
+    const workspaceId = await createOwnWorkspace(
+      ctx.db,
+      userId,
+      { name: user.name, email: user.email, workspaceName: trimmedName },
+      Date.now()
+    );
     return { workspaceId };
   },
 });

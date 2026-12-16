@@ -265,7 +265,7 @@ describe("passwordless sign-up and sign-in", () => {
     expect(user!.emailVerificationTime).toEqual(expect.any(Number));
     const memberships = await membershipsOf(user!._id);
     expect(memberships).toHaveLength(1);
-    expect(memberships[0].role).toBe("admin");
+    expect(memberships[0].role).toBe("owner");
   });
 
   it("an OAuth sign-in with a verified address links to the existing account", async () => {

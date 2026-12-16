@@ -11,11 +11,7 @@ import { Resend as ResendAPI } from "resend";
 import type { DatabaseWriter } from "./_generated/server";
 import { createError } from "./utils/errors";
 import { buildSignInCodeEmail, emailFrom } from "./email";
-import {
-  createOwnWorkspace,
-  defaultWorkspaceName,
-  hasPendingInvitation,
-} from "./lib/signupWorkspace";
+import { createOwnWorkspace, hasPendingInvitation } from "./lib/signupWorkspace";
 import { REVIEW_DEMO_PROVIDER_ID, authorizeReviewDemo, reviewDemoCrypto } from "./reviewDemo";
 import { rememberAppleRefreshToken } from "./lib/appleSignIn";
 
@@ -306,11 +302,7 @@ const createOrUpdateAnswelUser: CreateOrUpdateUser = async (ctx, args) => {
     return userId;
   }
 
-  const resolvedWorkspaceName =
-    workspaceName && workspaceName.length > 0
-      ? workspaceName
-      : defaultWorkspaceName(name, normalizedEmail);
-  await createOwnWorkspace(db, userId, resolvedWorkspaceName, now);
+  await createOwnWorkspace(db, userId, { name, email: normalizedEmail, workspaceName }, now);
 
   return userId;
 };

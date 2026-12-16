@@ -554,11 +554,18 @@ export const updateHelpCenterSlug = authMutation({
     if (!workspace) {
       throw createError("NOT_FOUND", "Workspace not found");
     }
+    // An address the admin confirms or sets is theirs: a rename no longer changes it (#470)
     if (workspace.helpCenterSlug === validation.slug) {
+      if (workspace.helpCenterSlugIsDefault) {
+        await ctx.db.patch(args.workspaceId, { helpCenterSlugIsDefault: undefined });
+      }
       return validation.slug;
     }
 
-    await ctx.db.patch(args.workspaceId, { helpCenterSlug: validation.slug });
+    await ctx.db.patch(args.workspaceId, {
+      helpCenterSlug: validation.slug,
+      helpCenterSlugIsDefault: undefined,
+    });
 
     await logAudit(ctx, {
       workspaceId: args.workspaceId,

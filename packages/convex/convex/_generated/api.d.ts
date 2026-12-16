@@ -124,6 +124,7 @@ import type * as migrations_backfillPushTokenProviders from "../migrations/backf
 import type * as migrations_migrateAuthSessions from "../migrations/migrateAuthSessions.js";
 import type * as migrations_migrateRolesToPermissions from "../migrations/migrateRolesToPermissions.js";
 import type * as migrations_normalizeEmbeddingModel from "../migrations/normalizeEmbeddingModel.js";
+import type * as migrations_promoteSignupAdminsToOwner from "../migrations/promoteSignupAdminsToOwner.js";
 import type * as migrations_removePasswordHash from "../migrations/removePasswordHash.js";
 import type * as migrations_removeUseSignedSessions from "../migrations/removeUseSignedSessions.js";
 import type * as notificationSettings from "../notificationSettings.js";
@@ -426,6 +427,7 @@ declare const fullApi: ApiFromModules<{
   "migrations/migrateAuthSessions": typeof migrations_migrateAuthSessions;
   "migrations/migrateRolesToPermissions": typeof migrations_migrateRolesToPermissions;
   "migrations/normalizeEmbeddingModel": typeof migrations_normalizeEmbeddingModel;
+  "migrations/promoteSignupAdminsToOwner": typeof migrations_promoteSignupAdminsToOwner;
   "migrations/removePasswordHash": typeof migrations_removePasswordHash;
   "migrations/removeUseSignedSessions": typeof migrations_removeUseSignedSessions;
   notificationSettings: typeof notificationSettings;

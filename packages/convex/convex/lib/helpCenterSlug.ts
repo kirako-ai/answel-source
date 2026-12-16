@@ -174,3 +174,21 @@ export async function generateUniqueHelpCenterSlug(
     }
   }
 }
+
+const DEFAULT_HELP_CENTER_SLUG_PREFIX = "workspace";
+
+/**
+ * Identifier for a workspace that has no name of its own yet (sign-up): `workspace-k3j9x2`.
+ * Never built from the default name, which holds the creator's name or e-mail address (#470).
+ */
+export async function generateDefaultHelpCenterSlug(db: DatabaseReader): Promise<string> {
+  for (;;) {
+    const candidate = withSuffix(
+      DEFAULT_HELP_CENTER_SLUG_PREFIX,
+      Math.random().toString(36).slice(2, 8).padEnd(6, "0")
+    );
+    if (!(await isHelpCenterSlugTaken(db, candidate))) {
+      return candidate;
+    }
+  }
+}

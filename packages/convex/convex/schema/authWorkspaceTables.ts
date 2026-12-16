@@ -43,6 +43,10 @@ export const authWorkspaceTables = {
     helpCenterAccessPolicy: v.optional(v.union(v.literal("public"), v.literal("restricted"))),
     // Public help center identifier: help.answel.com/<helpCenterSlug> (#188). Unique.
     helpCenterSlug: v.optional(v.string()),
+    // True while helpCenterSlug is the neutral one given at sign-up, before the workspace had
+    // a name of its own (#470): the first rename replaces it with one made from the new name.
+    // Cleared by that rename or when an admin sets the address.
+    helpCenterSlugIsDefault: v.optional(v.boolean()),
     // Language of the articles as written (#189): "en", "fr", "es" or "de". English when missing.
     helpCenterDefaultLanguage: v.optional(helpCenterLanguageValidator),
     signupMode: v.optional(v.union(v.literal("invite-only"), v.literal("domain-allowlist"))),

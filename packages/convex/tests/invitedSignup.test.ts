@@ -342,7 +342,7 @@ describe("invited sign-up (#380)", () => {
       name: "My team",
     });
     const memberships = await membershipsOf(user!._id);
-    expect(memberships.map((m) => [m.workspaceId, m.role])).toEqual([[workspaceId, "admin"]]);
+    expect(memberships.map((m) => [m.workspaceId, m.role])).toEqual([[workspaceId, "owner"]]);
     expect((await findUser(email))!.workspaceId).toBe(workspaceId);
 
     await expect(asUser.mutation(api.auth.createFirstWorkspace, {})).rejects.toThrow(
