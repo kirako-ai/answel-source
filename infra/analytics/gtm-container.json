@@ -5,8 +5,8 @@
     "accountId": "0",
     "containerId": "0",
     "containerVersionId": "1",
-    "name": "answel - Initial GA4 & Google Ads Ready",
-    "description": "Initial GTM container for answel.com and app.answel.com. Replace G-XXXXXXXXXX in the constant variable 'GA4 - Measurement ID' after import, verify Consent Overview is enabled, then publish.",
+    "name": "answel - GA4 events & Google Ads ready (prod v6)",
+    "description": "Reference of the production container GTM-PH9V6PQK (account answel web, version 6, 2026-12-16). Do NOT import it with Overwrite: this container is the Tag Manager container converted by Google from the GA4 stream G-ZZ33DH9ZHS. It also holds, managed in the GTM UI and absent from this file: the native 'Google Analytics' tag (Measurement ID G-ZZ33DH9ZHS, trigger Initialization - All Pages), the Settings tab (cross-domain: answel.com exact + contains app.answel.com; unwanted referrals: checkout.stripe.com, billing.stripe.com, link.com, accounts.google.com, github.com, appleid.apple.com, api.answel.com; automatic user-provided data detection OFF; automatic events detection default). page_view is sent by the native tag (initial load and history changes), so there is no custom page_view event tag. A second Google tag (googtag) with the same ID makes the destination hang and no GA4 hit is sent (#434).",
     "container": {
       "accountId": "0",
       "containerId": "0",
@@ -15,52 +15,6 @@
       "usageContext": ["WEB"]
     },
     "tag": [
-      {
-        "accountId": "0",
-        "containerId": "0",
-        "tagId": "1",
-        "name": "Google Tag - GA4",
-        "type": "googtag",
-        "parameter": [
-          {
-            "type": "TEMPLATE",
-            "key": "tagId",
-            "value": "{{GA4 - Measurement ID}}"
-          },
-          {
-            "type": "LIST",
-            "key": "configSettingsTable",
-            "list": [
-              {
-                "type": "MAP",
-                "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "send_page_view" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "false" }
-                ]
-              },
-              {
-                "type": "MAP",
-                "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "cookie_domain" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "auto" }
-                ]
-              },
-              {
-                "type": "MAP",
-                "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "allow_google_signals" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "false" }
-                ]
-              }
-            ]
-          }
-        ],
-        "firingTriggerId": ["2147479573"],
-        "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": {
-          "consentStatus": "NOT_SET"
-        }
-      },
       {
         "accountId": "0",
         "containerId": "0",
@@ -93,53 +47,20 @@
       {
         "accountId": "0",
         "containerId": "0",
-        "tagId": "3",
-        "name": "GA4 - Event - page_view",
-        "type": "gaawe",
-        "parameter": [
-          { "type": "TEMPLATE", "key": "eventName", "value": "page_view" },
-          { "type": "TEMPLATE", "key": "measurementIdOverride", "value": "{{GA4 - Measurement ID}}" },
-          {
-            "type": "LIST",
-            "key": "eventSettingsTable",
-            "list": [
-              {
-                "type": "MAP",
-                "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "page_path" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - page_path}}" }
-                ]
-              },
-              {
-                "type": "MAP",
-                "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "page_location" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - page_location}}" }
-                ]
-              },
-              {
-                "type": "MAP",
-                "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "page_title" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - page_title}}" }
-                ]
-              }
-            ]
-          }
-        ],
-        "firingTriggerId": ["101"],
-        "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": { "consentStatus": "NOT_SET" }
-      },
-      {
-        "accountId": "0",
-        "containerId": "0",
         "tagId": "4",
         "name": "GA4 - Event - sign_up",
         "type": "gaawe",
         "parameter": [
-          { "type": "TEMPLATE", "key": "eventName", "value": "sign_up" },
-          { "type": "TEMPLATE", "key": "measurementIdOverride", "value": "{{GA4 - Measurement ID}}" },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "sign_up"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 - Measurement ID}}"
+          },
           {
             "type": "LIST",
             "key": "eventSettingsTable",
@@ -147,29 +68,61 @@
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "method" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - method}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "method"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - method}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_source" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_source}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_source"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_source}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_medium" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_medium}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_medium"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_medium}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_campaign" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_campaign}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_campaign"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_campaign}}"
+                  }
                 ]
               }
             ]
@@ -177,7 +130,9 @@
         ],
         "firingTriggerId": ["102"],
         "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": { "consentStatus": "NOT_SET" }
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
       },
       {
         "accountId": "0",
@@ -186,10 +141,26 @@
         "name": "GA4 - Event - begin_checkout",
         "type": "gaawe",
         "parameter": [
-          { "type": "TEMPLATE", "key": "eventName", "value": "begin_checkout" },
-          { "type": "TEMPLATE", "key": "measurementIdOverride", "value": "{{GA4 - Measurement ID}}" },
-          { "type": "BOOLEAN", "key": "sendEcommerceData", "value": "true" },
-          { "type": "TEMPLATE", "key": "getEcommerceDataFrom", "value": "dataLayer" },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "begin_checkout"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 - Measurement ID}}"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "sendEcommerceData",
+            "value": "true"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "getEcommerceDataFrom",
+            "value": "dataLayer"
+          },
           {
             "type": "LIST",
             "key": "eventSettingsTable",
@@ -197,22 +168,46 @@
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_source" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_source}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_source"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_source}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_medium" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_medium}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_medium"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_medium}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_campaign" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_campaign}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_campaign"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_campaign}}"
+                  }
                 ]
               }
             ]
@@ -220,7 +215,9 @@
         ],
         "firingTriggerId": ["103"],
         "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": { "consentStatus": "NOT_SET" }
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
       },
       {
         "accountId": "0",
@@ -229,10 +226,26 @@
         "name": "GA4 - Event - purchase",
         "type": "gaawe",
         "parameter": [
-          { "type": "TEMPLATE", "key": "eventName", "value": "purchase" },
-          { "type": "TEMPLATE", "key": "measurementIdOverride", "value": "{{GA4 - Measurement ID}}" },
-          { "type": "BOOLEAN", "key": "sendEcommerceData", "value": "true" },
-          { "type": "TEMPLATE", "key": "getEcommerceDataFrom", "value": "dataLayer" },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "purchase"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 - Measurement ID}}"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "sendEcommerceData",
+            "value": "true"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "getEcommerceDataFrom",
+            "value": "dataLayer"
+          },
           {
             "type": "LIST",
             "key": "eventSettingsTable",
@@ -240,22 +253,46 @@
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_source" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_source}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_source"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_source}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_medium" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_medium}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_medium"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_medium}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "utm_campaign" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - utm_campaign}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "utm_campaign"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - utm_campaign}}"
+                  }
                 ]
               }
             ]
@@ -263,7 +300,9 @@
         ],
         "firingTriggerId": ["104"],
         "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": { "consentStatus": "NOT_SET" }
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
       },
       {
         "accountId": "0",
@@ -272,8 +311,16 @@
         "name": "GA4 - Event - cta_click",
         "type": "gaawe",
         "parameter": [
-          { "type": "TEMPLATE", "key": "eventName", "value": "cta_click" },
-          { "type": "TEMPLATE", "key": "measurementIdOverride", "value": "{{GA4 - Measurement ID}}" },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "cta_click"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 - Measurement ID}}"
+          },
           {
             "type": "LIST",
             "key": "eventSettingsTable",
@@ -281,29 +328,61 @@
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "cta_location" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - cta_location}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "cta_location"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - cta_location}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "cta_label" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - cta_label}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "cta_label"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - cta_label}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "cta_destination" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - cta_destination}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "cta_destination"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - cta_destination}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "plan" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - plan}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "plan"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - plan}}"
+                  }
                 ]
               }
             ]
@@ -311,7 +390,9 @@
         ],
         "firingTriggerId": ["105"],
         "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": { "consentStatus": "NOT_SET" }
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
       },
       {
         "accountId": "0",
@@ -320,8 +401,16 @@
         "name": "GA4 - Event - view_founder_offer",
         "type": "gaawe",
         "parameter": [
-          { "type": "TEMPLATE", "key": "eventName", "value": "view_founder_offer" },
-          { "type": "TEMPLATE", "key": "measurementIdOverride", "value": "{{GA4 - Measurement ID}}" },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "view_founder_offer"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 - Measurement ID}}"
+          },
           {
             "type": "LIST",
             "key": "eventSettingsTable",
@@ -329,8 +418,16 @@
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "offer_open" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - offer_open}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "offer_open"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - offer_open}}"
+                  }
                 ]
               }
             ]
@@ -338,7 +435,9 @@
         ],
         "firingTriggerId": ["106"],
         "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": { "consentStatus": "NOT_SET" }
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
       },
       {
         "accountId": "0",
@@ -347,8 +446,16 @@
         "name": "GA4 - Event - generate_lead",
         "type": "gaawe",
         "parameter": [
-          { "type": "TEMPLATE", "key": "eventName", "value": "generate_lead" },
-          { "type": "TEMPLATE", "key": "measurementIdOverride", "value": "{{GA4 - Measurement ID}}" },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "generate_lead"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 - Measurement ID}}"
+          },
           {
             "type": "LIST",
             "key": "eventSettingsTable",
@@ -356,22 +463,46 @@
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "currency" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - currency}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "currency"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - currency}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "value" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - value}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "value"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - value}}"
+                  }
                 ]
               },
               {
                 "type": "MAP",
                 "map": [
-                  { "type": "TEMPLATE", "key": "parameter", "value": "lead_type" },
-                  { "type": "TEMPLATE", "key": "parameterValue", "value": "{{DLV - lead_type}}" }
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "lead_type"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{DLV - lead_type}}"
+                  }
                 ]
               }
             ]
@@ -379,7 +510,9 @@
         ],
         "firingTriggerId": ["107"],
         "tagFiringOption": "ONCE_PER_EVENT",
-        "consentSettings": { "consentStatus": "NOT_SET" }
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
       }
     ],
     "trigger": [
@@ -393,8 +526,16 @@
           {
             "type": "EQUALS",
             "parameter": [
-              { "type": "TEMPLATE", "key": "arg0", "value": "{{_event}}" },
-              { "type": "TEMPLATE", "key": "arg1", "value": "answel_page_view" }
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "answel_page_view"
+              }
             ]
           }
         ]
@@ -409,8 +550,16 @@
           {
             "type": "EQUALS",
             "parameter": [
-              { "type": "TEMPLATE", "key": "arg0", "value": "{{_event}}" },
-              { "type": "TEMPLATE", "key": "arg1", "value": "sign_up" }
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "sign_up"
+              }
             ]
           }
         ]
@@ -425,8 +574,16 @@
           {
             "type": "EQUALS",
             "parameter": [
-              { "type": "TEMPLATE", "key": "arg0", "value": "{{_event}}" },
-              { "type": "TEMPLATE", "key": "arg1", "value": "begin_checkout" }
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "begin_checkout"
+              }
             ]
           }
         ]
@@ -441,8 +598,16 @@
           {
             "type": "EQUALS",
             "parameter": [
-              { "type": "TEMPLATE", "key": "arg0", "value": "{{_event}}" },
-              { "type": "TEMPLATE", "key": "arg1", "value": "purchase" }
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "purchase"
+              }
             ]
           }
         ]
@@ -457,8 +622,16 @@
           {
             "type": "EQUALS",
             "parameter": [
-              { "type": "TEMPLATE", "key": "arg0", "value": "{{_event}}" },
-              { "type": "TEMPLATE", "key": "arg1", "value": "cta_click" }
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "cta_click"
+              }
             ]
           }
         ]
@@ -473,8 +646,16 @@
           {
             "type": "EQUALS",
             "parameter": [
-              { "type": "TEMPLATE", "key": "arg0", "value": "{{_event}}" },
-              { "type": "TEMPLATE", "key": "arg1", "value": "view_founder_offer" }
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "view_founder_offer"
+              }
             ]
           }
         ]
@@ -489,8 +670,16 @@
           {
             "type": "EQUALS",
             "parameter": [
-              { "type": "TEMPLATE", "key": "arg0", "value": "{{_event}}" },
-              { "type": "TEMPLATE", "key": "arg1", "value": "generate_lead" }
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "generate_lead"
+              }
             ]
           }
         ]
@@ -503,7 +692,13 @@
         "variableId": "201",
         "name": "GA4 - Measurement ID",
         "type": "c",
-        "parameter": [{ "type": "TEMPLATE", "key": "value", "value": "G-XXXXXXXXXX" }]
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "G-XXXXXXXXXX"
+          }
+        ]
       },
       {
         "accountId": "0",
@@ -512,9 +707,21 @@
         "name": "DLV - page_path",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "page_path" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "page_path"
+          }
         ]
       },
       {
@@ -524,9 +731,21 @@
         "name": "DLV - page_location",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "page_location" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "page_location"
+          }
         ]
       },
       {
@@ -536,9 +755,21 @@
         "name": "DLV - page_title",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "page_title" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "page_title"
+          }
         ]
       },
       {
@@ -548,9 +779,21 @@
         "name": "DLV - method",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "method" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "method"
+          }
         ]
       },
       {
@@ -560,9 +803,21 @@
         "name": "DLV - cta_location",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "cta_location" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "cta_location"
+          }
         ]
       },
       {
@@ -572,9 +827,21 @@
         "name": "DLV - cta_label",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "cta_label" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "cta_label"
+          }
         ]
       },
       {
@@ -584,9 +851,21 @@
         "name": "DLV - cta_destination",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "cta_destination" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "cta_destination"
+          }
         ]
       },
       {
@@ -596,9 +875,21 @@
         "name": "DLV - plan",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "plan" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "plan"
+          }
         ]
       },
       {
@@ -608,9 +899,21 @@
         "name": "DLV - offer_open",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "offer_open" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "offer_open"
+          }
         ]
       },
       {
@@ -620,9 +923,21 @@
         "name": "DLV - utm_source",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "utm_source" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "utm_source"
+          }
         ]
       },
       {
@@ -632,9 +947,21 @@
         "name": "DLV - utm_medium",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "utm_medium" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "utm_medium"
+          }
         ]
       },
       {
@@ -644,9 +971,21 @@
         "name": "DLV - utm_campaign",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "utm_campaign" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "utm_campaign"
+          }
         ]
       },
       {
@@ -656,9 +995,21 @@
         "name": "DLV - currency",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "currency" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "currency"
+          }
         ]
       },
       {
@@ -668,9 +1019,21 @@
         "name": "DLV - value",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "value" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "value"
+          }
         ]
       },
       {
@@ -680,17 +1043,49 @@
         "name": "DLV - lead_type",
         "type": "v",
         "parameter": [
-          { "type": "INTEGER", "key": "dataLayerVersion", "value": "2" },
-          { "type": "BOOLEAN", "key": "setDefaultValue", "value": "false" },
-          { "type": "TEMPLATE", "key": "name", "value": "lead_type" }
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "lead_type"
+          }
         ]
       }
     ],
     "builtInVariable": [
-      { "accountId": "0", "containerId": "0", "type": "EVENT", "name": "Event" },
-      { "accountId": "0", "containerId": "0", "type": "PAGE_URL", "name": "Page URL" },
-      { "accountId": "0", "containerId": "0", "type": "PAGE_PATH", "name": "Page Path" },
-      { "accountId": "0", "containerId": "0", "type": "PAGE_HOSTNAME", "name": "Page Hostname" }
+      {
+        "accountId": "0",
+        "containerId": "0",
+        "type": "EVENT",
+        "name": "Event"
+      },
+      {
+        "accountId": "0",
+        "containerId": "0",
+        "type": "PAGE_URL",
+        "name": "Page URL"
+      },
+      {
+        "accountId": "0",
+        "containerId": "0",
+        "type": "PAGE_PATH",
+        "name": "Page Path"
+      },
+      {
+        "accountId": "0",
+        "containerId": "0",
+        "type": "PAGE_HOSTNAME",
+        "name": "Page Hostname"
+      }
     ]
   }
 }
