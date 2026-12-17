@@ -2,24 +2,35 @@ import type { DiscoveryResponse, BackendValidationResult } from "./backend";
 
 const DISCOVERY_REQUEST_TIMEOUT_MS = 10000;
 
-/**
- * Convert a Convex URL to the HTTP endpoint URL.
- * Convex Cloud URLs use .convex.cloud for the real-time API
- * but .convex.site for HTTP endpoints.
- */
-function getHttpEndpointUrl(url: string): string {
-  // Convert .convex.cloud to .convex.site for HTTP endpoints
-  return url.replace(/\.convex\.cloud$/, ".convex.site");
+export interface ValidateBackendUrlOptions {
+  /**
+   * Optional public HTTP base URL serving `/.well-known/answel.json`
+   * (e.g. `https://api.answel.com`). When omitted or empty, falls back to
+   * deriving the HTTP endpoint from the backend URL (`.convex.cloud` -> `.convex.site`).
+   */
+  publicApiUrl?: string;
 }
 
-export async function validateBackendUrl(url: string): Promise<BackendValidationResult> {
-  // Normalize URL
-  let normalizedUrl = url.trim();
-
-  // Add https:// if no protocol specified
-  if (!normalizedUrl.startsWith("http://") && !normalizedUrl.startsWith("https://")) {
-    normalizedUrl = `https://${normalizedUrl}`;
+/**
+ * Resolve the HTTP endpoint URL for a Convex backend.
+ * Uses `publicApiUrl` when provided, otherwise converts `.convex.cloud` to `.convex.site`
+ * for Convex Cloud URLs and leaves self-hosted URLs unchanged.
+ */
+export function getHttpEndpointUrl(url: string, publicApiUrl?: string): string {
+  const override = publicApiUrl?.trim();
+  if (override) {
+    return normalizeBackendUrl(override);
   }
+  // Convert .convex.cloud to .convex.site for HTTP endpoints
+  return normalizeBackendUrl(url).replace(/\.convex\.cloud$/, ".convex.site");
+}
+
+export async function validateBackendUrl(
+  url: string,
+  options?: ValidateBackendUrlOptions
+): Promise<BackendValidationResult> {
+  // Normalize URL
+  const normalizedUrl = normalizeBackendUrl(url);
 
   // Reject HTTP URLs (require HTTPS)
   if (normalizedUrl.startsWith("http://")) {
@@ -29,12 +40,16 @@ export async function validateBackendUrl(url: string): Promise<BackendValidation
     };
   }
 
-  // Remove trailing slash
-  normalizedUrl = normalizedUrl.replace(/\/$/, "");
+  // Resolve HTTP endpoint URL (configured public API domain, or .convex.cloud -> .convex.site)
+  const httpEndpointUrl = getHttpEndpointUrl(normalizedUrl, options?.publicApiUrl);
+  if (httpEndpointUrl.startsWith("http://")) {
+    return {
+      valid: false,
+      error: "HTTPS is required for secure connections",
+    };
+  }
 
   try {
-    // Convert to HTTP endpoint URL (e.g., .convex.cloud -> .convex.site)
-    const httpEndpointUrl = getHttpEndpointUrl(normalizedUrl);
     const discoveryUrl = `${httpEndpointUrl}/.well-known/answel.json`;
 
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -110,5 +125,5 @@ export function normalizeBackendUrl(url: string): string {
     normalized = `https://${normalized}`;
   }
 
-  return normalized.replace(/\/$/, "");
+  return normalized.replace(/\/+$/, "");
 }

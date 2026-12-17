@@ -6,6 +6,7 @@ import { validateBackendUrl } from "@answel/types";
 
 // The app is hosted: its backend is fixed by the deployment configuration, never chosen by users.
 const BACKEND_URL = process.env.NEXT_PUBLIC_ANSWEL_DEFAULT_BACKEND_URL;
+const PUBLIC_API_URL = process.env.NEXT_PUBLIC_ANSWEL_PUBLIC_API_URL;
 
 function buildBackend(url: string, discovery: DiscoveryResponse): StoredBackend {
   return {
@@ -41,7 +42,9 @@ export function BackendProvider({ children }: { children: ReactNode }): React.JS
       }
 
       try {
-        const result = await validateBackendUrl(BACKEND_URL);
+        const result = await validateBackendUrl(BACKEND_URL, {
+          publicApiUrl: PUBLIC_API_URL,
+        });
         if (cancelled) {
           return;
         }

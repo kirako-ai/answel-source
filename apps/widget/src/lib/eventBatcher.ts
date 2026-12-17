@@ -60,21 +60,63 @@ const MAX_QUEUED_EVENTS = 200;
 /** Events older than this when the queue is read back are dropped. */
 const MAX_QUEUED_EVENT_AGE_MS = 30 * 60 * 1000;
 
-/** `https://x.convex.cloud` serves its HTTP routes on `https://x.convex.site`. */
-export function eventBatchEndpoint(convexUrl: string | undefined): string | null {
-  if (!convexUrl) return null;
+/**
+ * The build-time public API URL (`VITE_ANSWEL_PUBLIC_API_URL`, e.g. `https://api.answel.com`),
+ * only for the backend it fronts (`VITE_ANSWEL_PUBLIC_API_BACKEND_URL`). The CDN widget can be
+ * embedded with any backend address: another backend keeps its own HTTP routes.
+ */
+function buildTimePublicApiUrlFor(convexUrl: string | undefined): string | undefined {
+  const publicApiUrl = import.meta.env.VITE_ANSWEL_PUBLIC_API_URL;
+  const backendUrl = import.meta.env.VITE_ANSWEL_PUBLIC_API_BACKEND_URL;
+  if (!publicApiUrl || !backendUrl || !convexUrl) return undefined;
   try {
-    const url = new URL(convexUrl);
-    if (!url.hostname.endsWith(".convex.cloud")) {
-      return null;
-    }
-    url.hostname = url.hostname.replace(/\.convex\.cloud$/, ".convex.site");
-    url.pathname = "/api/widget/events";
-    url.search = "";
-    return url.toString();
+    return new URL(convexUrl).origin === new URL(backendUrl).origin ? publicApiUrl : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolves the `/api/widget/events` HTTP endpoint.
+ * Prefers `publicApiUrl` (by default the build-time public API URL, when `convexUrl` is the
+ * backend it fronts) when set to a valid HTTPS URL; otherwise maps
+ * `https://x.convex.cloud` to `https://x.convex.site`.
+ */
+export function eventBatchEndpoint(
+  convexUrl: string | undefined,
+  publicApiUrl: string | undefined = buildTimePublicApiUrlFor(convexUrl)
+): string | null {
+  if (!convexUrl) return null;
+  let parsedConvexUrl: URL;
+  try {
+    parsedConvexUrl = new URL(convexUrl);
   } catch {
     return null;
   }
+
+  const trimmedPublicApiUrl = publicApiUrl?.trim();
+  if (trimmedPublicApiUrl) {
+    try {
+      const url = new URL(trimmedPublicApiUrl);
+      if (url.protocol === "https:") {
+        url.pathname = "/api/widget/events";
+        url.search = "";
+        url.hash = "";
+        return url.toString();
+      }
+    } catch {
+      // Fall back to deriving from convexUrl when the override is not a valid URL.
+    }
+  }
+
+  if (!parsedConvexUrl.hostname.endsWith(".convex.cloud")) {
+    return null;
+  }
+  parsedConvexUrl.hostname = parsedConvexUrl.hostname.replace(/\.convex\.cloud$/, ".convex.site");
+  parsedConvexUrl.pathname = "/api/widget/events";
+  parsedConvexUrl.search = "";
+  parsedConvexUrl.hash = "";
+  return parsedConvexUrl.toString();
 }
 
 function readQueue(storage: Storage | null, now: number): QueuedEvent[] {

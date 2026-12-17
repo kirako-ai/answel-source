@@ -14,15 +14,60 @@ const SESSION: EventBatchSession = {
 };
 
 describe("eventBatchEndpoint", () => {
-  it("maps a Convex Cloud URL to its HTTP routes", () => {
-    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud")).toBe(ENDPOINT);
-    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud/")).toBe(ENDPOINT);
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it("has no route for a self-hosted backend", () => {
+  it("maps a Convex Cloud URL to its HTTP routes when no public API URL is set", () => {
+    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud")).toBe(ENDPOINT);
+    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud/")).toBe(ENDPOINT);
+    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud", "")).toBe(ENDPOINT);
+    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud", "   ")).toBe(ENDPOINT);
+  });
+
+  it("uses the configured public API URL when provided explicitly or via VITE_ANSWEL_PUBLIC_API_URL", () => {
+    expect(
+      eventBatchEndpoint("https://happy-otter-123.convex.cloud", "https://api.answel.com")
+    ).toBe("https://api.answel.com/api/widget/events");
+    expect(
+      eventBatchEndpoint("https://happy-otter-123.convex.cloud", "https://api.answel.com/")
+    ).toBe("https://api.answel.com/api/widget/events");
+    expect(
+      eventBatchEndpoint("https://convex.example.com", "https://api.example.com/v1?ignored=1")
+    ).toBe("https://api.example.com/api/widget/events");
+
+    vi.stubEnv("VITE_ANSWEL_PUBLIC_API_URL", "https://api.answel.com");
+    vi.stubEnv("VITE_ANSWEL_PUBLIC_API_BACKEND_URL", "https://happy-otter-123.convex.cloud");
+    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud")).toBe(
+      "https://api.answel.com/api/widget/events"
+    );
+  });
+
+  it("keeps another backend's own HTTP routes when the build has a public API URL", () => {
+    vi.stubEnv("VITE_ANSWEL_PUBLIC_API_URL", "https://api.answel.com");
+    vi.stubEnv("VITE_ANSWEL_PUBLIC_API_BACKEND_URL", "https://happy-otter-123.convex.cloud");
+    expect(eventBatchEndpoint("https://other-deer-456.convex.cloud")).toBe(
+      "https://other-deer-456.convex.site/api/widget/events"
+    );
+    expect(eventBatchEndpoint("https://convex.example.com")).toBeNull();
+
+    vi.stubEnv("VITE_ANSWEL_PUBLIC_API_BACKEND_URL", "");
+    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud")).toBe(ENDPOINT);
+  });
+
+  it("falls back to .convex.site when the public API URL is invalid or not HTTPS", () => {
+    expect(
+      eventBatchEndpoint("https://happy-otter-123.convex.cloud", "http://api.answel.com")
+    ).toBe(ENDPOINT);
+    expect(eventBatchEndpoint("https://happy-otter-123.convex.cloud", "not a url")).toBe(ENDPOINT);
+  });
+
+  it("has no route for a self-hosted backend without a public API URL, or invalid convexUrl", () => {
     expect(eventBatchEndpoint("https://convex.example.com")).toBeNull();
     expect(eventBatchEndpoint(undefined)).toBeNull();
+    expect(eventBatchEndpoint(undefined, "https://api.answel.com")).toBeNull();
     expect(eventBatchEndpoint("not a url")).toBeNull();
+    expect(eventBatchEndpoint("not a url", "https://api.answel.com")).toBeNull();
   });
 });
 

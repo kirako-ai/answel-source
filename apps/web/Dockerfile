@@ -18,6 +18,9 @@ WORKDIR /repo
 # NEXT_PUBLIC_* values are inlined into the browser bundle at build time:
 # they must be set when the image is built, not only when the container starts.
 ARG NEXT_PUBLIC_ANSWEL_DEFAULT_BACKEND_URL
+# Optional: public HTTP API origin used for backend discovery (e.g. https://api.answel.com).
+# Without it, discovery derives the .convex.site address from NEXT_PUBLIC_ANSWEL_DEFAULT_BACKEND_URL.
+ARG NEXT_PUBLIC_ANSWEL_PUBLIC_API_URL
 ARG NEXT_PUBLIC_CONVEX_URL
 ARG NEXT_PUBLIC_WIDGET_URL
 # Public help center host, e.g. https://help.answel.com (#188). Without it, help centers are

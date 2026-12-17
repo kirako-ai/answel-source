@@ -148,6 +148,7 @@ test("CSP allows Google Tag Manager, GA4/Ads and X Pixel without script wildcard
   assert.match(scriptSrc, /https:\/\/static\.ads-twitter\.com/);
   assert.doesNotMatch(scriptSrc, /\*/);
   assert.doesNotMatch(scriptSrc, /unsafe-eval/);
+  assert.match(csp, /connect-src [^;]*https:\/\/api\.answel\.com/);
   assert.match(csp, /connect-src [^;]*https:\/\/\*\.google-analytics\.com/);
   assert.match(csp, /connect-src [^;]*https:\/\/analytics\.twitter\.com/);
   // Consent Mode pings (ccm/collect) sent by the Google tag: blocked before the #434 fix.

@@ -155,6 +155,8 @@ fi
 # The commit is shown in the widget's "Source code" link (AGPL-3.0, section 13)
 WIDGET_SOURCEMAPS="$([ "$UPLOAD_SOURCEMAPS" = "1" ] && echo hidden || echo none)" \
 VITE_ANSWEL_ERRORS_DSN="${ANSWEL_WIDGET_ERRORS_DSN:-}" \
+VITE_ANSWEL_PUBLIC_API_URL="${ANSWEL_PUBLIC_API_URL:-}" \
+VITE_ANSWEL_PUBLIC_API_BACKEND_URL="${ANSWEL_PUBLIC_API_BACKEND_URL:-}" \
 VITE_ANSWEL_SOURCE_COMMIT="${GITHUB_SHA:-$(git -C "$ROOT_DIR" rev-parse HEAD)}" \
   pnpm --filter @answel/widget build
 

@@ -26,6 +26,9 @@ jobs:
     env:
       WIDGET_CDN_BUCKET: answel-static
       WIDGET_CDN_BASE_URL: https://cdn.answel.com
+      ANSWEL_PUBLIC_API_URL: https://api.answel.com
+      # The backend api.answel.com fronts: only widgets embedded with it use api.answel.com
+      ANSWEL_PUBLIC_API_BACKEND_URL: https://colorless-pigeon-374.convex.cloud
       # Required repository secrets:
       # - CLOUDFLARE_ACCOUNT_ID: Cloudflare account that owns the answel-static R2 bucket
       # - CLOUDFLARE_API_TOKEN: token limited to object write on answel-static and cache purge on answel.com

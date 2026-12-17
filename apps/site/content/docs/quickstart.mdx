@@ -101,7 +101,7 @@ The widget methods are on `window.AnswelWidget`. Calls to `identify` made while 
 - **Allowed origins**: in **Settings > Allowed Origins**, list the sites that may embed your widget, such as `https://example.com`. With an empty list, any site can. The mobile SDKs send no origin: while the list is not empty, they cannot connect.
 - **Content Security Policy**: if your site sends one, the widget needs:
   - `script-src https://cdn.answel.com`
-  - `connect-src` with `https://cdn.answel.com`, your backend address over `https://` and `wss://` (for example `https://example-123.convex.cloud` and `wss://example-123.convex.cloud`), the same address ending in `.convex.site`, and `https://geo.answel.com` (visitor location)
+  - `connect-src` with `https://cdn.answel.com`, `https://api.answel.com`, your backend address over `https://` and `wss://` (for example `https://example-123.convex.cloud` and `wss://example-123.convex.cloud`), and `https://geo.answel.com` (visitor location). For self-hosted deployments without a custom API domain, allow the same backend address ending in `.convex.site` instead of `https://api.answel.com`
   - `style-src 'unsafe-inline'`, because the widget injects its stylesheet into its shadow DOM
 
   If something is still blocked, the browser console names the address.

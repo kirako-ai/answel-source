@@ -49,8 +49,9 @@ async function discoverConvexUrl(): Promise<string> {
   // document of NEXT_PUBLIC_ANSWEL_DEFAULT_BACKEND_URL. NEXT_PUBLIC_CONVEX_URL is the fallback
   // when no default backend is configured (local development).
   const backendUrl = process.env.NEXT_PUBLIC_ANSWEL_DEFAULT_BACKEND_URL?.trim();
+  const publicApiUrl = process.env.NEXT_PUBLIC_ANSWEL_PUBLIC_API_URL?.trim();
   if (backendUrl) {
-    const result = await validateBackendUrl(backendUrl);
+    const result = await validateBackendUrl(backendUrl, { publicApiUrl });
     if (!result.valid || !result.discovery) {
       throw new Error(`Configured backend validation failed: ${result.error ?? "unknown error"}`);
     }
