@@ -117,7 +117,7 @@ function WidgetOrAuthoring({
     if (!workspaceId || !/^[a-z0-9]{32}$/.test(workspaceId)) {
       return (
         <div
-          className="answel-tooltip-authoring-overlay answel-authoring-error"
+          className="answel-tooltip-authoring-overlay answel-theme-dark answel-authoring-error"
           data-testid="tooltip-authoring-workspace-error"
         >
           <div className="answel-authoring-error-content">

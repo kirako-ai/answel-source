@@ -8,7 +8,7 @@ import {
 import type { SurveyOverlayProps } from "./surveyOverlay/types";
 import { useWidgetMutation, widgetMutationRef } from "./lib/convex/hooks";
 import { useT } from "./i18n";
-import { readableTextOnColor } from "./utils/themeColors";
+import { Button } from "./components/ui";
 
 const submitSurveyResponseMutationRef = widgetMutationRef<
   {
@@ -41,12 +41,9 @@ export function SurveyOverlay({
   isVisible = true,
   onComplete,
   onDismiss,
-  primaryColor,
+  logoUrl,
 }: SurveyOverlayProps) {
   const t = useT();
-  const primaryButtonStyle = primaryColor
-    ? { backgroundColor: primaryColor, color: readableTextOnColor(primaryColor) }
-    : undefined;
   const [currentStep, setCurrentStep] = useState(survey.introStep ? -1 : 0);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -178,70 +175,57 @@ export function SurveyOverlay({
   };
 
   const canProceed = !currentQuestion?.required || answers[currentQuestion.id] !== undefined;
+  const Container = survey.format === "small" ? SmallFormatContainer : LargeFormatContainer;
+  const surveyLabel = t("survey.label");
 
   if (showThankYou && survey.thankYouStep) {
-    return survey.format === "small" ? (
-      <SmallFormatContainer onDismiss={onComplete} showDismiss={false}>
+    return (
+      <Container onDismiss={onComplete} showDismiss={false} label={surveyLabel} logoUrl={logoUrl}>
         <div className="answel-survey-thank-you">
           <h3 className="answel-survey-title">{survey.thankYouStep.title}</h3>
           {survey.thankYouStep.description && (
             <p className="answel-survey-description">{survey.thankYouStep.description}</p>
           )}
-          <button
-            className="answel-survey-button answel-survey-button-primary"
-            onClick={onComplete}
-            style={primaryButtonStyle}
-          >
-            {survey.thankYouStep.buttonText || t("survey.done")}
-          </button>
+          <div className="answel-survey-actions">
+            <Button
+              size="sm"
+              className="answel-survey-button answel-survey-button-primary"
+              onClick={onComplete}
+            >
+              {survey.thankYouStep.buttonText || t("survey.done")}
+            </Button>
+          </div>
         </div>
-      </SmallFormatContainer>
-    ) : (
-      <LargeFormatContainer onDismiss={onComplete} showDismiss={false}>
-        <div className="answel-survey-thank-you">
-          <h3 className="answel-survey-title">{survey.thankYouStep.title}</h3>
-          {survey.thankYouStep.description && (
-            <p className="answel-survey-description">{survey.thankYouStep.description}</p>
-          )}
-          <button
-            className="answel-survey-button answel-survey-button-primary"
-            onClick={onComplete}
-            style={primaryButtonStyle}
-          >
-            {survey.thankYouStep.buttonText || t("survey.done")}
-          </button>
-        </div>
-      </LargeFormatContainer>
+      </Container>
     );
   }
 
-  const content = (
-    <>
-      {survey.showProgressBar && survey.format === "large" && isQuestionStep && (
-        <div className="answel-survey-progress">
-          <div
-            className="answel-survey-progress-bar"
-            style={{
-              width: `${((currentStep + 1) / totalSteps) * 100}%`,
-              ...(primaryColor ? { backgroundColor: primaryColor } : {}),
-            }}
-          />
-        </div>
-      )}
+  const showProgress = Boolean(survey.showProgressBar) && isQuestionStep && totalSteps > 0;
 
+  return (
+    <Container
+      onDismiss={handleDismiss}
+      showDismiss={survey.showDismissButton}
+      label={
+        isQuestionStep ? `${surveyLabel} · ${currentStep + 1}/${totalSteps}` : surveyLabel
+      }
+      logoUrl={logoUrl}
+    >
       {isIntroStep && survey.introStep && (
         <div className="answel-survey-intro">
           <h3 className="answel-survey-title">{survey.introStep.title}</h3>
           {survey.introStep.description && (
             <p className="answel-survey-description">{survey.introStep.description}</p>
           )}
-          <button
-            className="answel-survey-button answel-survey-button-primary"
-            onClick={handleNext}
-            style={primaryButtonStyle}
-          >
-            {survey.introStep.buttonText || t("survey.start")}
-          </button>
+          <div className="answel-survey-actions">
+            <Button
+              size="sm"
+              className="answel-survey-button answel-survey-button-primary"
+              onClick={handleNext}
+            >
+              {survey.introStep.buttonText || t("survey.start")}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -250,7 +234,11 @@ export function SurveyOverlay({
           <div className="answel-survey-question-header">
             <h3 className="answel-survey-question-title">
               {currentQuestion.title}
-              {currentQuestion.required && <span className="answel-survey-required">*</span>}
+              {currentQuestion.required && (
+                <span className="answel-survey-required" aria-hidden="true">
+                  *
+                </span>
+              )}
             </h3>
             {currentQuestion.description && (
               <p className="answel-survey-question-description">{currentQuestion.description}</p>
@@ -262,44 +250,51 @@ export function SurveyOverlay({
               question={currentQuestion}
               value={answers[currentQuestion.id]}
               onChange={handleAnswer}
-              primaryColor={primaryColor}
             />
           </div>
 
           <div className="answel-survey-actions">
+            {showProgress ? (
+              <div
+                className="answel-survey-progress"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={totalSteps}
+                aria-valuenow={currentStep + 1}
+              >
+                <div
+                  className="answel-survey-progress-bar"
+                  style={{ width: `${((currentStep + 1) / totalSteps) * 100}%` }}
+                />
+              </div>
+            ) : (
+              <span className="answel-survey-actions-spacer" />
+            )}
             {currentStep > 0 && (
-              <button
+              <Button
+                size="sm"
+                variant="ghost"
                 className="answel-survey-button answel-survey-button-secondary"
                 onClick={handleBack}
               >
                 {t("survey.back")}
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              size="sm"
               className="answel-survey-button answel-survey-button-primary"
               onClick={handleNext}
               disabled={!canProceed || isSubmitting}
-              style={canProceed ? primaryButtonStyle : undefined}
             >
               {isSubmitting
-                ? "..."
+                ? t("survey.submitting")
                 : currentStep === totalSteps - 1
                   ? t("survey.submit")
                   : t("survey.next")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
-    </>
-  );
-
-  return survey.format === "small" ? (
-    <SmallFormatContainer onDismiss={handleDismiss} showDismiss={survey.showDismissButton}>
-      {content}
-    </SmallFormatContainer>
-  ) : (
-    <LargeFormatContainer onDismiss={handleDismiss} showDismiss={survey.showDismissButton}>
-      {content}
-    </LargeFormatContainer>
+    </Container>
   );
 }

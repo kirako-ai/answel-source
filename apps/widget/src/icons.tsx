@@ -275,6 +275,67 @@ export function Star({ size = 16, ...props }: IconProps) {
   );
 }
 
+/*
+ * Faces of the survey rating scale (question type emoji_rating), from very unhappy to very happy.
+ * Stroke icons, never emoji.
+ */
+export function Angry({ size = 20, ...props }: IconProps) {
+  return (
+    <IconBase size={size} {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M16 16s-1.5-2-4-2-4 2-4 2" />
+      <path d="M7.5 8 10 9" />
+      <path d="m14 9 2.5-1" />
+      <path d="M9 10h.01" />
+      <path d="M15 10h.01" />
+    </IconBase>
+  );
+}
+
+export function Frown({ size = 20, ...props }: IconProps) {
+  return (
+    <IconBase size={size} {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M16 16s-1.5-2-4-2-4 2-4 2" />
+      <path d="M9 9h.01" />
+      <path d="M15 9h.01" />
+    </IconBase>
+  );
+}
+
+export function Meh({ size = 20, ...props }: IconProps) {
+  return (
+    <IconBase size={size} {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 15h8" />
+      <path d="M9 9h.01" />
+      <path d="M15 9h.01" />
+    </IconBase>
+  );
+}
+
+export function Smile({ size = 20, ...props }: IconProps) {
+  return (
+    <IconBase size={size} {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <path d="M9 9h.01" />
+      <path d="M15 9h.01" />
+    </IconBase>
+  );
+}
+
+export function Laugh({ size = 20, ...props }: IconProps) {
+  return (
+    <IconBase size={size} {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M18 13a6 6 0 0 1-6 5 6 6 0 0 1-6-5h12Z" />
+      <path d="M9 9h.01" />
+      <path d="M15 9h.01" />
+    </IconBase>
+  );
+}
+
 export function AlertTriangle({ size = 16, ...props }: IconProps) {
   return (
     <IconBase size={size} {...props}>

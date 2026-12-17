@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
-import { CheckSquare, ChevronDown, ChevronUp, ExternalLink } from "./icons";
+import { Check, ChevronDown, ChevronRight, ExternalLink } from "./icons";
+import { Row, classNames } from "./components/ui";
 import type { Id } from "@answel/convex/dataModel";
 import { safeOpenUrl } from "./utils/safeOpenUrl";
 import { useT } from "./i18n";
@@ -135,78 +136,73 @@ export function ChecklistOverlay({
         const progressPercent =
           totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
         const isExpanded = expandedChecklist === checklist._id;
-        const isComplete = completedCount === totalCount;
+        const isComplete = totalCount > 0 && completedCount >= totalCount;
+        const tasksId = `answel-checklist-tasks-${checklist._id}`;
 
         return (
-          <div key={checklist._id} className={`answel-checklist ${isComplete ? "complete" : ""}`}>
+          <div
+            key={checklist._id}
+            className={classNames("answel-card", "answel-checklist", isComplete && "complete")}
+          >
             <button
+              type="button"
               className="answel-checklist-header"
+              aria-expanded={isExpanded}
+              aria-controls={tasksId}
               onClick={() => setExpandedChecklist(isExpanded ? null : checklist._id)}
             >
-              <div className="answel-checklist-header-content">
-                <CheckSquare className={isComplete ? "complete" : ""} />
-                <div className="answel-checklist-info">
-                  <span className="answel-checklist-name">{checklist.name}</span>
-                  <span className="answel-checklist-progress-text">
-                    {t("checklist.progress", { completed: completedCount, total: totalCount })}
-                  </span>
-                </div>
-              </div>
-              <div className="answel-checklist-header-right">
-                <div className="answel-checklist-progress-ring">
-                  <svg viewBox="0 0 36 36">
-                    <path
-                      className="answel-progress-bg"
-                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                    <path
-                      className="answel-progress-fill"
-                      strokeDasharray={`${progressPercent}, 100`}
-                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                  </svg>
-                  <span className="answel-progress-text">{progressPercent}%</span>
-                </div>
-                {isExpanded ? <ChevronUp /> : <ChevronDown />}
-              </div>
+              <ProgressRing percent={progressPercent} />
+              <span className="answel-checklist-info">
+                <span className="answel-checklist-name">{checklist.name}</span>
+                <span className="answel-label answel-checklist-progress-text">
+                  {t("checklist.progress", { completed: completedCount, total: totalCount })}
+                </span>
+              </span>
+              <ChevronDown
+                size={16}
+                className={classNames(
+                  "answel-checklist-chevron",
+                  isExpanded && "answel-checklist-chevron-open"
+                )}
+              />
             </button>
 
             {isExpanded && (
-              <div className="answel-checklist-tasks">
+              <div className="answel-checklist-tasks" id={tasksId}>
                 {checklist.description && (
                   <p className="answel-checklist-description">{checklist.description}</p>
                 )}
                 {checklist.tasks.map((task: ChecklistTask) => {
                   const isTaskCompleted = completedTaskIds.includes(task.id);
-                  const hasAction = task.action && (task.action.tourId || task.action.url);
+                  const actionIcon =
+                    task.action?.type === "url" && task.action.url ? (
+                      <ExternalLink size={14} className="answel-task-action-icon" />
+                    ) : task.action?.type === "tour" && task.action.tourId ? (
+                      <ChevronRight size={16} className="answel-task-action-icon" />
+                    ) : null;
 
                   return (
-                    <button
+                    <Row
                       key={task.id}
-                      className={`answel-checklist-task ${isTaskCompleted ? "completed" : ""}`}
-                      onClick={() => handleTaskClick(checklist as Checklist, task, isTaskCompleted)}
-                    >
-                      <div className={`answel-task-checkbox ${isTaskCompleted ? "checked" : ""}`}>
-                        {isTaskCompleted && (
-                          <svg viewBox="0 0 12 12" fill="none">
-                            <path
-                              d="M2 6L5 9L10 3"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        )}
-                      </div>
-                      <div className="answel-task-content">
-                        <span className="answel-task-title">{task.title}</span>
-                        {task.description && (
-                          <span className="answel-task-description">{task.description}</span>
-                        )}
-                      </div>
-                      {hasAction && <ExternalLink className="answel-task-action-icon" />}
-                    </button>
+                      className={classNames("answel-checklist-task", isTaskCompleted && "completed")}
+                      onClick={() =>
+                        void handleTaskClick(checklist as Checklist, task, isTaskCompleted)
+                      }
+                      leading={
+                        <span
+                          className={classNames(
+                            "answel-task-checkbox",
+                            isTaskCompleted && "checked"
+                          )}
+                          aria-hidden="true"
+                        >
+                          {isTaskCompleted && <Check size={12} strokeWidth={3} />}
+                        </span>
+                      }
+                      title={task.title}
+                      description={task.description}
+                      trailing={actionIcon}
+                    />
                   );
                 })}
               </div>
@@ -215,5 +211,28 @@ export function ChecklistOverlay({
         );
       })}
     </div>
+  );
+}
+
+const RING_RADIUS = 15;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+/** Completion ring on the primary fill, with the percentage in mono. */
+function ProgressRing({ percent }: { percent: number }) {
+  return (
+    <span className="answel-checklist-progress-ring" aria-hidden="true">
+      <svg viewBox="0 0 36 36">
+        <circle className="answel-progress-bg" cx="18" cy="18" r={RING_RADIUS} />
+        <circle
+          className="answel-progress-fill"
+          cx="18"
+          cy="18"
+          r={RING_RADIUS}
+          strokeDasharray={RING_CIRCUMFERENCE}
+          strokeDashoffset={RING_CIRCUMFERENCE * (1 - percent / 100)}
+        />
+      </svg>
+      <span className="answel-progress-text">{percent}%</span>
+    </span>
   );
 }

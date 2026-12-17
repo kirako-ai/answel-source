@@ -1,185 +1,167 @@
-/* Checklists */
+/*
+ * Checklists (ChecklistOverlay.tsx, Tasks tab): one card per checklist, a completion ring on the
+ * primary fill, task rows with a check. Cards and rows come from styles/ui.css.
+ */
 .answel-checklists {
-  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-3);
+  padding: var(--answel-space-4) var(--answel-space-3-5);
   overflow-y: auto;
   min-height: 0;
 }
 
-.answel-checklist {
-  background: var(--answel-bg-elevated);
-  border-radius: 12px;
-  border: 1px solid var(--answel-border-color);
-  margin-bottom: 12px;
-  overflow: hidden;
+.answel-checklists * {
+  box-sizing: border-box;
 }
 
 .answel-checklist.complete {
-  border-color: var(--answel-success-text);
+  border-color: color-mix(in srgb, var(--answel-ok) 40%, var(--answel-border));
 }
 
 .answel-checklist-header {
-  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 16px;
+  gap: var(--answel-space-3);
+  width: 100%;
+  padding: var(--answel-space-3);
+  margin: 0;
+  border: 0;
   background: none;
-  border: none;
+  color: var(--answel-text);
+  font-family: inherit;
+  text-align: start;
   cursor: pointer;
-  text-align: left;
-  color: var(--answel-text-color);
+  transition: background-color 0.15s ease;
 }
 
 .answel-checklist-header:hover {
-  background: var(--answel-bg-hover);
+  background: var(--answel-surface-2);
 }
 
-.answel-checklist-header-content {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.answel-checklist-header-content svg {
-  color: var(--answel-text-muted);
-}
-
-.answel-checklist-header-content svg.complete {
-  color: var(--answel-success-text);
+.answel-checklist-header:focus-visible {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: -2px;
 }
 
 .answel-checklist-info {
   display: flex;
   flex-direction: column;
+  gap: var(--answel-space-1-5);
+  flex: 1;
+  min-width: 0;
 }
 
 .answel-checklist-name {
+  font-size: var(--answel-font-size-base);
   font-weight: 600;
-  font-size: 14px;
-  color: var(--answel-text-color);
+  letter-spacing: -0.01em;
+  color: var(--answel-text);
 }
 
-.answel-checklist-progress-text {
-  font-size: 12px;
-  color: var(--answel-text-muted);
+.answel-checklist-chevron {
+  flex: none;
+  color: var(--answel-muted);
+  transition: transform 0.15s ease;
 }
 
-.answel-checklist-header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.answel-checklist-chevron-open {
+  transform: rotate(180deg);
 }
 
+/* Completion ring */
 .answel-checklist-progress-ring {
   position: relative;
+  flex: none;
   width: 36px;
   height: 36px;
 }
 
 .answel-checklist-progress-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
   transform: rotate(-90deg);
 }
 
 .answel-progress-bg {
   fill: none;
-  stroke: var(--answel-border-color);
+  stroke: var(--answel-border);
   stroke-width: 3;
 }
 
 .answel-progress-fill {
   fill: none;
-  stroke: var(--answel-primary-text);
+  stroke: var(--answel-primary-fill);
   stroke-width: 3;
   stroke-linecap: round;
-  transition: stroke-dasharray 0.3s ease;
+  transition: stroke-dashoffset 0.3s ease;
 }
 
 .answel-progress-text {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  font-family: var(--answel-font-mono);
   font-size: 9px;
   font-weight: 600;
-  color: var(--answel-text-color);
+  color: var(--answel-text);
 }
 
+/* Tasks */
 .answel-checklist-tasks {
-  border-top: 1px solid var(--answel-border-color);
-  padding: 12px;
+  border-top: 1px solid var(--answel-border);
 }
 
 .answel-checklist-description {
-  font-size: 13px;
-  color: var(--answel-text-muted);
-  margin: 0 0 12px;
-  padding: 0 4px;
+  margin: 0;
+  padding: var(--answel-space-3) var(--answel-space-3) var(--answel-space-1);
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-muted);
 }
 
-.answel-checklist-task {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  background: none;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.2s;
+.answel-checklist-description + .answel-checklist-task {
+  border-top: 0;
 }
 
-.answel-checklist-task:hover {
-  background: var(--answel-bg-hover);
+.answel-checklist-task .answel-row-title,
+.answel-checklist-task .answel-row-description {
+  white-space: normal;
 }
 
-.answel-checklist-task.completed {
-  opacity: 0.6;
-}
-
-.answel-task-checkbox {
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--answel-border-color);
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: all 0.2s;
-}
-
-.answel-task-checkbox.checked {
-  background: var(--answel-primary-color);
-  border-color: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-}
-
-.answel-task-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.answel-task-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--answel-text-color);
-}
-
-.answel-checklist-task.completed .answel-task-title {
+.answel-checklist-task.completed .answel-row-title {
+  color: var(--answel-muted);
   text-decoration: line-through;
 }
 
-.answel-task-description {
-  font-size: 12px;
-  color: var(--answel-text-muted);
+.answel-task-checkbox {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--answel-border-strong);
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-bg);
+  color: var(--answel-text-on-primary-fill);
+}
+
+.answel-task-checkbox.checked {
+  background: var(--answel-primary-fill);
+  border-color: transparent;
 }
 
 .answel-task-action-icon {
-  color: var(--answel-text-muted);
-  flex-shrink: 0;
+  flex: none;
+  color: var(--answel-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answel-checklist-header,
+  .answel-checklist-chevron,
+  .answel-progress-fill {
+    transition: none;
+  }
 }

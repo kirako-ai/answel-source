@@ -1,6 +1,6 @@
 import { makeFunctionReference, type FunctionReference } from "convex/server";
 import { v } from "convex/values";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { Id, Doc } from "./_generated/dataModel";
 import { assertValidAudience, evaluateRule } from "./audienceRules";
 import { authAction, authMutation, authQuery } from "./lib/authWrappers";
@@ -335,9 +335,34 @@ export const getEligible = query({
     }
 
     // Sort by priority (higher first)
-    return eligible.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+    eligible.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+
+    // Chat messages show their sender to the visitor: name and avatar, never the email
+    return await Promise.all(
+      eligible.map(async (message) => {
+        if (message.type !== "chat") return message;
+        const sender = await getVisitorFacingSender(ctx, message.content.senderId);
+        return sender ? { ...message, sender } : message;
+      })
+    );
   },
 });
+
+async function getVisitorFacingSender(
+  ctx: QueryCtx,
+  senderId: Id<"users"> | undefined
+): Promise<{ name?: string; avatarUrl?: string } | null> {
+  if (!senderId) return null;
+  const sender = await ctx.db.get(senderId);
+  if (!sender) return null;
+  const name = sender.name?.trim();
+  const avatarUrl = sender.avatarUrl ?? sender.image;
+  if (!name && !avatarUrl) return null;
+  return {
+    ...(name ? { name } : {}),
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
+}
 
 function matchPageUrl(
   currentUrl: string,

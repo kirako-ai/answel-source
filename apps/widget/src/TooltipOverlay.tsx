@@ -4,6 +4,7 @@ import { getPortalTarget } from "./portal";
 import type { Id } from "@answel/convex/dataModel";
 import { useT } from "./i18n";
 import { X } from "./icons";
+import { IconButton } from "./components/ui";
 
 type TriggerType = "hover" | "click" | "auto";
 
@@ -270,6 +271,8 @@ export function TooltipOverlay({ tooltips }: TooltipOverlayProps) {
         return (
           <button
             key={tooltipId}
+            type="button"
+            aria-expanded={isActive}
             className={`answel-tooltip-beacon ${isActive ? "answel-tooltip-beacon-active" : ""}`}
             style={{
               position: "fixed",
@@ -288,6 +291,7 @@ export function TooltipOverlay({ tooltips }: TooltipOverlayProps) {
         <div
           key={tooltip._id}
           className="answel-tooltip"
+          role="tooltip"
           style={{
             position: "fixed",
             top: position.top,
@@ -296,13 +300,12 @@ export function TooltipOverlay({ tooltips }: TooltipOverlayProps) {
         >
           <div className="answel-tooltip-content">{tooltip.content}</div>
           {tooltip.triggerType === "click" && (
-            <button
+            <IconButton
               className="answel-tooltip-close"
+              label={t("tooltip.close")}
+              icon={<X size={14} />}
               onClick={() => hideTooltip(tooltip._id)}
-              aria-label={t("tooltip.close")}
-            >
-              <X size={14} />
-            </button>
+            />
           )}
         </div>
       ))}

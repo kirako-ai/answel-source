@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { getPortalTarget } from "./portal";
 import {
@@ -16,6 +16,26 @@ import { useTourOverlayActions } from "./tourOverlay/useTourOverlayActions";
 import { useTourOverlayPositioning } from "./tourOverlay/useTourOverlayPositioning";
 import { useTourOverlaySession } from "./tourOverlay/useTourOverlaySession";
 import { useT } from "./i18n";
+import {
+  computePrimaryFill,
+  computePrimaryHoverFill,
+  readableTextOnColor,
+} from "./utils/themeColors";
+
+/**
+ * The tour's own button color (tour setting "buttonColor"), when set, replaces the client's
+ * primary fill inside the tour only: buttons and highlight read the same CSS variables.
+ */
+function tourColorVariables(buttonColor: string | undefined, portal: HTMLElement) {
+  if (!buttonColor) return undefined;
+  const theme = portal.classList.contains("answel-theme-dark") ? "dark" : "light";
+  const fill = computePrimaryFill(buttonColor, theme);
+  return {
+    "--answel-primary-fill": fill,
+    "--answel-primary-fill-hover": computePrimaryHoverFill(fill),
+    "--answel-text-on-primary-fill": readableTextOnColor(fill),
+  } as CSSProperties;
+}
 
 export function TourOverlay({
   workspaceId,
@@ -164,8 +184,14 @@ export function TourOverlay({
   const showSnooze = Boolean(activeTour.tour.allowSnooze);
   const showRestart = Boolean(activeTour.tour.allowRestart && currentStepIndex > 0);
 
+  const portal = getPortalTarget();
+
   return createPortal(
-    <div className="answel-tour-overlay" data-testid="tour-overlay">
+    <div
+      className="answel-tour-overlay"
+      data-testid="tour-overlay"
+      style={tourColorVariables(buttonColor, portal)}
+    >
       <TourEmergencyCloseButton onDismiss={handleDismiss} />
 
       {showRecoveryModal && (
@@ -173,7 +199,6 @@ export function TourOverlay({
           failureHint={failureHint}
           currentStepIndex={currentStepIndex}
           totalSteps={totalSteps}
-          buttonColor={buttonColor}
           onRetry={() => {
             setFailureHint(null);
             updateElementPosition();
@@ -193,7 +218,7 @@ export function TourOverlay({
       )}
 
       {!routeHint && isPointerStep && elementPosition && (
-        <TourPointerBackdrop elementPosition={elementPosition} buttonColor={buttonColor} />
+        <TourPointerBackdrop elementPosition={elementPosition} />
       )}
 
       {!routeHint && isPostStep && <TourPostBackdrop />}
@@ -208,7 +233,6 @@ export function TourOverlay({
           hasSecondaryActions={Boolean(hasSecondaryActions)}
           showMoreMenu={showMoreMenu}
           moreMenuRef={moreMenuRef}
-          buttonColor={buttonColor}
           buttonText={buttonText}
           canUseClickButton={canUseClickButton}
           showDontShowAgain={showDontShowAgain}
@@ -232,7 +256,6 @@ export function TourOverlay({
           hasSecondaryActions={Boolean(hasSecondaryActions)}
           showMoreMenu={showMoreMenu}
           moreMenuRef={moreMenuRef}
-          buttonColor={buttonColor}
           buttonText={buttonText}
           canUseClickButton={canUseClickButton}
           showDontShowAgain={showDontShowAgain}
@@ -247,6 +270,6 @@ export function TourOverlay({
 
       {showConfetti && <TourConfettiLayer />}
     </div>,
-    getPortalTarget()
+    portal
   );
 }

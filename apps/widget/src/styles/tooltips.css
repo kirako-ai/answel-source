@@ -1,17 +1,25 @@
-/* Tooltip Styles */
+/*
+ * Tooltips (TooltipOverlay.tsx), portaled: small card under the page element, and the beacon
+ * that opens click-triggered tooltips. 1 px border, radius 10, primary fill for the beacon.
+ */
 .answel-tooltip {
-  background: var(--answel-bg-surface);
-  color: var(--answel-text-color);
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px var(--answel-shadow-color);
-  padding: 12px 16px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--answel-space-1);
   max-width: 250px;
+  padding: var(--answel-space-2-5) var(--answel-space-3);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-input);
+  background: var(--answel-bg);
+  color: var(--answel-text);
+  box-shadow: var(--answel-shadow-panel);
+  font-family: var(--answel-font-sans);
   z-index: var(--answel-z-tooltip);
-  animation: tooltipFadeIn 0.2s ease-out;
+  animation: answel-tooltip-in 0.15s ease-out;
 }
 
-@keyframes tooltipFadeIn {
+@keyframes answel-tooltip-in {
   from {
     opacity: 0;
     transform: translateY(4px);
@@ -23,63 +31,74 @@
 }
 
 .answel-tooltip-content {
-  color: var(--answel-text-color);
-  font-size: 14px;
-  line-height: 1.4;
+  flex: 1;
+  min-width: 0;
+  color: var(--answel-text);
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
+  white-space: pre-wrap;
 }
 
-.answel-tooltip-close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  border: none;
-  background: transparent;
-  font-size: 16px;
-  color: var(--answel-text-muted);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.answel-tooltip-close.answel-icon-btn {
+  width: 24px;
+  height: 24px;
+  margin: -2px -6px 0 0;
+  border-radius: var(--answel-radius-badge);
 }
 
-.answel-tooltip-close:hover {
-  color: var(--answel-text-color);
+.answel-tooltip-close.answel-icon-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .answel-tooltip-beacon {
+  display: grid;
+  place-items: center;
   width: 16px;
   height: 16px;
+  padding: 0;
+  margin: 0;
   border: none;
   background: transparent;
   cursor: pointer;
-  padding: 0;
   z-index: var(--answel-z-tooltip-beacon);
+}
+
+.answel-tooltip-beacon:focus-visible {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 2px;
+  border-radius: var(--answel-radius-pill);
 }
 
 .answel-beacon-dot {
   display: block;
-  width: 12px;
-  height: 12px;
-  background: var(--answel-primary-color);
-  border-radius: 50%;
-  animation: beaconPulse 2s ease-in-out infinite;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--answel-bg);
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-primary-fill);
+  box-sizing: content-box;
+  animation: answel-beacon-pulse 2s ease-in-out infinite;
 }
 
 .answel-tooltip-beacon-active .answel-beacon-dot {
   animation: none;
-  background: var(--answel-primary-hover);
+  background: var(--answel-primary-fill-hover);
 }
 
-@keyframes beaconPulse {
+@keyframes answel-beacon-pulse {
   0%,
   100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--answel-primary-color) 40%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--answel-primary-fill) 40%, transparent);
   }
   50% {
-    transform: scale(1.1);
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--answel-primary-color) 0%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--answel-primary-fill) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answel-tooltip,
+  .answel-beacon-dot {
+    animation: none;
   }
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, type MouseEvent } from "react";
 import { X } from "./icons";
+import { Avatar, Button, IconButton } from "./components/ui";
 import type { Id } from "@answel/convex/dataModel";
 import type { EligibleOutboundMessage, OutboundClickAction } from "@answel/types";
 import { safeOpenUrl } from "./utils/safeOpenUrl";
@@ -376,7 +377,7 @@ export function OutboundOverlay({
 
   return (
     <>
-      {/* Banner - positioned at top of page */}
+      {/* Banner: compact strip on the primary fill, at the top of the page */}
       {banner &&
         (() => {
           const isFloating = banner.content.style === "floating";
@@ -387,14 +388,19 @@ export function OutboundOverlay({
               className={`answel-outbound-banner ${isFloating ? "floating" : "inline"}`}
             >
               <div className="answel-outbound-banner-content">
-                <p onClick={() => handleClickAction(banner)} style={{ cursor: "pointer" }}>
+                <button
+                  type="button"
+                  className="answel-outbound-banner-text"
+                  onClick={() => handleClickAction(banner)}
+                >
                   {banner.content.text}
-                </p>
+                </button>
                 {banner.content.buttons && banner.content.buttons.length > 0 && (
                   <div className="answel-outbound-banner-buttons">
                     {banner.content.buttons.map((btn, i) => (
                       <button
                         key={i}
+                        type="button"
                         onClick={(event) => handleButtonClick(event, banner, btn, i)}
                         className="answel-outbound-banner-btn"
                       >
@@ -405,62 +411,70 @@ export function OutboundOverlay({
                 )}
               </div>
               {isDismissible && (
-                <button
+                <IconButton
+                  className="answel-outbound-banner-close"
+                  label={t("common.dismiss")}
+                  icon={<X size={16} />}
                   onClick={(event) => {
                     event.stopPropagation();
                     handleDismiss(banner);
                   }}
-                  className="answel-outbound-banner-close"
-                  aria-label={t("common.dismiss")}
-                >
-                  <X />
-                </button>
+                />
               )}
             </div>
           );
         })()}
 
-      {/* Post - modal overlay */}
+      {/* Post: card over a neutral backdrop */}
       {post && (
         <div className="answel-outbound-post-overlay">
-          <div className="answel-outbound-post">
-            <button
+          <div
+            className="answel-outbound-post"
+            role="dialog"
+            aria-modal="true"
+            aria-label={post.content.title || undefined}
+          >
+            <IconButton
+              className="answel-outbound-post-close"
+              label={t("common.dismiss")}
+              icon={<X size={16} />}
               onClick={(event) => {
                 event.stopPropagation();
                 handleDismiss(post);
               }}
-              className="answel-outbound-post-close"
-              aria-label={t("common.dismiss")}
-            >
-              <X />
-            </button>
+            />
             {post.content.imageUrl && (
               <img src={post.content.imageUrl} alt="" className="answel-outbound-post-image" />
             )}
             {post.content.videoUrl && (
               <video src={post.content.videoUrl} controls className="answel-outbound-post-video" />
             )}
-            <div
-              className="answel-outbound-post-content"
-              onClick={() => handleClickAction(post)}
-              style={{ cursor: "pointer" }}
-            >
-              {post.content.title && (
-                <h2 className="answel-outbound-post-title">{post.content.title}</h2>
-              )}
-              {post.content.body && (
-                <p className="answel-outbound-post-body">{post.content.body}</p>
+            <div className="answel-outbound-post-content">
+              {(post.content.title || post.content.body) && (
+                <button
+                  type="button"
+                  className="answel-outbound-post-main"
+                  onClick={() => handleClickAction(post)}
+                >
+                  {post.content.title && (
+                    <span className="answel-outbound-post-title">{post.content.title}</span>
+                  )}
+                  {post.content.body && (
+                    <span className="answel-outbound-post-body">{post.content.body}</span>
+                  )}
+                </button>
               )}
               {post.content.buttons && post.content.buttons.length > 0 && (
                 <div className="answel-outbound-post-buttons">
                   {post.content.buttons.map((btn, i) => (
-                    <button
+                    <Button
                       key={i}
+                      variant={i === 0 ? "primary" : "outline"}
                       onClick={(event) => handleButtonClick(event, post, btn, i)}
                       className={`answel-outbound-post-btn ${i === 0 ? "primary" : "secondary"}`}
                     >
                       {btn.text}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -469,38 +483,51 @@ export function OutboundOverlay({
         </div>
       )}
 
-      {/* Chat - floating message bubble */}
+      {/* Chat: message card above the launcher, signed by its sender */}
       {chat && (
         <div className="answel-outbound-chat">
           <div className="answel-outbound-chat-bubble">
-            <div className="answel-outbound-chat-avatar">{chat.content.senderId ? "A" : "B"}</div>
-            <div
-              className="answel-outbound-chat-content"
-              onClick={() => handleClickAction(chat)}
-              style={{ cursor: "pointer" }}
-            >
-              <p>{chat.content.text}</p>
+            <Avatar
+              className="answel-outbound-chat-avatar"
+              size="lg"
+              name={chat.sender?.name}
+              imageUrl={chat.sender?.avatarUrl}
+            />
+            <div className="answel-outbound-chat-content">
+              {chat.sender?.name && (
+                <span className="answel-label answel-outbound-chat-sender">
+                  {chat.sender.name}
+                </span>
+              )}
+              <button
+                type="button"
+                className="answel-outbound-chat-text"
+                onClick={() => handleClickAction(chat)}
+              >
+                {chat.content.text}
+              </button>
               {chat.content.buttons && chat.content.buttons.length > 0 && (
                 <div className="answel-outbound-chat-buttons">
                   {chat.content.buttons.map((btn, i) => (
-                    <button
+                    <Button
                       key={i}
+                      size="sm"
+                      variant={i === 0 ? "primary" : "outline"}
                       onClick={(event) => handleButtonClick(event, chat, btn, i)}
                       className="answel-outbound-chat-btn"
                     >
                       {btn.text}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
             </div>
-            <button
-              onClick={() => handleDismiss(chat)}
+            <IconButton
               className="answel-outbound-chat-close"
-              aria-label={t("common.dismiss")}
-            >
-              <X />
-            </button>
+              label={t("common.dismiss")}
+              icon={<X size={16} />}
+              onClick={() => handleDismiss(chat)}
+            />
           </div>
         </div>
       )}

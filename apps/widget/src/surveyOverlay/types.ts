@@ -47,7 +47,8 @@ export interface SurveyOverlayProps {
   isVisible?: boolean;
   onComplete: () => void;
   onDismiss: () => void;
-  primaryColor?: string;
+  /** Client logo from the messenger settings, shown in the card header. */
+  logoUrl?: string | null;
 }
 
 export type SurveyAnswerPrimitive = string | number | boolean | null;

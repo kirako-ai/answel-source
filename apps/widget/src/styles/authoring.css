@@ -1,84 +1,104 @@
-/* Authoring Mode Styles */
-.answel-authoring-overlay {
+/*
+ * Authoring modes (AuthoringOverlay.tsx for tours, TooltipAuthoringOverlay.tsx for tooltips),
+ * seen only by the client's team on its own site. They take answel's own look, like the admin
+ * app: dark neutrals (the roots carry .answel-theme-dark), system font with mono labels, and the
+ * answel cyan used sparingly (selection, primary action). The client's colors do not apply here.
+ */
+.answel-authoring-overlay,
+.answel-tooltip-authoring-overlay {
+  --answel-authoring-accent: #5ce1e6;
+  --answel-authoring-accent-fg: #0a0a0a;
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: var(--answel-z-authoring);
+  color: var(--answel-text);
   font-family: var(--answel-font-sans);
+  font-size: var(--answel-font-size-base);
+  line-height: var(--answel-line-height);
   pointer-events: none;
 }
 
-.answel-authoring-overlay * {
+.answel-authoring-overlay *,
+.answel-tooltip-authoring-overlay * {
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.answel-authoring-overlay .answel-authoring-hover-highlight,
+.answel-authoring-overlay .answel-authoring-selected-highlight,
+.answel-tooltip-authoring-overlay .answel-authoring-hover-highlight,
+.answel-tooltip-authoring-overlay .answel-authoring-selected-highlight {
+  pointer-events: none;
+}
+
+/* Loading and session error: full-screen veil */
+.answel-authoring-loading,
+.answel-authoring-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--answel-backdrop);
   pointer-events: auto;
 }
 
 .answel-authoring-loading {
-  display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
-  color: white;
-  gap: 12px;
-  pointer-events: auto;
+  gap: var(--answel-space-3);
+  font-family: var(--answel-font-mono);
+  font-size: var(--answel-font-size-sm);
 }
 
 .answel-authoring-spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--answel-border-strong);
+  border-top-color: var(--answel-authoring-accent);
+  border-radius: var(--answel-radius-pill);
+  animation: answel-authoring-spin 1s linear infinite;
 }
 
-@keyframes spin {
+@keyframes answel-authoring-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-.answel-authoring-error {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
-  pointer-events: auto;
-}
-
 .answel-authoring-error-content {
-  background: white;
-  padding: 24px;
-  border-radius: 12px;
-  text-align: center;
   max-width: 400px;
+  padding: var(--answel-space-5);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-card);
+  background: var(--answel-surface);
+  text-align: center;
 }
 
 .answel-authoring-error-content h3 {
-  margin: 0 0 8px;
-  color: #dc2626;
+  margin: 0 0 var(--answel-space-2);
+  font-size: var(--answel-font-size-lg);
+  font-weight: 600;
+  color: var(--answel-danger);
 }
 
 .answel-authoring-error-content p {
-  margin: 0 0 16px;
-  color: #666;
+  margin: 0 0 var(--answel-space-4);
+  font-size: var(--answel-font-size-md);
+  color: var(--answel-muted);
 }
 
+/* Toolbar */
 .answel-authoring-toolbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 56px;
-  background: #1a1a2e;
-  color: white;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  gap: var(--answel-space-4);
+  height: 52px;
+  padding: 0 var(--answel-space-4);
+  border-bottom: 1px solid var(--answel-border);
+  background: var(--answel-bg);
   z-index: var(--answel-z-panel);
 }
 
@@ -96,255 +116,253 @@
 .answel-authoring-toolbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--answel-space-3);
+  min-width: 0;
 }
 
 .answel-authoring-logo {
-  font-weight: 700;
-  font-size: 16px;
-  color: var(--answel-primary-text-dark);
+  font-size: var(--answel-font-size-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--answel-text);
 }
 
 .answel-authoring-tour-name {
-  font-size: 14px;
-  color: #a0a0a0;
-  padding-left: 12px;
-  border-left: 1px solid #333;
+  overflow: hidden;
+  padding-left: var(--answel-space-3);
+  border-left: 1px solid var(--answel-border);
+  font-size: var(--answel-font-size-md);
+  color: var(--answel-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.answel-authoring-step-indicator {
-  font-size: 14px;
-  color: #ccc;
+.answel-authoring-step-indicator,
+.answel-authoring-step-type,
+.answel-authoring-current-selector span,
+.answel-authoring-confirm-panel h4,
+.answel-authoring-preview-footer {
+  font-family: var(--answel-font-mono);
+  font-size: var(--answel-font-size-2xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--answel-muted);
 }
 
-.answel-authoring-nav-btn {
-  background: transparent;
-  border: 1px solid #444;
-  color: #ccc;
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
+/* Buttons: pills */
+.answel-authoring-nav-btn,
+.answel-authoring-exit-btn,
+.answel-authoring-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  transition: all 0.2s;
+  justify-content: center;
+  gap: var(--answel-space-1-5);
+  height: 32px;
+  padding: 0 var(--answel-space-3-5);
+  margin: 0;
+  border: 1px solid var(--answel-border-strong);
+  border-radius: var(--answel-radius-pill);
+  background: transparent;
+  color: var(--answel-text);
+  font-family: inherit;
+  font-size: var(--answel-font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.answel-authoring-nav-btn:hover:not(:disabled) {
-  background: #333;
-  color: white;
+.answel-authoring-nav-btn:hover:not(:disabled),
+.answel-authoring-exit-btn:hover,
+.answel-authoring-btn-secondary:hover {
+  background: var(--answel-surface-2);
 }
 
 .answel-authoring-nav-btn:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: default;
 }
 
-.answel-authoring-exit-btn {
-  background: #dc2626;
-  border: none;
-  color: white;
-  padding: 8px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  transition: background 0.2s;
+.answel-authoring-btn-primary {
+  border-color: transparent;
+  background: var(--answel-authoring-accent);
+  color: var(--answel-authoring-accent-fg);
 }
 
-.answel-authoring-exit-btn:hover {
-  background: #b91c1c;
+.answel-authoring-btn-primary:hover {
+  background: color-mix(in srgb, var(--answel-authoring-accent) 85%, var(--answel-text));
+}
+
+.answel-authoring-nav-btn:focus-visible,
+.answel-authoring-exit-btn:focus-visible,
+.answel-authoring-btn:focus-visible {
+  outline: 2px solid var(--answel-authoring-accent);
+  outline-offset: 2px;
+}
+
+/* Panels */
+.answel-authoring-step-panel,
+.answel-authoring-confirm-panel {
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-card);
+  background: var(--answel-surface);
+  box-shadow: var(--answel-shadow-panel);
+  padding: var(--answel-space-4);
+  z-index: var(--answel-z-panel);
 }
 
 .answel-authoring-step-panel {
   position: fixed;
-  top: 72px;
+  top: 68px;
   left: 16px;
   width: 320px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  padding: 16px;
-  z-index: var(--answel-z-panel);
 }
 
 .answel-authoring-step-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--answel-space-2);
+  margin-bottom: var(--answel-space-2);
 }
 
 .answel-authoring-step-type {
-  background: color-mix(in srgb, var(--answel-primary-color) 14%, var(--answel-bg-surface));
-  color: var(--answel-primary-text);
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 11px;
+  padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, var(--answel-authoring-accent) 35%, transparent);
+  border-radius: var(--answel-radius-badge);
+  background: color-mix(in srgb, var(--answel-authoring-accent) 8%, transparent);
+  color: var(--answel-authoring-accent);
+  font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
+  line-height: 1;
 }
 
 .answel-authoring-step-title {
+  font-size: var(--answel-font-size-base);
   font-weight: 600;
-  font-size: 15px;
-  color: #333;
+  color: var(--answel-text);
 }
 
 .answel-authoring-step-content {
-  font-size: 13px;
-  color: #666;
-  line-height: 1.5;
-  margin-bottom: 12px;
+  margin-bottom: var(--answel-space-3);
+  font-size: var(--answel-font-size-md);
+  color: var(--answel-muted);
 }
 
-.answel-authoring-current-selector {
-  background: #f5f5f5;
-  padding: 8px;
-  border-radius: 6px;
-  margin-bottom: 12px;
+.answel-authoring-current-selector,
+.answel-authoring-selector-display {
+  margin-bottom: var(--answel-space-3);
+  padding: var(--answel-space-2) var(--answel-space-2-5);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-control);
+  background: var(--answel-surface-2);
 }
 
 .answel-authoring-current-selector span {
-  font-size: 11px;
-  color: #888;
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: var(--answel-space-1);
 }
 
-.answel-authoring-current-selector code {
-  font-size: 12px;
-  color: #333;
+.answel-authoring-current-selector code,
+.answel-authoring-selector-display code {
+  font-family: var(--answel-font-mono);
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-text);
   word-break: break-all;
 }
 
 .answel-authoring-instruction {
-  background: #fef3c7;
-  color: #92400e;
-  padding: 10px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  text-align: center;
+  padding: var(--answel-space-2) var(--answel-space-3);
+  border: 1px solid color-mix(in srgb, var(--answel-authoring-accent) 35%, transparent);
+  border-radius: var(--answel-radius-control);
+  background: color-mix(in srgb, var(--answel-authoring-accent) 8%, transparent);
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-text);
+}
+
+/* Highlights on the page */
+.answel-authoring-hover-highlight,
+.answel-authoring-selected-highlight {
+  position: fixed;
+  background: color-mix(in srgb, var(--answel-authoring-accent) 10%, transparent);
+  z-index: var(--answel-z-float);
 }
 
 .answel-authoring-hover-highlight {
-  position: fixed;
-  border: 2px dashed var(--answel-primary-color);
-  background: color-mix(in srgb, var(--answel-primary-color) 10%, transparent);
-  pointer-events: none;
-  z-index: var(--answel-z-float);
+  border: 2px dashed var(--answel-authoring-accent);
   transition: all 0.1s ease-out;
 }
 
 .answel-authoring-selected-highlight {
-  position: fixed;
-  border: 3px solid var(--answel-primary-color);
-  background: color-mix(in srgb, var(--answel-primary-color) 10%, transparent);
-  pointer-events: none;
-  z-index: var(--answel-z-float);
-  border-radius: 4px;
+  border: 2px solid var(--answel-authoring-accent);
+  border-radius: var(--answel-radius-badge);
 }
 
+/* Selection confirmation */
 .answel-authoring-confirm-panel {
   position: fixed;
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-  padding: 20px;
-  min-width: 400px;
-  max-width: 600px;
-  z-index: var(--answel-z-panel);
+  width: calc(100% - 32px);
+  max-width: 560px;
 }
 
 .answel-authoring-confirm-panel h4 {
-  margin: 0 0 12px;
-  font-size: 15px;
-  color: #333;
-}
-
-.answel-authoring-selector-display {
-  background: #f5f5f5;
-  padding: 12px;
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-
-.answel-authoring-selector-display code {
-  font-size: 13px;
-  color: #333;
-  word-break: break-all;
+  margin: 0 0 var(--answel-space-2-5);
 }
 
 .answel-authoring-warnings {
-  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-1-5);
+  margin-bottom: var(--answel-space-3);
 }
 
 .answel-authoring-warning {
-  background: #fef3c7;
-  color: #92400e;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  margin-bottom: 6px;
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--answel-space-1-5);
+  padding: var(--answel-space-2) var(--answel-space-2-5);
+  border: 1px solid color-mix(in srgb, var(--answel-warn) 35%, transparent);
+  border-radius: var(--answel-radius-control);
+  background: color-mix(in srgb, var(--answel-warn) 8%, transparent);
+  color: var(--answel-warn);
+  font-size: var(--answel-font-size-sm);
 }
 
 .answel-authoring-warning svg {
   flex: none;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .answel-authoring-confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--answel-space-2);
 }
 
-.answel-authoring-btn {
-  padding: 10px 20px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.answel-authoring-btn-secondary {
-  background: white;
-  border: 1px solid #ddd;
-  color: #333;
-}
-
-.answel-authoring-btn-secondary:hover {
-  background: #f5f5f5;
-}
-
-.answel-authoring-btn-primary {
-  background: var(--answel-primary-color);
-  border: none;
-  color: var(--answel-text-on-primary);
-}
-
-.answel-authoring-btn-primary:hover {
-  opacity: 0.9;
+/* Previews of the step or tooltip next to the selected element */
+.answel-authoring-preview-tooltip,
+.answel-tooltip-authoring-preview {
+  position: absolute;
+  padding: var(--answel-space-3-5);
+  border: 1px dashed var(--answel-border-strong);
+  border-radius: var(--answel-radius-card);
+  background: var(--answel-surface);
+  color: var(--answel-text);
+  pointer-events: none;
 }
 
 .answel-authoring-preview-tooltip {
-  position: absolute;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  padding: 16px;
   z-index: var(--answel-z-raised);
-  pointer-events: none;
-  opacity: 0.9;
-  border: 2px dashed #ccc;
+}
+
+.answel-tooltip-authoring-preview {
+  max-width: 250px;
+  z-index: var(--answel-z-popover);
 }
 
 .answel-authoring-preview-small {
@@ -356,55 +374,34 @@
 }
 
 .answel-authoring-preview-title {
-  margin: 0 0 8px;
-  font-size: 16px;
+  margin: 0 0 var(--answel-space-1-5);
+  font-size: 15px;
   font-weight: 600;
-  color: #333;
+  color: var(--answel-text);
 }
 
-.answel-authoring-preview-content {
-  font-size: 14px;
-  color: #666;
-  line-height: 1.5;
+.answel-authoring-preview-content,
+.answel-tooltip-authoring-preview-content {
+  font-size: var(--answel-font-size-md);
+  color: var(--answel-muted);
+  white-space: pre-wrap;
 }
 
 .answel-authoring-preview-footer {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #eee;
-  font-size: 11px;
-  color: #999;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  margin-top: var(--answel-space-3);
+  padding-top: var(--answel-space-2-5);
+  border-top: 1px solid var(--answel-border);
 }
 
-/* Tooltip Authoring Mode Styles */
-.answel-tooltip-authoring-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--answel-z-authoring);
-  pointer-events: none;
-}
+@media (prefers-reduced-motion: reduce) {
+  .answel-authoring-spinner {
+    animation-duration: 3s;
+  }
 
-.answel-tooltip-authoring-overlay * {
-  pointer-events: auto;
-}
-
-.answel-tooltip-authoring-overlay .answel-authoring-hover-highlight,
-.answel-tooltip-authoring-overlay .answel-authoring-selected-highlight {
-  pointer-events: none;
-}
-
-.answel-tooltip-authoring-preview {
-  position: absolute;
-  background: white;
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  z-index: var(--answel-z-popover);
-  max-width: 250px;
-  border: 2px dashed #ccc;
+  .answel-authoring-hover-highlight,
+  .answel-authoring-nav-btn,
+  .answel-authoring-exit-btn,
+  .answel-authoring-btn {
+    transition: none;
+  }
 }

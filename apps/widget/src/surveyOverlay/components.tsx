@@ -1,48 +1,80 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { SurveyQuestion } from "./types";
-import { useT } from "../i18n";
-import { readableTextOnColor } from "../utils/themeColors";
-import { Check, X } from "../icons";
+import { useT, type MessageKey } from "../i18n";
+import { ClientLogo, IconButton, TextField, Textarea, classNames } from "../components/ui";
+import { Angry, Check, ChevronDown, Frown, Laugh, Meh, Smile, Star, X } from "../icons";
 
 interface SurveyContainerProps {
-  children: React.ReactNode;
+  children: ReactNode;
   onDismiss: () => void;
   showDismiss?: boolean;
+  /** Mono label of the header: "Survey", or "Survey · 1/2" on a question. */
+  label: string;
+  /** Client logo from the messenger settings. */
+  logoUrl?: string | null;
 }
 
-export function SmallFormatContainer({ children, onDismiss, showDismiss }: SurveyContainerProps) {
+/** Card header of mockup screen 05: client logo, mono label, close button. */
+function SurveyHeader({
+  label,
+  logoUrl,
+  onDismiss,
+  showDismiss,
+}: Omit<SurveyContainerProps, "children">) {
   const t = useT();
   return (
-    <div className="answel-survey-small">
+    <div className="answel-survey-header">
+      <ClientLogo logoUrl={logoUrl} className="answel-survey-logo" />
+      <span className="answel-label answel-survey-step">{label}</span>
       {showDismiss && (
-        <button
+        <IconButton
           className="answel-survey-dismiss"
+          label={t("common.dismiss")}
+          icon={<X size={16} />}
           onClick={onDismiss}
-          aria-label={t("common.dismiss")}
-        >
-          <X size={16} />
-        </button>
+        />
       )}
+    </div>
+  );
+}
+
+export function SmallFormatContainer({
+  children,
+  onDismiss,
+  showDismiss,
+  label,
+  logoUrl,
+}: SurveyContainerProps) {
+  return (
+    <div className="answel-survey-small" role="dialog" aria-label={label}>
+      <SurveyHeader
+        label={label}
+        logoUrl={logoUrl}
+        onDismiss={onDismiss}
+        showDismiss={showDismiss}
+      />
       {children}
     </div>
   );
 }
 
-export function LargeFormatContainer({ children, onDismiss, showDismiss }: SurveyContainerProps) {
-  const t = useT();
+export function LargeFormatContainer({
+  children,
+  onDismiss,
+  showDismiss,
+  label,
+  logoUrl,
+}: SurveyContainerProps) {
   return (
     <div className="answel-survey-overlay">
       <div className="answel-survey-backdrop" onClick={showDismiss ? onDismiss : undefined} />
-      <div className="answel-survey-large">
-        {showDismiss && (
-          <button
-            className="answel-survey-dismiss"
-            onClick={onDismiss}
-            aria-label={t("common.dismiss")}
-          >
-            <X size={16} />
-          </button>
-        )}
+      <div className="answel-survey-large" role="dialog" aria-modal="true" aria-label={label}>
+        <SurveyHeader
+          label={label}
+          logoUrl={logoUrl}
+          onDismiss={onDismiss}
+          showDismiss={showDismiss}
+        />
         {children}
       </div>
     </div>
@@ -53,31 +85,18 @@ interface SurveyQuestionRendererProps {
   question: SurveyQuestion;
   value: unknown;
   onChange: (value: unknown) => void;
-  primaryColor?: string;
 }
 
-export function SurveyQuestionRenderer({
-  question,
-  value,
-  onChange,
-  primaryColor,
-}: SurveyQuestionRendererProps) {
+export function SurveyQuestionRenderer({ question, value, onChange }: SurveyQuestionRendererProps) {
   switch (question.type) {
     case "nps":
-      return (
-        <NPSQuestion
-          value={value as number | undefined}
-          onChange={onChange}
-          primaryColor={primaryColor}
-        />
-      );
+      return <NPSQuestion value={value as number | undefined} onChange={onChange} />;
     case "numeric_scale":
       return (
         <NumericScaleQuestion
           value={value as number | undefined}
           onChange={onChange}
           options={question.options}
-          primaryColor={primaryColor}
         />
       );
     case "star_rating":
@@ -86,16 +105,14 @@ export function SurveyQuestionRenderer({
           value={value as number | undefined}
           onChange={onChange}
           options={question.options}
-          primaryColor={primaryColor}
         />
       );
     case "emoji_rating":
       return (
-        <EmojiRatingQuestion
+        <FaceRatingQuestion
           value={value as number | undefined}
           onChange={onChange}
           options={question.options}
-          primaryColor={primaryColor}
         />
       );
     case "dropdown":
@@ -125,7 +142,6 @@ export function SurveyQuestionRenderer({
           value={value as string | string[] | undefined}
           onChange={onChange}
           options={question.options}
-          primaryColor={primaryColor}
         />
       );
     default:
@@ -133,41 +149,68 @@ export function SurveyQuestionRenderer({
   }
 }
 
+/** Labels under a scale, in mono: low end on the left, high end on the right. */
+function ScaleLabels({ low, high }: { low?: ReactNode; high?: ReactNode }) {
+  if (!low && !high) return null;
+  return (
+    <div className="answel-survey-scale-labels">
+      <span className="answel-label">{low}</span>
+      <span className="answel-label">{high}</span>
+    </div>
+  );
+}
+
+/** Row of bordered mono buttons, the selected one on the primary fill (NPS, numeric scale). */
+function NumberScale({
+  values,
+  value,
+  onChange,
+  buttonClassName,
+}: {
+  values: number[];
+  value: number | undefined;
+  onChange: (value: number) => void;
+  buttonClassName: string;
+}) {
+  return (
+    <div className="answel-survey-scale">
+      {values.map((n) => (
+        <button
+          key={n}
+          type="button"
+          className={classNames(
+            "answel-survey-scale-button",
+            buttonClassName,
+            value === n && "answel-survey-scale-button-selected",
+            value === n && `${buttonClassName}-selected`
+          )}
+          aria-pressed={value === n}
+          onClick={() => onChange(n)}
+        >
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function NPSQuestion({
   value,
   onChange,
-  primaryColor,
 }: {
   value: number | undefined;
   onChange: (value: number) => void;
-  primaryColor?: string;
 }) {
   const t = useT();
-  const selectedStyle = primaryColor
-    ? {
-        backgroundColor: primaryColor,
-        borderColor: primaryColor,
-        color: readableTextOnColor(primaryColor),
-      }
-    : undefined;
   return (
     <div className="answel-survey-nps">
-      <div className="answel-survey-nps-labels">
-        <span>{t("survey.notLikely")}</span>
-        <span>{t("survey.veryLikely")}</span>
-      </div>
-      <div className="answel-survey-nps-scale">
-        {Array.from({ length: 11 }, (_, i) => (
-          <button
-            key={i}
-            className={`answel-survey-nps-button ${value === i ? "answel-survey-nps-button-selected" : ""}`}
-            onClick={() => onChange(i)}
-            style={value === i ? selectedStyle : undefined}
-          >
-            {i}
-          </button>
-        ))}
-      </div>
+      <NumberScale
+        values={Array.from({ length: 11 }, (_, i) => i)}
+        value={value}
+        onChange={onChange}
+        buttonClassName="answel-survey-nps-button"
+      />
+      <ScaleLabels low={t("survey.notLikely")} high={t("survey.veryLikely")} />
     </div>
   );
 }
@@ -176,42 +219,24 @@ function NumericScaleQuestion({
   value,
   onChange,
   options,
-  primaryColor,
 }: {
   value: number | undefined;
   onChange: (value: number) => void;
   options?: SurveyQuestion["options"];
-  primaryColor?: string;
 }) {
   const start = options?.scaleStart ?? 1;
   const end = options?.scaleEnd ?? 5;
-  const range = Array.from({ length: end - start + 1 }, (_, i) => start + i);
-  const selectedStyle = primaryColor
-    ? {
-        backgroundColor: primaryColor,
-        borderColor: primaryColor,
-        color: readableTextOnColor(primaryColor),
-      }
-    : undefined;
+  const range = Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => start + i);
 
   return (
     <div className="answel-survey-numeric">
-      <div className="answel-survey-numeric-labels">
-        <span>{options?.startLabel || start}</span>
-        <span>{options?.endLabel || end}</span>
-      </div>
-      <div className="answel-survey-numeric-scale">
-        {range.map((n) => (
-          <button
-            key={n}
-            className={`answel-survey-numeric-button ${value === n ? "answel-survey-numeric-button-selected" : ""}`}
-            onClick={() => onChange(n)}
-            style={value === n ? selectedStyle : undefined}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
+      <NumberScale
+        values={range}
+        value={value}
+        onChange={onChange}
+        buttonClassName="answel-survey-numeric-button"
+      />
+      <ScaleLabels low={options?.startLabel || start} high={options?.endLabel || end} />
     </div>
   );
 }
@@ -220,83 +245,93 @@ function StarRatingQuestion({
   value,
   onChange,
   options,
-  primaryColor,
 }: {
   value: number | undefined;
   onChange: (value: number) => void;
   options?: SurveyQuestion["options"];
-  primaryColor?: string;
 }) {
+  const t = useT();
   const [hovered, setHovered] = useState<number | null>(null);
-  const starAccent = primaryColor || "var(--answel-primary-text)";
+  const shown = hovered ?? value ?? 0;
 
   return (
     <div className="answel-survey-stars">
-      <div className="answel-survey-stars-labels">
-        <span>{options?.starLabels?.low || ""}</span>
-        <span>{options?.starLabels?.high || ""}</span>
-      </div>
-      <div className="answel-survey-stars-container">
+      <div className="answel-survey-rating">
         {[1, 2, 3, 4, 5].map((star) => (
           <button
             key={star}
-            className="answel-survey-star"
+            type="button"
+            className={classNames(
+              "answel-survey-rating-button",
+              "answel-survey-star",
+              star <= shown && "answel-survey-star-on"
+            )}
+            aria-label={t("survey.starLabel", { value: star, total: 5 })}
+            aria-pressed={value === star}
             onClick={() => onChange(star)}
             onMouseEnter={() => setHovered(star)}
             onMouseLeave={() => setHovered(null)}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill={
-                (hovered !== null ? star <= hovered : star <= (value || 0)) ? starAccent : "none"
-              }
-              stroke={starAccent}
-              strokeWidth="2"
-              className="answel-survey-star-icon"
-            >
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-            </svg>
+            <Star size={18} />
           </button>
         ))}
       </div>
+      <ScaleLabels low={options?.starLabels?.low} high={options?.starLabels?.high} />
     </div>
   );
 }
 
-function EmojiRatingQuestion({
+const FACES_5 = [
+  { Icon: Angry, label: "survey.rating.veryUnhappy" },
+  { Icon: Frown, label: "survey.rating.unhappy" },
+  { Icon: Meh, label: "survey.rating.neutral" },
+  { Icon: Smile, label: "survey.rating.happy" },
+  { Icon: Laugh, label: "survey.rating.veryHappy" },
+] as const satisfies ReadonlyArray<{ Icon: unknown; label: MessageKey }>;
+
+const FACES_3 = [FACES_5[1], FACES_5[2], FACES_5[3]] as const;
+
+/**
+ * Question type "emoji_rating": a 3- or 5-step scale of stroke faces, no emoji. The stored
+ * value is unchanged: the step's position, from 1 (most unhappy) to 3 or 5 (happiest).
+ */
+function FaceRatingQuestion({
   value,
   onChange,
   options,
-  primaryColor,
 }: {
   value: number | undefined;
   onChange: (value: number) => void;
   options?: SurveyQuestion["options"];
-  primaryColor?: string;
 }) {
-  const count = options?.emojiCount ?? 5;
-  const emojis5 = ["😠", "😕", "😐", "🙂", "😄"];
-  const emojis3 = ["😕", "😐", "🙂"];
-  const emojis = count === 3 ? emojis3 : emojis5;
+  const t = useT();
+  const faces = options?.emojiCount === 3 ? FACES_3 : FACES_5;
 
   return (
-    <div className="answel-survey-emoji">
-      <div className="answel-survey-emoji-labels">
-        <span>{options?.emojiLabels?.low || ""}</span>
-        <span>{options?.emojiLabels?.high || ""}</span>
+    <div className="answel-survey-faces">
+      <div className="answel-survey-rating">
+        {faces.map(({ Icon, label }, index) => {
+          const step = index + 1;
+          return (
+            <button
+              key={step}
+              type="button"
+              className={classNames(
+                "answel-survey-rating-button",
+                "answel-survey-face",
+                value === step && "answel-survey-rating-button-selected"
+              )}
+              aria-label={t(label)}
+              title={t(label)}
+              aria-pressed={value === step}
+              onClick={() => onChange(step)}
+            >
+              <Icon size={20} />
+            </button>
+          );
+        })}
       </div>
-      <div className="answel-survey-emoji-container">
-        {emojis.map((emoji, index) => (
-          <button
-            key={index}
-            className={`answel-survey-emoji-button ${value === index + 1 ? "answel-survey-emoji-button-selected" : ""}`}
-            onClick={() => onChange(index + 1)}
-            style={value === index + 1 && primaryColor ? { borderColor: primaryColor } : undefined}
-          >
-            {emoji}
-          </button>
-        ))}
-      </div>
+      <ScaleLabels low={options?.emojiLabels?.low} high={options?.emojiLabels?.high} />
     </div>
   );
 }
@@ -327,6 +362,7 @@ function DropdownQuestion({
           </option>
         ))}
       </select>
+      <ChevronDown size={16} className="answel-survey-select-icon" />
     </div>
   );
 }
@@ -346,17 +382,17 @@ function TextQuestion({
   return (
     <div className="answel-survey-text">
       {multiline ? (
-        <textarea
+        <Textarea
           className="answel-survey-textarea"
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
           maxLength={maxLength}
           rows={4}
+          maxRows={8}
           placeholder={t("survey.answerPlaceholder")}
         />
       ) : (
-        <input
-          type="text"
+        <TextField
           className="answel-survey-input"
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
@@ -364,7 +400,7 @@ function TextQuestion({
           placeholder={t("survey.answerPlaceholder")}
         />
       )}
-      <div className="answel-survey-text-count">
+      <div className="answel-label answel-survey-text-count">
         {(value || "").length}/{maxLength}
       </div>
     </div>
@@ -375,22 +411,13 @@ function MultipleChoiceQuestion({
   value,
   onChange,
   options,
-  primaryColor,
 }: {
   value: string | string[] | undefined;
   onChange: (value: string | string[]) => void;
   options?: SurveyQuestion["options"];
-  primaryColor?: string;
 }) {
   const allowMultiple = options?.allowMultiple ?? false;
   const selectedValues = Array.isArray(value) ? value : value ? [value] : [];
-  const indicatorSelectedStyle = primaryColor
-    ? {
-        backgroundColor: primaryColor,
-        borderColor: primaryColor,
-        color: readableTextOnColor(primaryColor),
-      }
-    : undefined;
 
   const handleSelect = (choice: string) => {
     if (allowMultiple) {
@@ -411,17 +438,16 @@ function MultipleChoiceQuestion({
         return (
           <button
             key={choice}
-            className={`answel-survey-choice ${isSelected ? "answel-survey-choice-selected" : ""}`}
+            type="button"
+            className={classNames("answel-survey-choice", isSelected && "answel-survey-choice-selected")}
+            aria-pressed={isSelected}
             onClick={() => handleSelect(choice)}
-            style={
-              isSelected && primaryColor
-                ? { borderColor: primaryColor, backgroundColor: `${primaryColor}10` }
-                : undefined
-            }
           >
             <span
-              className={`answel-survey-choice-indicator ${allowMultiple ? "answel-survey-choice-checkbox" : "answel-survey-choice-radio"}`}
-              style={isSelected ? indicatorSelectedStyle : undefined}
+              className={classNames(
+                "answel-survey-choice-indicator",
+                allowMultiple ? "answel-survey-choice-checkbox" : "answel-survey-choice-radio"
+              )}
             >
               {isSelected &&
                 (allowMultiple ? (
@@ -430,7 +456,7 @@ function MultipleChoiceQuestion({
                   <span className="answel-survey-choice-dot" />
                 ))}
             </span>
-            {choice}
+            <span className="answel-survey-choice-label">{choice}</span>
           </button>
         );
       })}

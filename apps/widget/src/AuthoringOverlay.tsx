@@ -4,7 +4,6 @@ import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-sh
 import { scoreSelectorQuality } from "@answel/sdk-core";
 import { ErrorFeedbackBanner } from "./components/ErrorFeedbackBanner";
 import { AlertTriangle, ArrowLeft, ArrowRight } from "./icons";
-import { readableTextOnColor } from "./utils/themeColors";
 import {
   useWidgetMutation,
   useWidgetQuery,
@@ -394,7 +393,7 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
 
   if (!sessionData) {
     return (
-      <div className="answel-authoring-overlay answel-authoring-loading">
+      <div className="answel-authoring-overlay answel-theme-dark answel-authoring-loading">
         <div className="answel-authoring-spinner" />
         <span>Loading authoring session...</span>
       </div>
@@ -403,7 +402,7 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
 
   if (!sessionData.valid) {
     return (
-      <div className="answel-authoring-overlay answel-authoring-error">
+      <div className="answel-authoring-overlay answel-theme-dark answel-authoring-error">
         <div className="answel-authoring-error-content">
           <h3>Session Error</h3>
           <p>{sessionData.reason}</p>
@@ -415,10 +414,8 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
     );
   }
 
-  const buttonColor = tour?.buttonColor || undefined;
-
   return (
-    <div className="answel-authoring-overlay" ref={overlayRef}>
+    <div className="answel-authoring-overlay answel-theme-dark" ref={overlayRef}>
       {/* Toolbar */}
       <div className="answel-authoring-toolbar">
         <div className="answel-authoring-toolbar-left">
@@ -435,7 +432,7 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
             Previous
           </button>
           <span className="answel-authoring-step-indicator">
-            Step {currentStepIndex + 1} of {steps.length}
+            Step {currentStepIndex + 1}/{steps.length}
           </span>
           <button
             onClick={handleNextStep}
@@ -508,7 +505,6 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
             left: selectedRect.left,
             width: selectedRect.width,
             height: selectedRect.height,
-            borderColor: buttonColor,
           }}
         />
       )}
@@ -540,11 +536,6 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
             <button
               onClick={handleConfirmSelector}
               className="answel-authoring-btn answel-authoring-btn-primary"
-              style={
-                buttonColor
-                  ? { backgroundColor: buttonColor, color: readableTextOnColor(buttonColor) }
-                  : undefined
-              }
             >
               Confirm Selection
             </button>

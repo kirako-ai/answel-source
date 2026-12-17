@@ -346,7 +346,9 @@ describe("Widget shell orchestration", () => {
     render(<Widget workspaceId="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />);
 
     await waitFor(() => {
-      expect(screen.getByText("Widget Error: Workspace not found")).toBeInTheDocument();
+      expect(
+        screen.getByText("Chat is unavailable right now. Please try again later.")
+      ).toBeInTheDocument();
     });
     expect(screen.queryByTestId("widget-launcher")).not.toBeInTheDocument();
   });

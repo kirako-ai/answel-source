@@ -302,7 +302,7 @@ export function TooltipAuthoringOverlay({
 
   if (!sessionData) {
     return (
-      <div className="answel-tooltip-authoring-overlay answel-authoring-loading">
+      <div className="answel-tooltip-authoring-overlay answel-theme-dark answel-authoring-loading">
         <div className="answel-authoring-spinner" />
         <span>Loading authoring session...</span>
       </div>
@@ -312,7 +312,7 @@ export function TooltipAuthoringOverlay({
   if (!sessionData.valid) {
     return (
       <div
-        className="answel-tooltip-authoring-overlay answel-authoring-error"
+        className="answel-tooltip-authoring-overlay answel-theme-dark answel-authoring-error"
         data-testid="tooltip-authoring-session-error"
       >
         <div className="answel-authoring-error-content">
@@ -327,7 +327,7 @@ export function TooltipAuthoringOverlay({
   }
 
   return (
-    <div className="answel-tooltip-authoring-overlay" ref={overlayRef}>
+    <div className="answel-tooltip-authoring-overlay answel-theme-dark" ref={overlayRef}>
       {/* Toolbar */}
       <div className="answel-authoring-toolbar">
         <div className="answel-authoring-toolbar-left">
@@ -443,7 +443,7 @@ export function TooltipAuthoringOverlay({
           className="answel-tooltip-authoring-preview"
           style={{ top: previewPosition.top, left: previewPosition.left }}
         >
-          <div className="answel-tooltip-content">{tooltip.content}</div>
+          <div className="answel-tooltip-authoring-preview-content">{tooltip.content}</div>
           <div className="answel-authoring-preview-footer">
             <span>Preview</span>
           </div>

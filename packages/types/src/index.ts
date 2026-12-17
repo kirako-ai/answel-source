@@ -256,6 +256,13 @@ export interface EligibleOutboundMessage<
   content: OutboundMessageContent<UserId, TourId, ArticleId>;
   triggers?: MessageTrigger;
   priority?: number;
+  /** Chat messages: the team member in `content.senderId`, as visitors may see them. */
+  sender?: OutboundMessageSender;
+}
+
+export interface OutboundMessageSender {
+  name?: string;
+  avatarUrl?: string;
 }
 
 export interface PersistedOutboundMessage<

@@ -1,4 +1,9 @@
-/* Tour Overlay Styles */
+/*
+ * Product tours (TourOverlay.tsx, tourOverlay/components.tsx), portaled above the widget.
+ * Tooltip card (radius 12) next to the highlighted element, or modal card (radius 16) for post
+ * steps and notices; 1 px border, mono step counter, pill buttons. Tokens only: a tour's own
+ * button color, when set, overrides --answel-primary-fill* on .answel-tour-overlay.
+ */
 .answel-tour-overlay {
   position: fixed;
   top: 0;
@@ -8,6 +13,29 @@
   /* Above the widget window (--answel-z-widget), on compact layouts too. */
   z-index: var(--answel-z-tour);
   pointer-events: none;
+  color: var(--answel-text);
+  font-family: var(--answel-font-sans);
+  font-size: var(--answel-font-size-base);
+  line-height: var(--answel-line-height);
+}
+
+.answel-tour-overlay * {
+  box-sizing: border-box;
+}
+
+/* Exit button, always reachable at the top right, even when a step fails to render */
+.answel-tour-exit.answel-btn {
+  position: fixed;
+  top: var(--answel-space-3);
+  right: var(--answel-space-3);
+  z-index: var(--answel-z-float);
+  pointer-events: auto;
+  background: var(--answel-bg);
+  box-shadow: var(--answel-shadow-panel);
+}
+
+.answel-tour-exit.answel-btn:hover:not(:disabled) {
+  background: var(--answel-surface-2);
 }
 
 .answel-tour-backdrop {
@@ -19,40 +47,58 @@
   pointer-events: auto;
 }
 
+.answel-tour-backdrop-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.answel-tour-backdrop-veil {
+  fill: var(--answel-backdrop);
+}
+
 .answel-tour-backdrop-full {
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--answel-backdrop);
 }
 
 .answel-tour-highlight {
   position: absolute;
-  border: 2px solid var(--answel-primary-color);
-  border-radius: 4px;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--answel-primary-color) 20%, transparent);
+  border: 2px solid var(--answel-primary-fill);
+  border-radius: var(--answel-radius-badge);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--answel-primary-fill) 20%, transparent);
   pointer-events: none;
-  animation: tourHighlightPulse 2s ease-in-out infinite;
+  animation: answel-tour-highlight-pulse 2s ease-in-out infinite;
 }
 
-@keyframes tourHighlightPulse {
+@keyframes answel-tour-highlight-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--answel-primary-color) 20%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--answel-primary-fill) 20%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--answel-primary-color) 10%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--answel-primary-fill) 8%, transparent);
   }
+}
+
+/* Cards */
+.answel-tour-tooltip,
+.answel-tour-modal {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--answel-border);
+  background: var(--answel-bg);
+  color: var(--answel-text);
+  box-shadow: var(--answel-shadow-panel);
+  padding: var(--answel-space-3-5);
+  pointer-events: auto;
+  overflow-y: auto;
+  z-index: var(--answel-z-panel);
 }
 
 .answel-tour-tooltip {
   position: absolute;
-  background: var(--answel-bg-surface);
-  color: var(--answel-text-color);
-  border: 1px solid var(--answel-border-color);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px var(--answel-shadow-color);
-  padding: 20px;
-  pointer-events: auto;
-  animation: tourTooltipFadeIn 0.2s ease-out;
-  z-index: var(--answel-z-panel);
+  border-radius: var(--answel-radius-card);
+  animation: answel-tour-tooltip-in 0.2s ease-out;
 }
 
 .answel-tour-tooltip-small {
@@ -63,10 +109,10 @@
   width: 400px;
 }
 
-@keyframes tourTooltipFadeIn {
+@keyframes answel-tour-tooltip-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -79,25 +125,24 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: var(--answel-bg-surface);
-  color: var(--answel-text-color);
-  border: 1px solid var(--answel-border-color);
-  border-radius: 16px;
-  box-shadow: 0 16px 64px var(--answel-shadow-color);
-  padding: 24px;
+  width: calc(100% - 32px);
   max-width: 480px;
-  width: 90%;
   max-height: 80vh;
-  overflow-y: auto;
-  pointer-events: auto;
-  animation: tourModalFadeIn 0.3s ease-out;
-  z-index: var(--answel-z-panel);
+  padding: var(--answel-space-5);
+  border-radius: var(--answel-radius-panel);
+  animation: answel-tour-modal-in 0.2s ease-out;
 }
 
-@keyframes tourModalFadeIn {
+/* Recovery and route notices sit above the step they replace */
+.answel-tour-modal-notice {
+  max-width: 420px;
+  z-index: var(--answel-z-raised);
+}
+
+@keyframes answel-tour-modal-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.95);
+    transform: translate(-50%, -50%) scale(0.98);
   }
   to {
     opacity: 1;
@@ -105,164 +150,107 @@
   }
 }
 
+/* Header: step counter in mono, close */
+.answel-tour-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--answel-space-2);
+  margin: calc(-1 * var(--answel-space-1)) calc(-1 * var(--answel-space-1-5)) 0 0;
+}
+
 .answel-tour-title {
-  margin: 0 0 12px 0;
-  font-size: 18px;
+  margin: var(--answel-space-1-5) 0 0;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--answel-text-color);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--answel-text);
+}
+
+.answel-tour-modal .answel-tour-title {
+  font-size: var(--answel-font-size-lg);
 }
 
 .answel-tour-content {
-  color: var(--answel-text-muted);
-  line-height: 1.5;
-  margin-bottom: 16px;
+  margin-top: var(--answel-space-1-5);
+  font-size: var(--answel-font-size-md);
+  color: var(--answel-muted);
+  white-space: pre-wrap;
 }
 
-.answel-tour-image {
-  width: 100%;
-  border-radius: 8px;
-  margin-bottom: 16px;
+.answel-tour-hint {
+  margin-top: var(--answel-space-2-5);
+  padding: var(--answel-space-2) var(--answel-space-2-5);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-control);
+  background: var(--answel-surface-2);
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-text);
 }
 
+.answel-tour-image,
 .answel-tour-video {
+  display: block;
   width: 100%;
-  border-radius: 8px;
-  margin-bottom: 16px;
+  margin-top: var(--answel-space-3);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-input);
 }
 
+/* Footer: more menu, primary action */
 .answel-tour-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--answel-border-color);
-}
-
-.answel-tour-progress {
-  font-size: 13px;
-  color: var(--answel-text-muted);
+  margin-top: var(--answel-space-4);
 }
 
 .answel-tour-actions {
   display: flex;
-  gap: 8px;
-}
-
-.answel-tour-btn-primary {
-  padding: 10px 20px;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.answel-tour-btn-primary:hover {
-  opacity: 0.9;
-}
-
-.answel-tour-btn-secondary {
-  padding: 10px 16px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  background: var(--answel-bg-elevated);
-  font-size: 14px;
-  color: var(--answel-text-color);
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.answel-tour-btn-secondary:hover {
-  background: var(--answel-bg-hover);
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--answel-space-2);
 }
 
 .answel-tour-more-container {
   position: relative;
-}
-
-.answel-tour-btn-more {
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  background: var(--answel-bg-elevated);
-  color: var(--answel-text-color);
-  font-size: 18px;
-  font-weight: bold;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-}
-
-.answel-tour-btn-more:hover {
-  background: var(--answel-bg-hover);
+  margin-right: auto;
 }
 
 .answel-tour-more-menu {
   position: absolute;
-  bottom: 100%;
-  right: 0;
-  margin-bottom: 8px;
-  background: var(--answel-bg-elevated);
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px var(--answel-shadow-color);
-  min-width: 160px;
-  overflow: hidden;
+  bottom: calc(100% + var(--answel-space-1-5));
+  left: 0;
+  min-width: 180px;
+  padding: var(--answel-space-1);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-input);
+  background: var(--answel-bg);
+  box-shadow: var(--answel-shadow-panel);
   z-index: var(--answel-z-popover);
 }
 
 .answel-tour-more-menu button {
   display: block;
   width: 100%;
-  padding: 12px 16px;
-  border: none;
+  padding: var(--answel-space-2) var(--answel-space-2-5);
+  margin: 0;
+  border: 0;
+  border-radius: var(--answel-radius-badge);
   background: none;
-  text-align: left;
-  font-size: 14px;
-  color: var(--answel-text-color);
+  color: var(--answel-text);
+  font-family: inherit;
+  font-size: var(--answel-font-size-md);
+  text-align: start;
   cursor: pointer;
-  transition: background 0.2s;
 }
 
-.answel-tour-more-menu button:hover {
-  background: var(--answel-bg-hover);
+.answel-tour-more-menu button:hover,
+.answel-tour-more-menu button:focus-visible {
+  background: var(--answel-surface-2);
+  outline: none;
 }
 
-.answel-tour-more-menu button:not(:last-child) {
-  border-bottom: 1px solid var(--answel-border-color);
-}
-
-.answel-tour-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: var(--answel-bg-muted);
-  border-radius: 50%;
-  font-size: 18px;
-  color: var(--answel-text-muted);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-}
-
-.answel-tour-close:hover {
-  background: var(--answel-bg-hover);
-  color: var(--answel-text-color);
-}
-
-/* Confetti Animation */
+/* Completion confetti: primary fill and neutrals */
 .answel-tour-confetti {
   position: fixed;
   top: 0;
@@ -276,19 +264,44 @@
 
 .answel-confetti-piece {
   position: absolute;
-  width: 10px;
-  height: 10px;
-  top: -10px;
-  animation: confettiFall 3s ease-out forwards;
+  top: -12px;
+  width: 6px;
+  height: 12px;
+  border-radius: 1px;
+  animation: answel-confetti-fall 3s ease-out forwards;
 }
 
-@keyframes confettiFall {
+.answel-confetti-piece-0 {
+  background: var(--answel-primary-fill);
+}
+
+.answel-confetti-piece-1 {
+  background: var(--answel-border-strong);
+}
+
+.answel-confetti-piece-2 {
+  background: var(--answel-muted);
+}
+
+@keyframes answel-confetti-fall {
   0% {
     transform: translateY(0) rotate(0deg);
     opacity: 1;
   }
   100% {
-    transform: translateY(100vh) rotate(720deg);
+    transform: translateY(100vh) rotate(540deg);
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answel-tour-highlight,
+  .answel-tour-tooltip,
+  .answel-tour-modal {
+    animation: none;
+  }
+
+  .answel-tour-confetti {
+    display: none;
   }
 }

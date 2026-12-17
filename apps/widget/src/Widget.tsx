@@ -61,6 +61,20 @@ const RECENT_CONVERSATION_MS = 30 * 60 * 1000;
 const GEOLOCATION_URL: string =
   import.meta.env.VITE_GEOLOCATION_URL ?? (import.meta.env.PROD ? "https://geo.answel.com/" : "");
 
+/**
+ * The debug panel (switch workspace, show visitor and conversation ids) is for
+ * developers only: it exists in dev builds, or in production when the host page
+ * URL carries ?answel_debug. Visitors never see it otherwise.
+ */
+function isWidgetDebugEnabled(): boolean {
+  if (import.meta.env.DEV) return true;
+  try {
+    return new URLSearchParams(window.location.search).has("answel_debug");
+  } catch {
+    return false;
+  }
+}
+
 type ConversationListItem = {
   _id: Id<"conversations">;
   status: "open" | "closed" | "snoozed";
@@ -336,6 +350,7 @@ export function Widget({
   const [activeTab, setActiveTab] = useState<MainTab>("home");
   const [userInfo, setUserInfo] = useState<UserIdentification | undefined>(initialUser);
   const [showDebug, setShowDebug] = useState(false);
+  const [debugEnabled] = useState(isWidgetDebugEnabled);
   const [debugWorkspaceId, setDebugWorkspaceId] = useState(_workspaceId || "");
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(_workspaceId);
   const [forcedTourId, setForcedTourId] = useState<Id<"tours"> | null>(null);
@@ -1201,7 +1216,7 @@ export function Widget({
     },
   });
 
-  // Debug panel for dev mode
+  // Debug panel: dev builds, or ?answel_debug in the host page URL (see isWidgetDebugEnabled)
   const debugPanel = (
     <div className="answel-debug">
       <div className="answel-debug-header">
@@ -1397,12 +1412,18 @@ export function Widget({
     console.error("[answel widget] Workspace validation failed:", workspaceError);
     return (
       <div className="answel-widget">
-        {showDebug && debugPanel}
-        <div className="answel-error">
-          <p>Widget Error: {workspaceError}</p>
-          <button onClick={() => setShowDebug(!showDebug)} className="answel-debug-toggle">
-            {showDebug ? "Hide Debug" : "Debug"}
-          </button>
+        {debugEnabled && showDebug && debugPanel}
+        <div className="answel-widget-unavailable" role="status">
+          <p>{t("widget.unavailable")}</p>
+          {debugEnabled && (
+            <button
+              type="button"
+              onClick={() => setShowDebug(!showDebug)}
+              className="answel-debug-toggle"
+            >
+              {showDebug ? "Hide debug" : "Debug"}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -1422,7 +1443,7 @@ export function Widget({
         {isLargeArticleView && (
           <div className="answel-widget-article-backdrop" aria-hidden="true" />
         )}
-        {showDebug && debugPanel}
+        {debugEnabled && showDebug && debugPanel}
         {view === "launcher" && messengerSettings.showLauncher && (
           <Launcher
             onClick={handleOpenWidget}
@@ -1592,7 +1613,7 @@ export function Widget({
                   isVisible={!isSurveyHiddenByBlocker}
                   onComplete={handleSurveyComplete}
                   onDismiss={handleSurveyDismiss}
-                  primaryColor={messengerSettings.primaryColor}
+                  logoUrl={messengerSettings.logo}
                 />
               </div>
             );

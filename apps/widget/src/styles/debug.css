@@ -1,12 +1,56 @@
+/* Shown instead of the launcher when the workspace cannot be loaded. */
+.answel-widget-unavailable {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--answel-space-2);
+  max-width: 280px;
+  padding: var(--answel-space-3) var(--answel-space-4);
+  background: var(--answel-bg);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-card);
+  box-shadow: var(--answel-shadow-panel);
+  color: var(--answel-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.answel-widget-unavailable p {
+  margin: 0;
+}
+
+/*
+ * Developer debug panel: only rendered in dev builds or with ?answel_debug in the page URL
+ * (isWidgetDebugEnabled in Widget.tsx). Plain neutral tokens, English only.
+ */
+.answel-debug-toggle {
+  padding: 2px var(--answel-space-2);
+  background: transparent;
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-pill);
+  color: var(--answel-muted);
+  font-family: var(--answel-font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.answel-debug-toggle:hover {
+  color: var(--answel-text);
+  border-color: var(--answel-border-strong);
+}
+
 .answel-debug {
+  box-sizing: border-box;
   position: absolute;
   bottom: 70px;
   right: 0;
   width: 300px;
-  background: #1f2937;
-  color: #f3f4f6;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  background: var(--answel-bg);
+  color: var(--answel-text);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-card);
+  box-shadow: var(--answel-shadow-panel);
   font-size: 12px;
   z-index: var(--answel-z-float);
 }
@@ -15,75 +59,84 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid #374151;
-  font-weight: 600;
+  padding: var(--answel-space-2) var(--answel-space-3);
+  border-bottom: 1px solid var(--answel-border);
+  font-family: var(--answel-font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--answel-muted);
 }
 
 .answel-debug-close {
   background: none;
   border: none;
-  color: #9ca3af;
+  color: var(--answel-muted);
   cursor: pointer;
   display: flex;
   align-items: center;
   padding: 2px;
 }
 
+.answel-debug-close:hover {
+  color: var(--answel-text);
+}
+
 .answel-debug-content {
-  padding: 12px;
+  padding: var(--answel-space-3);
 }
 
 .answel-debug-row {
-  margin-bottom: 8px;
+  margin-bottom: var(--answel-space-2);
 }
 
 .answel-debug-row label {
   display: block;
-  margin-bottom: 4px;
-  color: #9ca3af;
+  margin-bottom: var(--answel-space-1);
+  color: var(--answel-muted);
 }
 
 .answel-debug-input {
+  box-sizing: border-box;
   width: 100%;
-  padding: 6px 8px;
-  border: 1px solid #374151;
-  border-radius: 4px;
-  background: #111827;
-  color: #f3f4f6;
+  padding: var(--answel-space-1-5) var(--answel-space-2);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-control);
+  background: var(--answel-surface);
+  color: var(--answel-text);
   font-size: 11px;
-  font-family: monospace;
+  font-family: var(--answel-font-mono);
 }
 
 .answel-debug-btn {
   width: 100%;
-  padding: 6px 12px;
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
+  padding: var(--answel-space-1-5) var(--answel-space-3);
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
   border: none;
-  border-radius: 4px;
+  border-radius: var(--answel-radius-pill);
   cursor: pointer;
   font-size: 12px;
-  margin-bottom: 12px;
+  margin-bottom: var(--answel-space-3);
 }
 
 .answel-debug-btn:hover {
-  background: var(--answel-primary-hover);
+  background: var(--answel-primary-fill-hover);
 }
 
 .answel-debug-info {
-  background: #111827;
-  padding: 8px;
-  border-radius: 4px;
+  background: var(--answel-surface);
+  padding: var(--answel-space-2);
+  border-radius: var(--answel-radius-control);
 }
 
 .answel-debug-info p {
-  margin: 4px 0;
-  font-family: monospace;
+  margin: var(--answel-space-1) 0;
+  font-family: var(--answel-font-mono);
   font-size: 10px;
   word-break: break-all;
 }
 
 .answel-debug-info strong {
-  color: #9ca3af;
+  color: var(--answel-muted);
 }
