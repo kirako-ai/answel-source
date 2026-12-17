@@ -1,22 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Id } from "@answel/convex/dataModel";
 import { ConversationFooter } from "./Footer";
+import { ConversationResolvedStatus } from "./ResolvedStatus";
 
 describe("ConversationFooter", () => {
   it("keeps the composer controls together when pending attachments are present", () => {
     const { container } = render(
       <ConversationFooter
-        conversationId={"conversation-1" as Id<"conversations">}
-        visitorId={"visitor-1" as Id<"visitors">}
-        sessionToken={undefined}
-        csatPromptVisible={false}
-        shouldEvaluateCsat={false}
-        onDismissCsatPrompt={vi.fn()}
-        onCsatSubmitted={vi.fn()}
         isConversationResolved={false}
         automationSettings={undefined}
-        csatEligibility={undefined}
         showEmailCapture={false}
         emailInput=""
         onEmailInputChange={vi.fn()}
@@ -75,15 +68,10 @@ describe("ConversationFooter", () => {
 
   it("shows no rating-disabled setting message on a resolved conversation when Ask for Rating is off", () => {
     render(
-      <ConversationFooter
+      <ConversationResolvedStatus
         conversationId={"conversation-1" as Id<"conversations">}
         visitorId={"visitor-1" as Id<"visitors">}
         sessionToken={undefined}
-        csatPromptVisible={false}
-        shouldEvaluateCsat={false}
-        onDismissCsatPrompt={vi.fn()}
-        onCsatSubmitted={vi.fn()}
-        isConversationResolved
         automationSettings={{
           suggestArticlesEnabled: false,
           collectEmailEnabled: false,
@@ -91,6 +79,25 @@ describe("ConversationFooter", () => {
           askForRatingEnabled: false,
         }}
         csatEligibility={{ eligible: false, reason: "rating_disabled" }}
+        csatPromptVisible={false}
+        shouldEvaluateCsat={false}
+        onDismissCsatPrompt={vi.fn()}
+        onCsatSubmitted={vi.fn()}
+      />
+    );
+
+    const status = screen.getByTestId("widget-conversation-status");
+    expect(status).toHaveTextContent("Resolved");
+    expect(status.querySelector(".answel-conversation-status-body")).toBeNull();
+    expect(status).not.toHaveTextContent(/disabled/i);
+  });
+
+  it("offers a new conversation under a resolved one, without the composer", () => {
+    const onNewConversation = vi.fn();
+    render(
+      <ConversationFooter
+        isConversationResolved
+        automationSettings={undefined}
         showEmailCapture={false}
         emailInput=""
         onEmailInputChange={vi.fn()}
@@ -113,12 +120,51 @@ describe("ConversationFooter", () => {
         onSendMessage={vi.fn()}
         onUploadAttachments={vi.fn()}
         onRemovePendingAttachment={vi.fn()}
+        onNewConversation={onNewConversation}
       />
     );
 
-    const status = screen.getByTestId("widget-conversation-status");
-    expect(status).toHaveTextContent("This conversation is resolved.");
-    expect(status.querySelector(".answel-conversation-status-body")).toBeNull();
-    expect(status).not.toHaveTextContent(/disabled/i);
+    expect(screen.queryByTestId("widget-message-input")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
+    expect(onNewConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes on several lines in a textarea and forwards the keys to the view", () => {
+    const onInputKeyDown = vi.fn();
+    render(
+      <ConversationFooter
+        isConversationResolved={false}
+        automationSettings={{ showReplyTimeEnabled: true }}
+        showEmailCapture={false}
+        emailInput=""
+        onEmailInputChange={vi.fn()}
+        onEmailSubmit={vi.fn()}
+        onEmailDismiss={vi.fn()}
+        officeHoursStatus={{ isOpen: false, offlineMessage: "Back on Monday." }}
+        commonIssueButtons={[]}
+        hasMessages
+        onSelectArticle={vi.fn()}
+        onApplyConversationStarter={vi.fn()}
+        showArticleSuggestions={false}
+        articleSuggestions={[]}
+        onSelectSuggestionArticle={vi.fn()}
+        inputValue={"Line one\nLine two"}
+        composerError={null}
+        pendingAttachments={[]}
+        isUploadingAttachments={false}
+        onInputChange={vi.fn()}
+        onInputKeyDown={onInputKeyDown}
+        onSendMessage={vi.fn()}
+        onUploadAttachments={vi.fn()}
+        onRemovePendingAttachment={vi.fn()}
+      />
+    );
+
+    const input = screen.getByTestId("widget-message-input");
+    expect(input.tagName).toBe("TEXTAREA");
+    expect(input).toHaveValue("Line one\nLine two");
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    expect(onInputKeyDown).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Back on Monday.")).toBeInTheDocument();
   });
 });

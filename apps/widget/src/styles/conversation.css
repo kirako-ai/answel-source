@@ -1,35 +1,39 @@
+/*
+ * Conversation thread (components/conversationView/MessageList.tsx) and composer
+ * (conversationView/Footer.tsx). See screen 02 of docs/design/widget-maquette-v1.html.
+ * Attachment rows are shared with the ticket screens.
+ */
 .answel-messages {
-  flex: 1;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 120px;
   overflow-y: auto;
-  padding: 16px 16px 0;
+  padding: var(--answel-space-3-5);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--answel-space-2-5);
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
 }
 
 .answel-message-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--answel-space-2-5);
 }
 
-.answel-message-timestamp {
+/* Day separator: "Today" in mono caps */
+.answel-day-separator {
   text-align: center;
-  font-size: 11px;
-  color: var(--answel-text-muted);
-  padding: 8px 0;
-  font-weight: 500;
+  margin: 2px 0 var(--answel-space-1);
 }
 
 .answel-status-divider {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--answel-text-muted);
-  font-size: 11px;
-  font-weight: 500;
+  gap: var(--answel-space-2);
+  margin: var(--answel-space-1) 0;
   text-align: center;
-  margin: 4px 0;
 }
 
 .answel-status-divider::before,
@@ -37,50 +41,70 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: color-mix(in srgb, var(--answel-text-muted) 25%, transparent);
+  background: var(--answel-border);
 }
 
-.answel-message {
-  max-width: 80%;
-  padding: 12px 16px;
-  border-radius: 18px;
-  font-size: 14px;
-  line-height: 1.5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  word-wrap: break-word;
+/* A message with its meta line (name, time, AI badge) and, for the AI, the feedback buttons */
+.answel-message-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-1);
+  max-width: 84%;
 }
 
-.answel-message-animated {
-  animation: messageSlideIn 0.25s ease-out;
+.answel-message-group-user {
+  align-self: flex-end;
+  align-items: flex-end;
 }
 
-@keyframes messageSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.answel-message-agent {
+.answel-message-group-agent {
   align-self: flex-start;
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-  border-bottom-left-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  align-items: flex-start;
+}
+
+.answel-message-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--answel-space-1-5);
+}
+
+/* Bubbles: no shadow, no gradient */
+.answel-message {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 9px var(--answel-space-3);
+  border-radius: var(--answel-radius-panel);
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
+  overflow-wrap: anywhere;
 }
 
 .answel-message-user {
-  align-self: flex-end;
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  border-bottom-right-radius: 6px;
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--answel-text-color) 16%, transparent),
-    0 2px 4px color-mix(in srgb, var(--answel-primary-color) 25%, transparent);
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
+  border-bottom-right-radius: 4px;
+}
+
+.answel-message-agent {
+  background: var(--answel-surface-2);
+  color: var(--answel-text);
+  border: 1px solid var(--answel-border);
+  border-bottom-left-radius: 4px;
+}
+
+.answel-message-animated {
+  animation: answelMessageIn 0.2s ease-out;
+}
+
+@keyframes answelMessageIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .answel-message-content {
@@ -96,7 +120,7 @@
 }
 
 .answel-message-content p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--answel-space-2);
 }
 
 .answel-message-content p:empty {
@@ -105,7 +129,7 @@
 
 .answel-message-content ul,
 .answel-message-content ol {
-  margin: 0 0 8px 20px;
+  margin: 0 0 var(--answel-space-2) var(--answel-space-5);
   padding: 0;
 }
 
@@ -114,21 +138,21 @@
 }
 
 .answel-message-content pre {
-  margin: 8px 0;
-  padding: 8px 10px;
-  border-radius: 8px;
+  margin: var(--answel-space-2) 0;
+  padding: var(--answel-space-2) var(--answel-space-2-5);
+  border-radius: var(--answel-radius-control);
   overflow-x: auto;
-  font-size: 12px;
-  line-height: 1.45;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: var(--answel-font-size-sm);
+  line-height: var(--answel-line-height);
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .answel-message-content code {
   font-family: var(--answel-font-mono);
-  font-size: 12px;
+  font-size: var(--answel-font-size-sm);
   padding: 0.1em 0.3em;
   border-radius: 4px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .answel-message-content pre code {
@@ -138,10 +162,9 @@
 }
 
 .answel-message-content blockquote {
-  margin: 8px 0;
-  padding-left: 10px;
+  margin: var(--answel-space-2) 0;
+  padding-left: var(--answel-space-2-5);
   border-left: 2px solid color-mix(in srgb, currentColor 26%, transparent);
-  opacity: 0.9;
 }
 
 .answel-message-content a {
@@ -159,70 +182,203 @@
 .answel-message-agent .answel-message-content a {
   color: var(--answel-primary-text);
   font-weight: 500;
-  text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--answel-primary-text) 45%, transparent);
-  text-underline-offset: 2px;
   text-decoration-thickness: 1px;
 }
 
 .answel-message-agent .answel-message-content a:hover {
-  color: var(--answel-primary-text-hover);
   text-decoration-color: currentColor;
 }
 
 .answel-message-agent .answel-message-content a:focus-visible {
-  color: var(--answel-primary-text-hover);
-  text-decoration-color: currentColor;
-  outline: 2px solid var(--answel-primary-text);
-  outline-offset: 2px;
+  outline-color: var(--answel-primary-text);
 }
 
 .answel-message-content img {
   display: block;
   max-width: 100%;
   height: auto;
-  margin: 8px 0;
-  border-radius: 8px;
+  margin: var(--answel-space-2) 0;
+  border-radius: var(--answel-radius-control);
 }
 
-.answel-typing-indicator-area {
-  min-height: 4px;
+/* Typing indicator: three dots */
+.answel-typing {
+  display: flex;
+  padding: var(--answel-space-3);
 }
 
+.answel-typing-dots {
+  display: flex;
+  gap: var(--answel-space-1);
+}
+
+.answel-typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-muted);
+  opacity: 0.25;
+  animation: answelTypingBlink 1.2s infinite ease-in-out;
+}
+
+.answel-typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.answel-typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes answelTypingBlink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answel-message-animated {
+    animation: none;
+  }
+
+  .answel-typing-dots span {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/*
+ * Footer: composer, and above it the suggestions, email capture, offline notice. When they do not
+ * fit, they scroll and the thread keeps some room; the composer always shows.
+ */
 .answel-conversation-footer {
-  border-top: 1px solid var(--answel-border-color);
-  background: var(--answel-bg-surface);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  background: var(--answel-bg);
+  color: var(--answel-text);
+}
+
+.answel-conversation-footer-extras {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.answel-conversation-footer-extras:empty {
+  display: none;
+}
+
+/* Resolved conversation: the status and the rating end the thread, the button stays below */
+.answel-conversation-footer-resolved {
+  padding: 0 var(--answel-space-3) var(--answel-space-3);
 }
 
 .answel-conversation-status {
-  margin: 12px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-}
-
-.answel-conversation-status-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--answel-space-1-5);
+  margin-top: var(--answel-space-1);
+  text-align: center;
 }
 
 .answel-conversation-status-body {
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--answel-text-muted);
-  line-height: 1.4;
+  margin: 0;
+  font-size: var(--answel-font-size-sm);
+  line-height: var(--answel-line-height);
+  color: var(--answel-muted);
 }
 
+/* Composer: bordered box, radius 14, with the attach and send buttons under the text */
 .answel-input-container {
-  padding: 10px;
+  box-sizing: border-box;
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  background: var(--answel-bg-surface);
+  gap: var(--answel-space-2);
+  padding: 0 var(--answel-space-3) var(--answel-space-3);
+}
+
+.answel-composer-row {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-2);
+  width: 100%;
+  padding: var(--answel-space-2-5) var(--answel-space-2-5) var(--answel-space-2)
+    var(--answel-space-3);
+  border: 1px solid var(--answel-border-strong);
+  border-radius: 14px;
+  background: var(--answel-surface);
+}
+
+.answel-composer-row:focus-within {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 1px;
+}
+
+.answel-composer-row .answel-input,
+.answel-composer-row .answel-input:focus {
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--answel-text);
+  font-size: var(--answel-font-size-md);
+}
+
+.answel-composer-row .answel-input:disabled {
+  opacity: 0.6;
+}
+
+.answel-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-left: -6px;
+}
+
+.answel-send {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.answel-send:hover:not(:disabled) {
+  background: var(--answel-primary-fill-hover);
+}
+
+.answel-send:focus-visible {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 2px;
+}
+
+.answel-send:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .answel-visually-hidden {
@@ -237,117 +393,28 @@
   border: 0;
 }
 
-.answel-composer-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.answel-input {
-  flex: 1;
-  min-width: 0;
-  padding: 12px 16px;
-  border: 2px solid var(--answel-border-color);
-  border-radius: 24px;
-  font-size: 14px;
-  outline: none;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    background-color 0.2s;
-  background-color: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-}
-
-.answel-input::placeholder {
-  color: var(--answel-text-muted);
-  font-weight: 400;
-}
-
-.answel-input:hover {
-  border-color: var(--answel-border-color);
-  background-color: var(--answel-bg-surface);
-}
-
-.answel-input:focus {
-  border-color: var(--answel-primary-text);
-  background-color: var(--answel-bg-surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--answel-primary-text) 14%, transparent);
-}
-
-.answel-send {
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: linear-gradient(
-    135deg,
-    var(--answel-primary-color) 0%,
-    var(--answel-primary-color) 100%
-  );
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--answel-text-on-primary);
-  transition:
-    transform 0.15s,
-    box-shadow 0.2s;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--answel-primary-color) 30%, transparent);
-}
-
-.answel-attach {
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--answel-border-color);
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    background-color 0.2s;
-}
-
-.answel-attach:hover {
-  border-color: var(--answel-primary-text);
-  background: var(--answel-bg-surface);
-}
-
-.answel-attach:disabled,
-.answel-send:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
+/* Attachments: pending in the composer, sent in a message (conversation and tickets) */
 .answel-pending-attachments {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--answel-space-1-5);
   max-height: 144px;
   overflow-y: auto;
-  padding-right: 4px;
 }
 
 .answel-pending-attachment {
+  box-sizing: border-box;
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--answel-border-color);
-  background: var(--answel-bg-muted);
-  font-size: 12px;
-  color: var(--answel-text-color);
-  box-sizing: border-box;
+  gap: var(--answel-space-2);
+  padding: var(--answel-space-1-5) var(--answel-space-2-5);
+  border-radius: var(--answel-radius-input);
+  border: 1px solid var(--answel-border);
+  background: var(--answel-surface);
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-text);
 }
 
 .answel-pending-attachment-name,
@@ -356,7 +423,7 @@
   min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--answel-space-1-5);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -365,70 +432,71 @@
 .answel-pending-attachment-name svg,
 .answel-message-attachment-name svg {
   flex-shrink: 0;
+  width: 14px;
+  height: 14px;
 }
 
 .answel-pending-attachment-size,
 .answel-message-attachment-size {
   flex-shrink: 0;
-  color: var(--answel-text-muted);
-  font-size: 11px;
+  font-family: var(--answel-font-mono);
+  font-size: var(--answel-font-size-2xs);
+  color: var(--answel-muted);
 }
 
 .answel-pending-attachment button {
+  display: inline-grid;
+  place-items: center;
+  padding: 2px;
   border: none;
+  border-radius: 4px;
   background: transparent;
-  color: var(--answel-text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  color: var(--answel-muted);
   cursor: pointer;
-  padding: 0;
 }
 
 .answel-pending-attachment button:hover {
-  color: var(--answel-text-color);
+  color: var(--answel-text);
+}
+
+.answel-pending-attachment button:focus-visible {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 1px;
 }
 
 .answel-message-attachments {
-  margin-top: 10px;
+  margin-top: var(--answel-space-2);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--answel-space-1-5);
+}
+
+.answel-message-attachments:first-child {
+  margin-top: 0;
 }
 
 .answel-message-attachment {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--answel-border-color) 90%, transparent);
-  background: color-mix(in srgb, var(--answel-bg-surface) 92%, transparent);
-  color: var(--answel-text-color);
+  gap: var(--answel-space-2-5);
+  padding: var(--answel-space-2) var(--answel-space-2-5);
+  border-radius: var(--answel-radius-input);
+  border: 1px solid var(--answel-border);
+  background: var(--answel-bg);
+  color: var(--answel-text);
+  font-size: var(--answel-font-size-sm);
   text-decoration: none;
+}
+
+a.answel-message-attachment:hover {
+  border-color: var(--answel-border-strong);
 }
 
 .answel-message-attachment-disabled {
   cursor: default;
   opacity: 0.84;
-}
-
-.answel-message-attachment:hover {
-  border-color: color-mix(in srgb, var(--answel-primary-color) 24%, var(--answel-border-color));
-}
-
-.answel-message-attachment-disabled:hover {
-  border-color: color-mix(in srgb, var(--answel-border-color) 90%, transparent);
-}
-
-.answel-send:hover {
-  transform: scale(1.05);
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--answel-primary-color) 40%, transparent);
-}
-
-.answel-send:active {
-  transform: scale(0.95);
 }
 
 .answel-error {

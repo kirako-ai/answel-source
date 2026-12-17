@@ -115,8 +115,9 @@ test.describe("Widget E2E Tests - AI Agent", () => {
     if (feedbackVisible) {
       await feedbackButtons.first().click();
     } else {
+      // The handoff shows the AI badge, the handoff message and the waiting divider at once.
       await expect(
-        frame.getByText(/waiting for human support|connect you with a human agent|AI/i)
+        frame.getByText(/waiting for human support|connect you with a human agent|AI/i).first()
       ).toBeVisible({ timeout: 15000 });
     }
 

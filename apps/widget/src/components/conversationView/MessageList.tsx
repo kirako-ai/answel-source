@@ -1,12 +1,18 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Id } from "@answel/convex/dataModel";
 import { resolveArticleSourceId } from "@answel/web-shared";
 import type { WidgetLanguage } from "@answel/types";
 import { getDateLocale, useT, useWidgetLanguage } from "../../i18n";
 import { formatAttachmentSize } from "../../utils/visitorFeedback";
-import { Bot, Paperclip, ThumbsUp, ThumbsDown, User } from "../../icons";
-import { formatTime } from "../../utils/format";
-import { resolveHumanAgentName } from "./helpers";
+import { ArrowRight, Paperclip, ThumbsUp, ThumbsDown } from "../../icons";
+import { Badge, IconButton, classNames } from "../ui";
+import {
+  formatClockTime,
+  formatDayLabel,
+  isSameDay,
+  resolveHumanAgentName,
+  startsMessageGroup,
+} from "./helpers";
 import type { AiFeedback, AiResponseData, ConversationMessage } from "./types";
 
 interface ConversationMessageListProps {
@@ -21,6 +27,8 @@ interface ConversationMessageListProps {
   isAiTyping: boolean;
   renderedMessages: Map<string, string>;
   messagesEndRef: RefObject<HTMLDivElement | null>;
+  /** At the end of the thread: the status and rating of a resolved conversation. */
+  children?: ReactNode;
 }
 
 function renderAttachmentRow(
@@ -76,9 +84,12 @@ export function ConversationMessageList({
   isAiTyping,
   renderedMessages,
   messagesEndRef,
+  children,
 }: ConversationMessageListProps) {
   const t = useT();
   const language = useWidgetLanguage();
+  const locale = getDateLocale(language);
+  const dayLabels = { today: t("messages.today"), yesterday: t("time.yesterday") };
   const handleMessageClick = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target;
     if (!target) {
@@ -99,160 +110,172 @@ export function ConversationMessageList({
     }
   };
 
+  const aiBadge = (
+    <Badge variant="ai" className="answel-ai-badge">
+      {t("messages.aiBadge")}
+    </Badge>
+  );
+
   return (
     <div className="answel-messages" data-testid="widget-message-list">
       {!messages || messages.length === 0 ? (
-        <div className="answel-message answel-message-agent answel-message-animated">
-          {aiSettingsEnabled ? (
-            <>
-              <span className="answel-ai-badge">
-                <Bot /> {t("messages.aiBadge")}
-              </span>
-              {t("messages.aiGreeting")}
-            </>
-          ) : (
-            t("messages.greeting")
-          )}
+        <div className="answel-message-group answel-message-group-agent">
+          {aiSettingsEnabled && <div className="answel-message-meta">{aiBadge}</div>}
+          <div className="answel-message answel-message-agent answel-message-animated">
+            {aiSettingsEnabled ? t("messages.aiGreeting") : t("messages.greeting")}
+          </div>
         </div>
       ) : (
         messages.map((msg, index) => {
-          const showTimestamp =
-            index === 0 ||
-            (messages[index - 1] &&
-              msg._creationTime - messages[index - 1]._creationTime > 5 * 60 * 1000);
+          const isVisitor = msg.senderType === "visitor";
+          const showDay =
+            index === 0 || !isSameDay(messages[index - 1]._creationTime, msg._creationTime);
+          const startsGroup = startsMessageGroup(messages, index);
+          const endsGroup =
+            index === messages.length - 1 || startsMessageGroup(messages, index + 1);
+          const time = formatClockTime(msg._creationTime, locale);
           const isAi = isAiMessage(msg);
           const isHumanAgent = (msg.senderType === "agent" || msg.senderType === "user") && !isAi;
           const humanAgentName = isHumanAgent
             ? resolveHumanAgentName(msg.senderName, t("messages.defaultAgentName"))
             : null;
           const aiData = isAi ? getAiResponseData(msg._id) : null;
-          const feedbackGiven = aiData
-            ? aiResponseFeedback[aiData._id] || aiData.feedback || null
+          // A handoff message is not an answer of the AI: no sources, nothing to rate (#304)
+          const aiAnswer = isAi && aiData && !aiData.handedOff ? aiData : null;
+          const feedbackGiven = aiAnswer
+            ? aiResponseFeedback[aiAnswer._id] || aiAnswer.feedback || null
             : null;
 
           return (
             <div key={msg._id} className="answel-message-wrapper">
-              {showTimestamp && (
-                <div className="answel-message-timestamp">
-                  {formatTime(msg._creationTime, language)}
+              {showDay && (
+                <div className="answel-day-separator answel-label">
+                  {formatDayLabel(msg._creationTime, locale, dayLabels)}
                 </div>
               )}
               <div
-                className={`answel-message answel-message-${
-                  msg.senderType === "visitor" ? "user" : "agent"
-                } ${isAi ? "answel-message-ai" : ""} answel-message-animated`}
-                title={new Date(msg._creationTime).toLocaleString(getDateLocale(language))}
+                className={classNames(
+                  "answel-message-group",
+                  isVisitor ? "answel-message-group-user" : "answel-message-group-agent"
+                )}
               >
-                {isAi && (
-                  <span className="answel-ai-badge">
-                    <Bot /> {t("messages.aiBadge")}
-                  </span>
-                )}
-                {isHumanAgent && (
-                  <span
-                    className="answel-human-badge"
-                    data-testid={`widget-human-agent-badge-${msg._id}`}
-                  >
-                    <User /> {humanAgentName}
-                  </span>
-                )}
-                {msg.content.trim().length > 0 && (
-                  <div
-                    className="answel-message-content"
-                    dangerouslySetInnerHTML={{
-                      __html: renderedMessages.get(msg._id) ?? "",
-                    }}
-                    onClick={handleMessageClick}
-                  />
-                )}
-                {msg.attachments && msg.attachments.length > 0 && (
-                  <div className="answel-message-attachments">
-                    {msg.attachments.map((attachment) => renderAttachmentRow(attachment, language))}
-                  </div>
-                )}
-                {/* A handoff message is not an answer of the AI: no sources, nothing to rate (#304) */}
-                {isAi && aiData && !aiData.handedOff && (
-                  <div className="answel-ai-feedback">
-                    {aiData.sources && aiData.sources.length > 0 && (
-                      <div className="answel-ai-sources">
-                        <span>{t("messages.sources")}</span>
-                        <ul className="answel-ai-source-list">
-                          {aiData.sources.map((source, sourceIndex) => {
-                            const articleSourceId = resolveArticleSourceId(source);
-                            return (
-                              <li
-                                key={`${aiData._id}-${source.id}-${sourceIndex}`}
-                                className="answel-ai-source-item"
-                              >
-                                {articleSourceId ? (
-                                  <button
-                                    type="button"
-                                    className="answel-ai-source-link"
-                                    data-testid={`widget-ai-source-link-${aiData._id}-${sourceIndex}`}
-                                    onClick={() =>
-                                      onSelectArticle(articleSourceId as Id<"articles">)
-                                    }
-                                  >
-                                    {source.title}
-                                  </button>
-                                ) : source.url && /^https:\/\//i.test(source.url) ? (
-                                  <a
-                                    className="answel-ai-source-link"
-                                    href={source.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    data-testid={`widget-ai-source-url-${aiData._id}-${sourceIndex}`}
-                                  >
-                                    {source.title}
-                                  </a>
-                                ) : (
-                                  <span
-                                    className="answel-ai-source-text"
-                                    data-testid={`widget-ai-source-text-${aiData._id}-${sourceIndex}`}
-                                  >
-                                    {source.title}
-                                  </span>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
-                    {!feedbackGiven ? (
-                      <div className="answel-ai-feedback-buttons">
-                        <span>{t("messages.wasThisHelpful")}</span>
-                        <button
-                          onClick={() => {
-                            void onAiFeedback(aiData._id, "helpful");
-                          }}
-                          className="answel-feedback-btn answel-feedback-helpful"
-                          title={t("messages.helpful")}
-                          aria-label={t("messages.helpful")}
-                          type="button"
-                        >
-                          <ThumbsUp />
-                        </button>
-                        <button
-                          onClick={() => {
-                            void onAiFeedback(aiData._id, "not_helpful");
-                          }}
-                          className="answel-feedback-btn answel-feedback-not-helpful"
-                          title={t("messages.notHelpful")}
-                          aria-label={t("messages.notHelpful")}
-                          type="button"
-                        >
-                          <ThumbsDown />
-                        </button>
-                      </div>
+                {!isVisitor && startsGroup && (
+                  <div className="answel-message-meta">
+                    {isAi && aiBadge}
+                    {isHumanAgent ? (
+                      <span
+                        className="answel-label answel-human-badge"
+                        data-testid={`widget-human-agent-badge-${msg._id}`}
+                      >
+                        {humanAgentName} · {time}
+                      </span>
                     ) : (
-                      <div className="answel-ai-feedback-given">
-                        {feedbackGiven === "helpful"
-                          ? t("messages.thanksForFeedback")
-                          : t("messages.sorryHumanWillFollowUp")}
-                      </div>
+                      <span className="answel-label">{time}</span>
                     )}
                   </div>
+                )}
+                <div
+                  className={classNames(
+                    "answel-message",
+                    isVisitor ? "answel-message-user" : "answel-message-agent",
+                    isAi && "answel-message-ai",
+                    "answel-message-animated"
+                  )}
+                  title={new Date(msg._creationTime).toLocaleString(locale)}
+                >
+                  {msg.content.trim().length > 0 && (
+                    <div
+                      className="answel-message-content"
+                      dangerouslySetInnerHTML={{
+                        __html: renderedMessages.get(msg._id) ?? "",
+                      }}
+                      onClick={handleMessageClick}
+                    />
+                  )}
+                  {msg.attachments && msg.attachments.length > 0 && (
+                    <div className="answel-message-attachments">
+                      {msg.attachments.map((attachment) =>
+                        renderAttachmentRow(attachment, language)
+                      )}
+                    </div>
+                  )}
+                  {aiAnswer?.sources && aiAnswer.sources.length > 0 && (
+                    <div className="answel-ai-sources">
+                      <span className="answel-label">{t("messages.sources")}</span>
+                      <ul className="answel-ai-source-list">
+                        {aiAnswer.sources.map((source, sourceIndex) => {
+                          const articleSourceId = resolveArticleSourceId(source);
+                          return (
+                            <li
+                              key={`${aiAnswer._id}-${source.id}-${sourceIndex}`}
+                              className="answel-ai-source-item"
+                            >
+                              {articleSourceId ? (
+                                <button
+                                  type="button"
+                                  className="answel-ai-source-link"
+                                  data-testid={`widget-ai-source-link-${aiAnswer._id}-${sourceIndex}`}
+                                  onClick={() => onSelectArticle(articleSourceId as Id<"articles">)}
+                                >
+                                  <ArrowRight size={14} />
+                                  {source.title}
+                                </button>
+                              ) : source.url && /^https:\/\//i.test(source.url) ? (
+                                <a
+                                  className="answel-ai-source-link"
+                                  href={source.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  data-testid={`widget-ai-source-url-${aiAnswer._id}-${sourceIndex}`}
+                                >
+                                  <ArrowRight size={14} />
+                                  {source.title}
+                                </a>
+                              ) : (
+                                <span
+                                  className="answel-ai-source-text"
+                                  data-testid={`widget-ai-source-text-${aiAnswer._id}-${sourceIndex}`}
+                                >
+                                  {source.title}
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+                {aiAnswer &&
+                  (!feedbackGiven ? (
+                    <div className="answel-ai-feedback answel-ai-feedback-buttons">
+                      <span>{t("messages.wasThisHelpful")}</span>
+                      <IconButton
+                        className="answel-feedback-btn answel-feedback-helpful"
+                        label={t("messages.helpful")}
+                        icon={<ThumbsUp size={13} />}
+                        onClick={() => {
+                          void onAiFeedback(aiAnswer._id, "helpful");
+                        }}
+                      />
+                      <IconButton
+                        className="answel-feedback-btn answel-feedback-not-helpful"
+                        label={t("messages.notHelpful")}
+                        icon={<ThumbsDown size={13} />}
+                        onClick={() => {
+                          void onAiFeedback(aiAnswer._id, "not_helpful");
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="answel-ai-feedback answel-ai-feedback-given">
+                      {feedbackGiven === "helpful"
+                        ? t("messages.thanksForFeedback")
+                        : t("messages.sorryHumanWillFollowUp")}
+                    </div>
+                  ))}
+                {isVisitor && endsGroup && (
+                  <span className="answel-label answel-message-time">{time}</span>
                 )}
               </div>
             </div>
@@ -260,23 +283,29 @@ export function ConversationMessageList({
         })
       )}
       {showWaitingForHumanSupport && (
-        <div className="answel-status-divider" data-testid="widget-waiting-human-divider">
+        <div
+          className="answel-status-divider answel-label"
+          data-testid="widget-waiting-human-divider"
+        >
           {t("messages.waitingForHuman")}
         </div>
       )}
       {isAiTyping && (
-        <div className="answel-message answel-message-agent answel-message-ai answel-typing">
-          <span className="answel-ai-badge">
-            <Bot /> {t("messages.aiBadge")}
-          </span>
-          <span className="answel-typing-dots">
-            <span>.</span>
-            <span>.</span>
-            <span>.</span>
-          </span>
+        <div className="answel-message-group answel-message-group-agent">
+          <div
+            className="answel-message answel-message-agent answel-typing"
+            role="status"
+            aria-label={t("messages.typing")}
+          >
+            <span className="answel-typing-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </div>
         </div>
       )}
-      <div className="answel-typing-indicator-area" />
+      {children}
       <div ref={messagesEndRef} />
     </div>
   );

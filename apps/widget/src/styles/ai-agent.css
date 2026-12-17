@@ -1,115 +1,67 @@
-/* AI Agent Styles */
-.answel-ai-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--answel-text-color) 18%, transparent);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 4px;
-  margin-right: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.answel-ai-badge svg {
-  width: 12px;
-  height: 12px;
-}
-
-.answel-human-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--answel-bg-surface);
-  color: var(--answel-text-color);
-  border: 1px solid var(--answel-border-color);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 4px;
-  margin-right: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.answel-human-badge svg {
-  width: 12px;
-  height: 12px;
-}
-
-.answel-message-ai {
-  position: relative;
-}
-
-.answel-ai-feedback {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--answel-border-color);
-  font-size: 12px;
-}
-
+/*
+ * AI answers in the thread (components/conversationView/MessageList.tsx): sources inside the
+ * bubble, helpful / not helpful under it. The AI badge is the base Badge (variant "ai").
+ */
 .answel-ai-sources {
-  color: var(--answel-text-muted);
-  font-size: 11px;
-  margin-bottom: 6px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+  flex-direction: column;
+  gap: var(--answel-space-1-5);
+  margin-top: var(--answel-space-2-5);
+  padding-top: var(--answel-space-2-5);
+  border-top: 1px solid var(--answel-border);
+}
+
+.answel-ai-sources:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .answel-ai-source-list {
-  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-1-5);
   margin: 0;
   padding: 0;
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-}
-
-.answel-ai-source-item {
-  display: inline-flex;
-  align-items: center;
+  list-style: none;
 }
 
 .answel-ai-source-link {
-  border: 1px solid var(--answel-border-color);
-  background: var(--answel-bg-surface);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--answel-space-1-5);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
   color: var(--answel-primary-text);
   font-family: inherit;
+  font-size: 13px;
   font-weight: 500;
+  line-height: var(--answel-line-height);
+  text-align: start;
   text-decoration: none;
-  text-underline-offset: 2px;
-  text-decoration-thickness: 1px;
-  padding: 2px 6px;
-  border-radius: 4px;
   cursor: pointer;
-  font-size: 11px;
-  line-height: 1.3;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+}
+
+.answel-ai-source-link svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 .answel-ai-source-link:hover {
-  color: var(--answel-primary-text-hover);
-  border-color: var(--answel-primary-text);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .answel-ai-source-link:focus-visible {
-  color: var(--answel-primary-text-hover);
-  border-color: var(--answel-primary-text);
-  text-decoration: underline;
   outline: 2px solid var(--answel-primary-text);
   outline-offset: 2px;
 }
 
+/* Links to articles written in a message (packages/web-shared/src/markdown.ts) */
 .answel-article-link {
   color: var(--answel-primary-text);
   font-weight: 500;
@@ -134,103 +86,28 @@
 }
 
 .answel-ai-source-text {
-  color: var(--answel-text-muted);
-  font-style: italic;
+  font-size: 13px;
+  color: var(--answel-muted);
 }
 
-.answel-ai-feedback-buttons {
+/* "Helpful?" with two small round bordered buttons */
+.answel-ai-feedback {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--answel-text-muted);
-}
-
-.answel-ai-feedback-buttons span {
-  font-size: 11px;
+  gap: var(--answel-space-1-5);
+  margin-top: 2px;
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-muted);
 }
 
 .answel-feedback-btn {
-  background: none;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-  color: var(--answel-text-muted);
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-pill);
 }
 
-.answel-feedback-btn:hover {
-  background: var(--answel-bg-hover);
-}
-
-.answel-feedback-btn:focus-visible {
-  outline: 2px solid var(--answel-primary-text);
-  outline-offset: 2px;
-}
-
-.answel-feedback-helpful:hover {
-  border-color: var(--answel-success-text);
-  color: var(--answel-success-text);
-  background: var(--answel-success-bg);
-}
-
-.answel-feedback-not-helpful:hover {
-  border-color: var(--answel-error-text);
-  color: var(--answel-error-text);
-  background: var(--answel-error-bg);
-}
-
-.answel-ai-feedback-given {
-  color: var(--answel-text-muted);
-  font-size: 11px;
-  font-style: italic;
-}
-
-.answel-typing {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.answel-typing-dots {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.answel-typing-dots span {
-  animation: bounce 1.4s ease-in-out infinite;
-}
-
-.answel-typing-dots span:nth-child(1) {
-  animation-delay: 0s;
-}
-
-.answel-typing-dots span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.answel-typing-dots span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes bounce {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0);
-  }
-  30% {
-    transform: translateY(-4px);
-  }
+.answel-feedback-btn svg {
+  width: 13px;
+  height: 13px;
 }

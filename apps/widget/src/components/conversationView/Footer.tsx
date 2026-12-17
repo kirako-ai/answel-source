@@ -1,24 +1,16 @@
 import { useRef, type KeyboardEvent } from "react";
 import type { Id } from "@answel/convex/dataModel";
 import { SUPPORT_ATTACHMENT_ACCEPT, type StagedSupportAttachment } from "@answel/web-shared";
-import { Book, Paperclip, Send, X } from "../../icons";
-import { CsatPrompt } from "../../CsatPrompt";
+import { ArrowUp, FileText, Paperclip, X } from "../../icons";
+import { Button, Card, IconButton, Row, Textarea, TextField } from "../ui";
 import { useT, useWidgetLanguage } from "../../i18n";
 import { formatAttachmentSize } from "../../utils/visitorFeedback";
 import { getDisplayedOfflineMessage } from "../../utils/officeHours";
-import type { ArticleSuggestion, ConversationViewProps, CsatEligibility } from "./types";
+import type { ArticleSuggestion, ConversationViewProps } from "./types";
 
 interface ConversationFooterProps {
-  conversationId: ConversationViewProps["conversationId"];
-  visitorId: ConversationViewProps["visitorId"];
-  sessionToken: string | undefined;
-  csatPromptVisible: boolean;
-  shouldEvaluateCsat: boolean;
-  onDismissCsatPrompt: () => void;
-  onCsatSubmitted: () => void;
   isConversationResolved: boolean;
   automationSettings: ConversationViewProps["automationSettings"];
-  csatEligibility: CsatEligibility | undefined;
   showEmailCapture: boolean;
   emailInput: string;
   onEmailInputChange: (value: string) => void;
@@ -37,23 +29,17 @@ interface ConversationFooterProps {
   pendingAttachments: StagedSupportAttachment<Id<"supportAttachments">>[];
   isUploadingAttachments: boolean;
   onInputChange: (value: string) => void;
-  onInputKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+  onInputKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSendMessage: () => void | Promise<void>;
   onUploadAttachments: (files: File[]) => void | Promise<void>;
   onRemovePendingAttachment: (attachmentId: Id<"supportAttachments">) => void;
+  /** Shows a "New conversation" button under a resolved conversation. */
+  onNewConversation?: () => void | Promise<void>;
 }
 
 export function ConversationFooter({
-  conversationId,
-  visitorId,
-  sessionToken,
-  csatPromptVisible,
-  shouldEvaluateCsat,
-  onDismissCsatPrompt,
-  onCsatSubmitted,
   isConversationResolved,
   automationSettings,
-  csatEligibility,
   showEmailCapture,
   emailInput,
   onEmailInputChange,
@@ -76,209 +62,210 @@ export function ConversationFooter({
   onSendMessage,
   onUploadAttachments,
   onRemovePendingAttachment,
+  onNewConversation,
 }: ConversationFooterProps) {
   const t = useT();
   const language = useWidgetLanguage();
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const canSendMessage = inputValue.trim().length > 0 || pendingAttachments.length > 0;
 
+  // The status and the rating sit at the end of the thread (ConversationResolvedStatus)
+  if (isConversationResolved) {
+    return onNewConversation ? (
+      <div
+        className="answel-conversation-footer answel-conversation-footer-resolved"
+        data-testid="widget-conversation-footer"
+      >
+        <Button
+          variant="outline"
+          block
+          className="answel-conversation-new"
+          onClick={() => {
+            void onNewConversation();
+          }}
+        >
+          {t("header.newConversation")}
+        </Button>
+      </div>
+    ) : null;
+  }
+
+  const isOffline = Boolean(
+    automationSettings?.showReplyTimeEnabled && officeHoursStatus && !officeHoursStatus.isOpen
+  );
+
   return (
     <div className="answel-conversation-footer" data-testid="widget-conversation-footer">
-      {csatPromptVisible && shouldEvaluateCsat && (
-        <CsatPrompt
-          conversationId={conversationId}
-          visitorId={visitorId}
-          sessionToken={sessionToken}
-          onClose={onDismissCsatPrompt}
-          onSubmitted={onCsatSubmitted}
-        />
-      )}
-
-      {isConversationResolved ? (
-        <div className="answel-conversation-status" data-testid="widget-conversation-status">
-          <p className="answel-conversation-status-title">{t("conversation.resolved")}</p>
-          {automationSettings?.askForRatingEnabled &&
-            csatEligibility?.reason === "already_submitted" && (
-              <p className="answel-conversation-status-body">
-                {t("conversation.ratingAlreadyRecorded")}
-              </p>
-            )}
-          {automationSettings?.askForRatingEnabled &&
-            csatEligibility?.reason !== "already_submitted" &&
-            !csatPromptVisible && (
-              <p className="answel-conversation-status-body">
-                {t("conversation.openNewFromMessages")}
-              </p>
-            )}
-        </div>
-      ) : (
-        <>
-          {showEmailCapture && (
-            <div className="answel-email-capture">
-              <p>{t("emailCapture.prompt")}</p>
-              <div className="answel-email-input-row">
-                <input
-                  type="email"
-                  value={emailInput}
-                  onChange={(e) => onEmailInputChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void onEmailSubmit();
-                    }
-                  }}
-                  placeholder={t("emailCapture.placeholder")}
-                  className="answel-email-input"
-                />
-                <button
-                  onClick={() => {
+      <div className="answel-conversation-footer-extras">
+        {showEmailCapture && (
+          <div className="answel-email-capture">
+            <p className="answel-email-capture-prompt">{t("emailCapture.prompt")}</p>
+            <div className="answel-email-input-row">
+              <TextField
+                type="email"
+                value={emailInput}
+                onChange={(e) => onEmailInputChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
                     void onEmailSubmit();
-                  }}
-                  className="answel-email-submit"
-                  type="button"
-                >
-                  {t("emailCapture.save")}
-                </button>
-              </div>
-              {/* <button onClick={onEmailDismiss} className="answel-email-skip" type="button">
-                Skip
-              </button> */}
-            </div>
-          )}
-
-          {/* The reply time is in the header; the offline message, which can be long, stays here */}
-          {automationSettings?.showReplyTimeEnabled &&
-            officeHoursStatus &&
-            !officeHoursStatus.isOpen && (
-              <div className="answel-reply-time">
-                <span>{getDisplayedOfflineMessage(officeHoursStatus.offlineMessage, t)}</span>
-              </div>
-            )}
-
-          {commonIssueButtons && commonIssueButtons.length > 0 && !hasMessages && (
-            <div className="answel-common-issues">
-              <p className="answel-common-issues-label">{t("conversation.commonQuestions")}</p>
-              <div className="answel-common-issues-grid">
-                {commonIssueButtons.map((button) => (
-                  <button
-                    key={button._id}
-                    className="answel-common-issue-btn"
-                    onClick={() => {
-                      if (button.action === "article" && button.articleId) {
-                        onSelectArticle(button.articleId);
-                      } else if (
-                        button.action === "start_conversation" &&
-                        button.conversationStarter
-                      ) {
-                        onApplyConversationStarter(button.conversationStarter);
-                      }
-                    }}
-                    type="button"
-                  >
-                    {button.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {showArticleSuggestions && articleSuggestions.length > 0 && (
-            <div className="answel-article-suggestions">
-              <p className="answel-suggestions-label">
-                <Book /> {t("conversation.suggestedArticles")}
-              </p>
-              <div className="answel-suggestions-list">
-                {articleSuggestions.map((suggestion) => (
-                  <button
-                    key={suggestion.id}
-                    className="answel-suggestion-item"
-                    onClick={() => {
-                      onSelectSuggestionArticle(suggestion.id);
-                    }}
-                    type="button"
-                  >
-                    <span className="answel-suggestion-title">{suggestion.title}</span>
-                    {/* <span className="answel-suggestion-snippet">{suggestion.snippet}</span> */}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="answel-input-container" data-testid="widget-chat-controls">
-            {composerError && <div className="answel-ticket-error">{composerError}</div>}
-            <input
-              ref={attachmentInputRef}
-              type="file"
-              multiple
-              accept={SUPPORT_ATTACHMENT_ACCEPT}
-              className="answel-visually-hidden"
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                if (files.length > 0) {
-                  void onUploadAttachments(files);
-                }
-                event.target.value = "";
-              }}
-            />
-            {pendingAttachments.length > 0 && (
-              <div className="answel-pending-attachments">
-                {pendingAttachments.map((attachment) => (
-                  <div key={attachment.attachmentId} className="answel-pending-attachment">
-                    <span className="answel-pending-attachment-name">
-                      <Paperclip />
-                      {attachment.fileName}
-                    </span>
-                    <span className="answel-pending-attachment-size">
-                      {formatAttachmentSize(attachment.size, language)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onRemovePendingAttachment(attachment.attachmentId)}
-                      aria-label={t("attachments.remove", { fileName: attachment.fileName })}
-                    >
-                      <X />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="answel-composer-row">
-              <button
-                type="button"
-                className="answel-attach"
-                onClick={() => attachmentInputRef.current?.click()}
-                disabled={isUploadingAttachments}
-                aria-label={t("attachments.attach")}
-              >
-                <Paperclip />
-              </button>
-              <input
-                type="text"
-                value={inputValue}
-                onChange={(e) => onInputChange(e.target.value)}
-                onKeyDown={onInputKeyDown}
-                placeholder={t("composer.placeholder")}
-                className="answel-input"
-                data-testid="widget-message-input"
-                disabled={isUploadingAttachments}
-              />
-              <button
-                onClick={() => {
-                  void onSendMessage();
+                  }
                 }}
-                className="answel-send"
-                data-testid="widget-send-button"
-                aria-label={t("composer.send")}
-                type="button"
-                disabled={!canSendMessage || isUploadingAttachments}
+                placeholder={t("emailCapture.placeholder")}
+                aria-label={t("emailCapture.placeholder")}
+                autoComplete="email"
+                fieldClassName="answel-email-field"
+                className="answel-email-input"
+              />
+              <Button
+                className="answel-email-submit"
+                onClick={() => {
+                  void onEmailSubmit();
+                }}
               >
-                <Send />
-              </button>
+                {t("emailCapture.save")}
+              </Button>
             </div>
           </div>
-        </>
-      )}
+        )}
+
+        {/* The offline notice, which the customer writes and can be long, only here: not in the header */}
+        {isOffline && officeHoursStatus && (
+          <div className="answel-reply-time">
+            <span className="answel-status-dot answel-status-dot-offline" aria-hidden="true" />
+            <span>{getDisplayedOfflineMessage(officeHoursStatus.offlineMessage, t)}</span>
+          </div>
+        )}
+
+        {commonIssueButtons && commonIssueButtons.length > 0 && !hasMessages && (
+          <div className="answel-common-issues">
+            <p className="answel-common-issues-label answel-label">
+              {t("conversation.commonQuestions")}
+            </p>
+            <div className="answel-common-issues-grid">
+              {commonIssueButtons.map((button) => (
+                <Button
+                  key={button._id}
+                  variant="outline"
+                  size="sm"
+                  className="answel-common-issue-btn"
+                  onClick={() => {
+                    if (button.action === "article" && button.articleId) {
+                      onSelectArticle(button.articleId);
+                    } else if (
+                      button.action === "start_conversation" &&
+                      button.conversationStarter
+                    ) {
+                      onApplyConversationStarter(button.conversationStarter);
+                    }
+                  }}
+                >
+                  {button.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {showArticleSuggestions && articleSuggestions.length > 0 && (
+          <div className="answel-article-suggestions">
+            <p className="answel-suggestions-label answel-label">
+              {t("conversation.suggestedArticles")}
+            </p>
+            <Card className="answel-suggestions-list">
+              {articleSuggestions.map((suggestion) => (
+                <Row
+                  key={suggestion.id}
+                  className="answel-suggestion-item"
+                  leading={<FileText size={16} className="answel-suggestion-icon" />}
+                  title={suggestion.title}
+                  chevron
+                  onClick={() => {
+                    onSelectSuggestionArticle(suggestion.id);
+                  }}
+                />
+              ))}
+            </Card>
+          </div>
+        )}
+      </div>
+
+      <div className="answel-input-container" data-testid="widget-chat-controls">
+        {composerError && <div className="answel-ticket-error">{composerError}</div>}
+        <input
+          ref={attachmentInputRef}
+          type="file"
+          multiple
+          accept={SUPPORT_ATTACHMENT_ACCEPT}
+          className="answel-visually-hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            if (files.length > 0) {
+              void onUploadAttachments(files);
+            }
+            event.target.value = "";
+          }}
+        />
+        {pendingAttachments.length > 0 && (
+          <div className="answel-pending-attachments">
+            {pendingAttachments.map((attachment) => (
+              <div key={attachment.attachmentId} className="answel-pending-attachment">
+                <span className="answel-pending-attachment-name">
+                  <Paperclip size={14} />
+                  {attachment.fileName}
+                </span>
+                <span className="answel-pending-attachment-size">
+                  {formatAttachmentSize(attachment.size, language)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRemovePendingAttachment(attachment.attachmentId)}
+                  aria-label={t("attachments.remove", { fileName: attachment.fileName })}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="answel-composer-row">
+          <Textarea
+            value={inputValue}
+            onChange={(e) => onInputChange(e.target.value)}
+            onKeyDown={onInputKeyDown}
+            placeholder={t("composer.placeholder")}
+            aria-label={t("composer.placeholder")}
+            className="answel-input"
+            data-testid="widget-message-input"
+            disabled={isUploadingAttachments}
+            maxRows={5}
+          />
+          <div className="answel-composer-actions">
+            <IconButton
+              className="answel-attach"
+              label={t("attachments.attach")}
+              icon={<Paperclip />}
+              onClick={() => attachmentInputRef.current?.click()}
+              disabled={isUploadingAttachments}
+            />
+            <button
+              onClick={() => {
+                void onSendMessage();
+              }}
+              className="answel-send"
+              data-testid="widget-send-button"
+              aria-label={t("composer.send")}
+              title={t("composer.send")}
+              type="button"
+              disabled={!canSendMessage || isUploadingAttachments}
+            >
+              <ArrowUp size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

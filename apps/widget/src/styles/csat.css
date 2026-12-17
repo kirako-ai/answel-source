@@ -1,156 +1,111 @@
-/* CSAT Prompt Styles */
+/*
+ * Satisfaction rating at the end of a conversation (CsatPrompt.tsx): a card with five stars in
+ * the client's accent color. See screen 04 of docs/design/widget-maquette-v1.html.
+ */
 .answel-csat-prompt {
-  background: var(--answel-bg-elevated);
-  border-radius: 12px;
-  padding: 20px;
-  margin: 12px;
-  box-shadow: 0 4px 12px var(--answel-shadow-color);
-  position: relative;
-  text-align: center;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-3);
+}
+
+.answel-csat-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--answel-space-2);
+}
+
+.answel-csat-heading {
+  flex: 1;
+  min-width: 0;
 }
 
 .answel-csat-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: var(--answel-text-muted);
-  transition: color 0.2s;
-}
-
-.answel-csat-close:hover {
-  color: var(--answel-text-color);
-}
-
-.answel-csat-close svg {
-  width: 16px;
-  height: 16px;
+  margin: -6px -6px 0 0;
 }
 
 .answel-csat-title {
-  margin: 0 0 4px;
-  font-size: 16px;
+  margin: 0;
+  font-size: var(--answel-font-size-base);
   font-weight: 600;
-  color: var(--answel-text-color);
+  line-height: var(--answel-line-height-tight);
+  color: var(--answel-text);
 }
 
 .answel-csat-subtitle {
-  margin: 0 0 16px;
-  font-size: 13px;
-  color: var(--answel-text-muted);
+  margin: 2px 0 0;
+  font-size: var(--answel-font-size-sm);
+  line-height: var(--answel-line-height);
+  color: var(--answel-muted);
 }
 
 .answel-csat-stars {
   display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--answel-space-1-5);
 }
 
 .answel-csat-star {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: var(--answel-border-color);
-  transition:
-    color 0.2s,
-    transform 0.2s;
-}
-
-.answel-csat-star:hover {
-  transform: scale(1.1);
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-input);
+  background: var(--answel-bg);
+  color: var(--answel-border-strong);
 }
 
 .answel-csat-star svg {
-  width: 32px;
-  height: 32px;
+  width: 18px;
+  height: 18px;
 }
 
-.answel-csat-star-active {
-  color: #fbbf24;
+.answel-csat-star:hover:not(:disabled) {
+  background: var(--answel-bg);
+  color: var(--answel-primary-text);
 }
 
-.answel-csat-rating-label {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--answel-text-muted);
-  font-style: italic;
+.answel-csat-star-active,
+.answel-csat-star-active:hover:not(:disabled) {
+  color: var(--answel-primary-text);
+  border-color: color-mix(in srgb, var(--answel-primary-text) 40%, var(--answel-border));
 }
 
-.answel-csat-feedback {
-  margin-bottom: 12px;
-}
-
-.answel-csat-textarea {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  font-size: 13px;
-  resize: none;
-  font-family: inherit;
-  box-sizing: border-box;
-  background: var(--answel-bg-surface);
-  color: var(--answel-text-color);
-}
-
-.answel-csat-textarea:focus {
-  outline: none;
-  border-color: var(--answel-primary-text);
+.answel-csat-star-active svg {
+  fill: currentColor;
 }
 
 .answel-csat-error {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--answel-error-text);
+  margin: 0;
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-danger);
 }
 
-.answel-csat-submit {
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
-  width: 100%;
-}
-
-.answel-csat-submit:hover:not(:disabled) {
-  background: var(--answel-primary-hover);
-}
-
-.answel-csat-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.answel-csat-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .answel-csat-success {
-  padding: 20px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: var(--answel-space-2-5);
 }
 
 .answel-csat-success-icon {
-  width: 48px;
-  height: 48px;
-  background: var(--answel-success-bg);
-  color: var(--answel-success-text);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  margin: 0 auto 12px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid color-mix(in srgb, var(--answel-ok) 35%, transparent);
+  border-radius: var(--answel-radius-control);
+  background: color-mix(in srgb, var(--answel-ok) 8%, transparent);
+  color: var(--answel-ok);
 }
 
 .answel-csat-success-text {
   margin: 0;
-  font-size: 14px;
-  color: var(--answel-text-color);
+  font-size: var(--answel-font-size-md);
+  font-weight: 500;
+  color: var(--answel-text);
 }

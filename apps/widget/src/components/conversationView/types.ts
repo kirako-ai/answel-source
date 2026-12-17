@@ -34,6 +34,8 @@ export interface ConversationViewProps {
   onBack: () => void;
   onClose: () => void;
   onSelectArticle: (id: Id<"articles">) => void;
+  /** Opens a new conversation, offered under a resolved one. */
+  onNewConversation?: () => void | Promise<void>;
 }
 
 export interface ConversationMessage {

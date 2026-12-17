@@ -376,7 +376,7 @@ test.describe("Widget Email Capture", () => {
     await startConversationIfNeeded(widget);
 
     // Send a message
-    const input = widget.locator("input.answel-input");
+    const input = widget.locator("textarea.answel-input");
     await expect(input).toBeVisible({ timeout: 5000 });
     await input.fill("Hi, I need help!");
     await widget.locator(".answel-send").click();
@@ -390,7 +390,7 @@ test.describe("Widget Email Capture", () => {
     await startConversationIfNeeded(widget);
 
     // Send a message to trigger email capture
-    const input = widget.locator("input.answel-input");
+    const input = widget.locator("textarea.answel-input");
     await expect(input).toBeVisible({ timeout: 5000 });
     await input.fill("Testing email capture");
     await widget.locator(".answel-send").click();
@@ -435,7 +435,7 @@ test.describe("Widget Email Capture", () => {
     await startConversationIfNeeded(widget);
 
     // Send a message to trigger email capture
-    const input = widget.locator("input.answel-input");
+    const input = widget.locator("textarea.answel-input");
     await expect(input).toBeVisible({ timeout: 5000 });
     await input.fill("Testing email dismiss");
     await widget.locator(".answel-send").click();

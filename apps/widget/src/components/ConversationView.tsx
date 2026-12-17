@@ -11,9 +11,10 @@ import { getDisplayedMessageContent } from "../utils/welcomeMessage";
 import { getVisitorErrorFeedback, validateVisitorAttachments } from "../utils/visitorFeedback";
 import { useT, useTn, useWidgetLanguage } from "../i18n";
 import { MANUAL_HANDOFF_REASON } from "./conversationView/constants";
-import { canTalkToHuman } from "./conversationView/helpers";
+import { canTalkToHuman, isComposerSendKey } from "./conversationView/helpers";
 import { ConversationFooter } from "./conversationView/Footer";
 import { ConversationMessageList } from "./conversationView/MessageList";
+import { ConversationResolvedStatus } from "./conversationView/ResolvedStatus";
 import { VisitorAgentPanel, type LeadDetails } from "./conversationView/VisitorAgentPanel";
 import type {
   AiFeedback,
@@ -40,6 +41,7 @@ export function ConversationView({
   onBack,
   onClose,
   onSelectArticle,
+  onNewConversation,
 }: ConversationViewProps) {
   const t = useT();
   const tn = useTn();
@@ -115,24 +117,21 @@ export function ConversationView({
   const visitorAgentCapturesLeads = Boolean(visitorAgent?.leadCaptureEnabled);
   // The workspace name is only public when the visitor agent is on
   const companyName = visitorAgentSettings?.companyName ?? null;
-  // Reply time, or the offline notice, under the title when the customer shows it
-  let headerStatus: HeaderStatus | null = null;
-  if (automationSettings?.showReplyTimeEnabled && officeHoursStatus) {
-    if (!officeHoursStatus.isOpen) {
-      headerStatus = { text: t("officeHours.offline"), tone: "offline" };
-    } else if (expectedReplyTimeMinutes) {
-      headerStatus = {
-        text: formatExpectedReplyTime(expectedReplyTimeMinutes, tn),
-        tone: "online",
-      };
-    }
-  }
+  // Reply time under the title when the customer shows it; when the team is offline, the footer
+  // shows the customer's offline message instead, so the visitor reads it once
+  const headerStatus: HeaderStatus | null =
+    automationSettings?.showReplyTimeEnabled &&
+    officeHoursStatus?.isOpen &&
+    expectedReplyTimeMinutes
+      ? { text: formatExpectedReplyTime(expectedReplyTimeMinutes, tn), tone: "online" }
+      : null;
   const agentMessageCount =
     messages?.filter((m: { senderType: string }) => m.senderType !== "visitor").length ?? 0;
 
+  // Also when the status and the rating appear at the end of a resolved conversation
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, isConversationResolved, csatPromptVisible]);
 
   useEffect(() => {
     setPendingAttachments([]);
@@ -356,8 +355,14 @@ export function ConversationView({
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      isComposerSendKey({
+        key: e.key,
+        shiftKey: e.shiftKey,
+        isComposing: e.nativeEvent.isComposing,
+      })
+    ) {
       e.preventDefault();
       sendMessage();
     }
@@ -576,7 +581,21 @@ export function ConversationView({
         isAiTyping={isAiTyping}
         renderedMessages={renderedMessages}
         messagesEndRef={messagesEndRef}
-      />
+      >
+        {isConversationResolved && (
+          <ConversationResolvedStatus
+            conversationId={conversationId}
+            visitorId={visitorId}
+            sessionToken={sessionTokenRef.current ?? undefined}
+            automationSettings={automationSettings}
+            csatEligibility={csatEligibility}
+            csatPromptVisible={csatPromptVisible}
+            shouldEvaluateCsat={shouldEvaluateCsat}
+            onDismissCsatPrompt={dismissCsatPrompt}
+            onCsatSubmitted={handleCsatSubmitted}
+          />
+        )}
+      </ConversationMessageList>
 
       {visitorAgent && !isConversationResolved && (
         <VisitorAgentPanel
@@ -591,16 +610,8 @@ export function ConversationView({
       )}
 
       <ConversationFooter
-        conversationId={conversationId}
-        visitorId={visitorId}
-        sessionToken={sessionTokenRef.current ?? undefined}
-        csatPromptVisible={csatPromptVisible}
-        shouldEvaluateCsat={shouldEvaluateCsat}
-        onDismissCsatPrompt={dismissCsatPrompt}
-        onCsatSubmitted={handleCsatSubmitted}
         isConversationResolved={isConversationResolved}
         automationSettings={automationSettings}
-        csatEligibility={csatEligibility}
         showEmailCapture={showEmailCapture && !visitorAgentCapturesLeads}
         emailInput={emailInput}
         onEmailInputChange={setEmailInput}
@@ -636,6 +647,7 @@ export function ConversationView({
             current.filter((attachment) => attachment.attachmentId !== attachmentId)
           );
         }}
+        onNewConversation={onNewConversation}
       />
     </div>
   );

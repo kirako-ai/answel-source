@@ -281,9 +281,7 @@ test.describe("CSAT deterministic lifecycle", () => {
       visitorSessionId
     );
     await expect(widget.getByTestId("widget-conversation-status")).toBeVisible({ timeout: 10000 });
-    await expect(widget.getByTestId("widget-conversation-status")).toContainText(
-      /This conversation is resolved\./
-    );
+    await expect(widget.getByTestId("widget-conversation-status")).toContainText(/Resolved/);
     await expect(widget.getByTestId("widget-conversation-status")).not.toContainText(
       /disabled|rating/i
     );

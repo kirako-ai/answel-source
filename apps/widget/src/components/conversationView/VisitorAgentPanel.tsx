@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../../i18n";
+import { Button, Textarea, TextField } from "../ui";
 import type { ConversationMessage } from "./types";
 
 // Agent for visitors who are not customers yet (#18): quick actions, lead form, booking link.
@@ -176,7 +177,7 @@ export function VisitorAgentPanel({
         <p className="answel-lead-form-title">{t("visitorAgent.form.title")}</p>
         <label className="answel-lead-field">
           <span>{t("visitorAgent.form.email")}</span>
-          <input
+          <TextField
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -187,8 +188,7 @@ export function VisitorAgentPanel({
         </label>
         <label className="answel-lead-field">
           <span>{t("visitorAgent.form.name")}</span>
-          <input
-            type="text"
+          <TextField
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoComplete="name"
@@ -198,12 +198,12 @@ export function VisitorAgentPanel({
         </label>
         <label className="answel-lead-field">
           <span>{t("visitorAgent.form.need")}</span>
-          <textarea
+          <Textarea
             value={need}
             onChange={(event) => setNeed(event.target.value)}
             maxLength={2000}
             rows={3}
-            className="answel-email-input"
+            maxRows={6}
           />
         </label>
         <p className="answel-lead-notice">
@@ -221,17 +221,18 @@ export function VisitorAgentPanel({
         </p>
         {error && <p className="answel-ticket-error">{error}</p>}
         <div className="answel-lead-actions">
-          <button type="submit" className="answel-email-submit" disabled={isSubmitting}>
+          <Button type="submit" size="sm" className="answel-email-submit" disabled={isSubmitting}>
             {t("visitorAgent.form.submit")}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             className="answel-email-skip"
             onClick={() => setFormOpen(false)}
             disabled={isSubmitting}
           >
             {t("visitorAgent.form.cancel")}
-          </button>
+          </Button>
         </div>
       </form>
     );
@@ -247,14 +248,15 @@ export function VisitorAgentPanel({
       <div className="answel-common-issues" data-testid="widget-visitor-quick-actions">
         <div className="answel-common-issues-grid">
           {quickActions.map((action) => (
-            <button
+            <Button
               key={action.id}
-              type="button"
+              variant="outline"
+              size="sm"
               className="answel-common-issue-btn"
               onClick={() => runQuickAction(action)}
             >
               {action.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -269,14 +271,19 @@ export function VisitorAgentPanel({
   return (
     <div className="answel-visitor-next-steps" data-testid="widget-visitor-next-steps">
       {canCapture && (
-        <button type="button" className="answel-common-issue-btn" onClick={openForm}>
+        <Button variant="outline" size="sm" className="answel-common-issue-btn" onClick={openForm}>
           {t("visitorAgent.leaveDetails")}
-        </button>
+        </Button>
       )}
       {settings.bookingUrl && (
-        <button type="button" className="answel-common-issue-btn" onClick={openBooking}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="answel-common-issue-btn"
+          onClick={openBooking}
+        >
           {t("visitorAgent.bookMeeting")}
-        </button>
+        </Button>
       )}
     </div>
   );

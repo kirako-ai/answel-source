@@ -1364,6 +1364,7 @@ export function Widget({
         {resolvedActiveTab === "messages" && (
           <ConversationList
             conversations={visitorConversations}
+            logo={messengerSettings.logo}
             onSelectConversation={handleSelectConversation}
             onNewConversation={handleNewConversation}
           />
@@ -1481,6 +1482,7 @@ export function Widget({
             onBack={handleBackToList}
             onClose={handleCloseWidget}
             onSelectArticle={openArticleDetail}
+            onNewConversation={handleNewConversation}
           />
         )}
         {view === "article-detail" && (
