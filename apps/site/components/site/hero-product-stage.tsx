@@ -289,20 +289,66 @@ function McpPane() {
   );
 }
 
+// Lucide strokes, as in apps/widget/src/icons.tsx: the widget never uses a text glyph or an emoji.
+const WIDGET_ICONS = {
+  "chevron-left": <path d="m15 18-6-6 6-6" />,
+  x: (
+    <>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </>
+  ),
+  "arrow-right": (
+    <>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </>
+  ),
+  "arrow-up": (
+    <>
+      <path d="m5 12 7-7 7 7" />
+      <path d="M12 19V5" />
+    </>
+  ),
+  "thumbs-up": (
+    <>
+      <path d="M7 10v12" />
+      <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+    </>
+  ),
+  "thumbs-down": (
+    <>
+      <path d="M17 14V2" />
+      <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+    </>
+  ),
+  paperclip: (
+    <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+  ),
+};
+
+function WidgetIcon({ name }: { name: keyof typeof WIDGET_ICONS }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {WIDGET_ICONS[name]}
+    </svg>
+  );
+}
+
 /**
- * Interactive Terminal 2.0 product hero with relatable SaaS support conversations
- * and a dark-mode floating chat widget (zero purple badges, zero white-box clash).
+ * Interactive Terminal 2.0 product hero with relatable SaaS support conversations,
+ * beside a coded mock of the real widget in dark theme and in the client's colors.
  */
 export function HeroProductStage() {
   const [activeTab, setActiveTab] = useState<HeroTab>("inbox");
-  const [helpfulVote, setHelpfulVote] = useState<"yes" | null>(null);
+  const [helpfulVote, setHelpfulVote] = useState<"yes" | "no" | null>(null);
   const current = TABS.find((t) => t.id === activeTab) ?? TABS[0];
 
   return (
     <div
       data-home-stage
       data-view="inbox"
-      className="home-stage home-rise-img grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_280px]"
+      className="home-stage home-rise-img grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_300px]"
     >
       {/* Main Terminal 2.0 App Window */}
       <figure
@@ -446,73 +492,88 @@ export function HeroProductStage() {
         </div>
       </figure>
 
-      {/* Matching dark-mode Chat Widget cleanly beside the app — zero overlap */}
+      {/* The real widget in dark theme, in the colors of the fictional client MyApp, beside the app */}
       <div
         data-only="widget"
-        className="home-float mx-auto flex w-full max-w-[320px] flex-col justify-between border border-white/[0.12] bg-[#0f1012] text-left text-white lg:mx-0 lg:max-w-none"
+        className="home-float hw mx-auto w-full max-w-[320px] lg:mx-0 lg:max-w-none"
       >
-        <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#141518] px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-md bg-white/[0.08] font-mono text-[10px] font-semibold text-[#5ce1e6]">
-              M
-            </span>
-            <div>
-              <p className="text-[12px] font-medium leading-tight text-white">Chat with MyApp</p>
-              <p className="flex items-center gap-1 font-mono text-[9.5px] text-[#4ade80]">
-                <i className="size-1.5 rounded-full bg-[#4ade80] shadow-[0_0_6px_#4ade80]" />
-                Typically replies in 2m
-              </p>
-            </div>
+        <div className="hw-hd">
+          <span className="hw-icon-btn" aria-hidden="true">
+            <WidgetIcon name="chevron-left" />
+          </span>
+          <span className="hw-logo" aria-hidden="true">
+            M
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="hw-title">MyApp</p>
+            <p className="hw-sub">
+              <i className="hw-dot" aria-hidden="true" />
+              <span>Typically replies in 2 minutes</span>
+            </p>
           </div>
-          <span className="font-mono text-[11px] text-white/40" aria-hidden="true">
-            ×
+          <span className="hw-icon-btn" aria-hidden="true">
+            <WidgetIcon name="x" />
           </span>
         </div>
 
-        <div className="space-y-2.5 p-3 text-[11.5px] leading-relaxed">
-          <div className="ml-auto max-w-[88%] rounded-xl rounded-br-sm bg-white px-3 py-2 text-[#0a0a0a]">
-            Can I invite my co-founder later or cancel anytime?
+        <div className="hw-thread">
+          <p className="hw-lbl text-center">Today</p>
+          <div className="hw-msg hw-msg-me">
+            <p className="hw-bubble">Can I invite my co-founder later or cancel anytime?</p>
+            <span className="hw-lbl">14:02</span>
           </div>
 
-          <div className="rounded-xl rounded-bl-sm border border-white/[0.08] bg-[#16171b] p-2.5 text-white/90">
-            <div className="mb-1 inline-flex items-center gap-1 rounded-full border border-[#5ce1e6]/30 bg-[#5ce1e6]/10 px-2 py-0.5 font-mono text-[9.5px] font-medium text-[#5ce1e6]">
-              <i className="size-1.5 rounded-full bg-[#5ce1e6]" />
-              AI
+          <div className="hw-msg hw-msg-them">
+            <div className="hw-meta">
+              <span className="hw-ai">AI</span>
+              <span className="hw-lbl">MyApp · 14:02</span>
             </div>
-            <p className="text-white/85">
-              Yes, 3 seats are already included, and you can cancel in 1 click anytime.
-            </p>
-            <div className="mt-2 space-y-1 border-t border-white/[0.07] pt-2">
-              <p className="font-mono text-[9.5px] text-white/45">HELP CENTER SOURCES</p>
-              <p className="truncate font-mono text-[10.5px] text-[#5ce1e6]">
-                → Plans &amp; billing
-              </p>
-              <p className="truncate font-mono text-[10.5px] text-[#5ce1e6]">
-                → Inviting teammates
-              </p>
+            <div className="hw-bubble">
+              <p>Yes, 3 seats are already included, and you can cancel in 1 click anytime.</p>
+              <div className="hw-sources">
+                <span className="hw-lbl">Sources</span>
+                <span className="hw-source">
+                  <WidgetIcon name="arrow-right" />
+                  Plans and billing
+                </span>
+                <span className="hw-source">
+                  <WidgetIcon name="arrow-right" />
+                  Inviting teammates
+                </span>
+              </div>
             </div>
-            <div className="mt-2 flex items-center justify-between border-t border-white/[0.06] pt-1.5 font-mono text-[9.5px] text-white/45">
-              <span>{helpfulVote ? "Thanks for the feedback!" : "Was this helpful?"}</span>
+            <div className="hw-fb">
+              <span aria-live="polite">{helpfulVote ? "Thanks for the feedback" : "Helpful?"}</span>
               <button
                 type="button"
+                aria-label="Helpful"
+                aria-pressed={helpfulVote === "yes"}
                 onClick={() => setHelpfulVote("yes")}
-                className={`cursor-pointer rounded border px-1.5 py-0.5 transition-colors ${
-                  helpfulVote
-                    ? "border-[#4ade80]/40 bg-[#4ade80]/15 text-[#4ade80]"
-                    : "border-white/[0.1] hover:border-white/25 hover:text-white"
-                }`}
               >
-                {helpfulVote ? "✓ Helpful" : "👍 Yes"}
+                <WidgetIcon name="thumbs-up" />
+              </button>
+              <button
+                type="button"
+                aria-label="Not helpful"
+                aria-pressed={helpfulVote === "no"}
+                onClick={() => setHelpfulVote("no")}
+              >
+                <WidgetIcon name="thumbs-down" />
               </button>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#121316] px-3 py-2 text-[11px] text-white/40">
-          <span>Ask us anything…</span>
-          <span className="flex size-6 items-center justify-center rounded-full bg-[#5ce1e6] font-mono text-[11px] font-bold text-[#0a0a0a]">
-            ↑
-          </span>
+        <div className="hw-composer" aria-hidden="true">
+          <p className="text-[12.5px] text-[var(--hw-muted)]">Write a message…</p>
+          <div className="hw-composer-acts">
+            <span className="hw-icon-btn">
+              <WidgetIcon name="paperclip" />
+            </span>
+            <span className="hw-send">
+              <WidgetIcon name="arrow-up" />
+            </span>
+          </div>
         </div>
       </div>
     </div>

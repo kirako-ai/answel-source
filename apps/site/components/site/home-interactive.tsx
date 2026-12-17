@@ -222,12 +222,16 @@ export function StageSwitch() {
 
 /* ---------- product bento demos ---------- */
 
+// The client's color, and the fill and text the widget computes from it in dark theme
+// (computePrimaryFill and readableTextOnColor in apps/widget/src/utils/themeColors.ts): a graphite
+// too close to the dark background gives way to the text color. Never answel's cyan.
 const accents = [
-  { name: "Graphite", color: "#111317", fg: "#ffffff" },
-  { name: "Cyan", color: "#5ce1e6", fg: "#0a0a0a" },
-  { name: "Violet", color: "#7c3aed", fg: "#ffffff" },
-  { name: "Orange", color: "#ea580c", fg: "#ffffff" },
-  { name: "Paper", color: "#f5f5f5", fg: "#0a0a0a" },
+  { name: "Blue", color: "#2563eb", fill: "#2563eb", fg: "#ffffff" },
+  { name: "Graphite", color: "#111317", fill: "#ededed", fg: "#0a0a0a" },
+  { name: "Green", color: "#059669", fill: "#059669", fg: "#0a0a0a" },
+  { name: "Orange", color: "#ea580c", fill: "#ea580c", fg: "#0a0a0a" },
+  { name: "Violet", color: "#7c3aed", fill: "#7c3aed", fg: "#ffffff" },
+  { name: "Yellow", color: "#facc15", fill: "#facc15", fg: "#0a0a0a" },
 ];
 
 export function WidgetColors() {
@@ -236,9 +240,9 @@ export function WidgetColors() {
   return (
     <div
       className="home-widget-demo"
-      style={{ ["--demo-accent" as string]: a.color, ["--demo-fg" as string]: a.fg }}
+      style={{ ["--demo-accent" as string]: a.fill, ["--demo-fg" as string]: a.fg }}
     >
-      <div className="flex items-center gap-2.5" role="group" aria-label="Widget color">
+      <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Widget color">
         {accents.map((c, n) => (
           <button
             key={c.name}
@@ -254,8 +258,9 @@ export function WidgetColors() {
       <div className="mt-5 flex items-end justify-end gap-3" aria-hidden="true">
         <span className="home-demo-bubble">Hi! Ask us anything about Lumen.</span>
         <span className="home-demo-launcher">
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+          {/* Lucide message-circle, like the widget's launcher */}
+          <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
           </svg>
         </span>
       </div>

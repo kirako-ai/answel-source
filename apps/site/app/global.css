@@ -420,11 +420,236 @@ html:not(.dark) .home-install {
 }
 .home-float {
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 16px;
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.12),
-    0 40px 80px -20px rgb(0 0 0 / 0.9),
-    0 0 60px -20px rgb(92 225 230 / 0.25);
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 40px 80px -20px rgb(0 0 0 / 0.9);
+}
+
+/*
+ * Coded mock of the real widget in dark theme (apps/widget, docs/design/widget-maquette-v1.html),
+ * for the fictional client "MyApp" and its blue. Neutrals of brand/tokens.css, system fonts like
+ * the widget, and the client's color only: never answel's cyan. --hw-accent is the blue the
+ * widget lightens for text on dark (accessibleAccentOnBackground in utils/themeColors.ts).
+ */
+.hw {
+  --hw-bg: #0a0a0a;
+  --hw-surface: #111111;
+  --hw-surface-2: #171717;
+  --hw-border: #262626;
+  --hw-border-strong: #3d3d3d;
+  --hw-text: #ededed;
+  --hw-muted: #a1a1a1;
+  --hw-ok: #4ade80;
+  --hw-fill: #2563eb;
+  --hw-on-fill: #ffffff;
+  --hw-accent: #608ef0;
+  --hw-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hw-border);
+  background: var(--hw-bg);
+  color: var(--hw-text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.hw svg {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hw-lbl {
+  font: 500 10px/1 var(--hw-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hw-muted);
+}
+.hw-hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 56px;
+  padding: 10px 8px 10px 6px;
+  border-bottom: 1px solid var(--hw-border);
+}
+.hw-icon-btn {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--hw-muted);
+}
+.hw-logo {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--hw-fill);
+  color: var(--hw-on-fill);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hw-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.hw-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--hw-muted);
+  white-space: nowrap;
+}
+.hw-sub span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hw-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--hw-ok);
+}
+.hw-thread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  padding: 12px;
+}
+.hw-msg {
+  display: flex;
+  max-width: 88%;
+  flex-direction: column;
+  gap: 4px;
+}
+.hw-msg-me {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.hw-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hw-bubble {
+  border-radius: 16px;
+  padding: 8px 11px;
+  font-size: 12.5px;
+}
+.hw-msg-me .hw-bubble {
+  border-bottom-right-radius: 4px;
+  background: var(--hw-fill);
+  color: var(--hw-on-fill);
+}
+.hw-msg-them .hw-bubble {
+  border: 1px solid var(--hw-border);
+  border-bottom-left-radius: 4px;
+  background: var(--hw-surface-2);
+}
+.hw-ai {
+  border: 1px solid color-mix(in srgb, var(--hw-accent) 35%, transparent);
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: color-mix(in srgb, var(--hw-accent) 8%, transparent);
+  color: var(--hw-accent);
+  font: 600 9.5px/1 var(--hw-mono);
+  letter-spacing: 0.08em;
+}
+.hw-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 9px;
+  border-top: 1px solid var(--hw-border);
+  padding-top: 9px;
+}
+.hw-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hw-accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+.hw-source svg {
+  width: 13px;
+  height: 13px;
+}
+.hw-fb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--hw-muted);
+}
+.hw-fb button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid var(--hw-border);
+  border-radius: 999px;
+  color: var(--hw-muted);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.hw-fb button:hover {
+  border-color: var(--hw-border-strong);
+  color: var(--hw-text);
+}
+.hw-fb button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--hw-accent) 45%, var(--hw-border));
+  color: var(--hw-accent);
+}
+.hw-fb svg {
+  width: 13px;
+  height: 13px;
+}
+.hw-composer {
+  margin: 0 10px 10px;
+  border: 1px solid var(--hw-border-strong);
+  border-radius: 14px;
+  padding: 9px 8px 7px 11px;
+  background: var(--hw-surface);
+}
+.hw-composer-acts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.hw-send {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--hw-fill);
+  color: var(--hw-on-fill);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hw-fb button {
+    transition: none;
+  }
 }
 .home-stage [data-only] {
   display: block;
@@ -871,33 +1096,40 @@ html:not(.dark) .home-works-with a:hover .home-logo-name {
     0 0 0 3.5px rgb(255 255 255 / 0.7);
 }
 .home-widget-demo {
-  --demo-accent: #111317;
+  --demo-accent: #2563eb;
   --demo-fg: #fff;
 }
+/* Shapes of the widget (apps/widget): bubble radius 16 with a 4 px author corner, flat 56 px launcher. */
 .home-demo-bubble {
   max-width: 220px;
-  border-radius: 14px 14px 4px 14px;
+  border-radius: 16px 16px 4px 16px;
   padding: 9px 12px;
-  font-size: 13px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.45;
   background: var(--demo-accent);
   color: var(--demo-fg);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
   transition: background-color 200ms ease, color 200ms ease;
 }
 .home-demo-launcher {
-  display: inline-flex;
-  width: 48px;
-  height: 48px;
+  display: grid;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
+  place-items: center;
   border-radius: 999px;
   background: var(--demo-accent);
   color: var(--demo-fg);
   box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.14),
-    0 14px 30px -10px rgb(0 0 0 / 0.8);
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 8px 20px -6px rgb(0 0 0 / 0.3);
   transition: background-color 200ms ease, color 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-demo-bubble,
+  .home-demo-launcher {
+    transition: none;
+  }
 }
 .home-tour {
   position: relative;

@@ -9,7 +9,6 @@ import type { ReactNode } from "react";
 export const shots = {
   inbox: { small: "/home/inbox-1100.webp", large: "/home/inbox-2200.webp", sw: 1100, lw: 2200, w: 2200, h: 1375 },
   conversation: { small: "/home/conversation-390.webp", large: "/home/conversation-780.webp", sw: 390, lw: 780, w: 780, h: 860 },
-  widget: { small: "/home/widget-380.webp", large: "/home/widget-760.webp", sw: 380, lw: 760, w: 760, h: 1120 },
   mobile: { small: "/home/mobile-390.webp", large: "/home/mobile-780.webp", sw: 390, lw: 780, w: 780, h: 1695 },
   tickets: { small: "/home/tickets-700.webp", large: "/home/tickets-1400.webp", sw: 700, lw: 1400, w: 1400, h: 730 },
   settingsAi: { small: "/home/settings-ai-700.webp", large: "/home/settings-ai-1400.webp", sw: 700, lw: 1400, w: 1400, h: 867 },
