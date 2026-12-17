@@ -10,11 +10,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,6 +25,9 @@ import com.answel.sdk.Answel
 import com.answel.sdk.core.Article
 import com.answel.sdk.core.Logger
 import com.answel.sdk.ui.AnswelStrings
+import com.answel.sdk.ui.AnswelThemed
+import com.answel.sdk.ui.AnswelTokens
+import com.answel.sdk.ui.answelColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,25 +46,26 @@ fun AnswelHelpCenter(
     onStartConversation: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val theme = Answel.theme
     var selectedArticle by remember { mutableStateOf<Article?>(null) }
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = theme.backgroundColor
-    ) {
-        if (selectedArticle != null) {
-            ArticleDetail(
-                article = selectedArticle!!,
-                onBack = { selectedArticle = null },
-                onStartConversation = onStartConversation
-            )
-        } else {
-            ArticleList(
-                onArticleSelected = { selectedArticle = it },
-                onClose = onClose,
-                onStartConversation = onStartConversation
-            )
+    AnswelThemed {
+        Surface(
+            modifier = modifier.fillMaxSize(),
+            color = answelColors().background
+        ) {
+            if (selectedArticle != null) {
+                ArticleDetail(
+                    article = selectedArticle!!,
+                    onBack = { selectedArticle = null },
+                    onStartConversation = onStartConversation
+                )
+            } else {
+                ArticleList(
+                    onArticleSelected = { selectedArticle = it },
+                    onClose = onClose,
+                    onStartConversation = onStartConversation
+                )
+            }
         }
     }
 }
@@ -70,7 +77,7 @@ private fun ArticleList(
     onClose: () -> Unit,
     onStartConversation: (() -> Unit)?
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
     val strings = remember { AnswelStrings.forLanguage(Answel.language) }
     val scope = rememberCoroutineScope()
     var searchJob by remember { mutableStateOf<Job?>(null) }
@@ -119,17 +126,15 @@ private fun ArticleList(
     }
 
     Scaffold(
+        containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                title = { Text(strings.helpCenter) },
+            AnswelTopBar(
+                title = strings.helpCenter,
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.close)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = theme.backgroundColor
-                )
+                }
             )
         }
     ) { padding ->
@@ -146,13 +151,22 @@ private fun ArticleList(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                placeholder = { Text(strings.searchArticles) },
+                    .padding(AnswelTokens.SpaceXl),
+                placeholder = { Text(strings.searchArticles, color = colors.muted) },
                 leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null)
+                    Icon(Icons.Default.Search, contentDescription = null, tint = colors.muted)
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(AnswelTokens.RadiusInput),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                    focusedContainerColor = colors.surface,
+                    unfocusedContainerColor = colors.surface,
+                    focusedBorderColor = colors.borderStrong,
+                    unfocusedBorderColor = colors.border,
+                    cursorColor = colors.text
+                )
             )
 
             val displayArticles = searchResults ?: articles
@@ -163,7 +177,7 @@ private fun ArticleList(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = theme.primaryColor)
+                        AnswelSpinner()
                     }
                 }
                 isSearching -> {
@@ -171,7 +185,7 @@ private fun ArticleList(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = theme.primaryColor)
+                        AnswelSpinner()
                     }
                 }
                 displayArticles.isEmpty() -> {
@@ -179,21 +193,13 @@ private fun ArticleList(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                if (searchQuery.isNotBlank()) strings.noResults else strings.noArticles,
-                                color = theme.secondaryTextColor
-                            )
-                            if (onStartConversation != null) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Button(
-                                    onClick = onStartConversation,
-                                    colors = ButtonDefaults.buttonColors(containerColor = theme.primaryColor)
-                                ) {
-                                    Text(strings.contactSupport)
-                                }
+                        AnswelEmptyState(
+                            icon = if (searchQuery.isNotBlank()) Icons.Default.Search else Icons.Outlined.MenuBook,
+                            message = if (searchQuery.isNotBlank()) strings.noResults else strings.noArticles,
+                            action = onStartConversation?.let { start ->
+                                { AnswelPillButton(text = strings.contactSupport, onClick = start) }
                             }
-                        }
+                        )
                     }
                 }
                 else -> {
@@ -215,7 +221,8 @@ private fun ArticleList(
                                     TextButton(onClick = onStartConversation) {
                                         Text(
                                             strings.cantFind,
-                                            color = theme.primaryColor
+                                            color = colors.accent,
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 }
@@ -234,32 +241,44 @@ private fun ArticleItem(
     article: Article,
     onClick: () -> Unit
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp)
+            .padding(horizontal = AnswelTokens.SpaceXl, vertical = AnswelTokens.SpaceLg)
     ) {
-        Text(
-            text = article.title,
-            fontWeight = FontWeight.Medium,
-            color = theme.textColor
+        Icon(
+            Icons.Outlined.Description,
+            contentDescription = null,
+            tint = colors.muted,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(18.dp)
         )
-        val excerpt = article.content?.let(::plainExcerpt)
-        if (!excerpt.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.width(AnswelTokens.SpaceLg))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = excerpt,
-                color = theme.secondaryTextColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                fontSize = 14.sp
+                text = article.title,
+                fontWeight = FontWeight.Medium,
+                color = colors.text,
+                fontSize = 15.sp
             )
+            val excerpt = article.content?.let(::plainExcerpt)
+            if (!excerpt.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(AnswelTokens.SpaceXs))
+                Text(
+                    text = excerpt,
+                    color = colors.muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 14.sp
+                )
+            }
         }
     }
-    HorizontalDivider()
+    AnswelDivider()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -269,21 +288,19 @@ private fun ArticleDetail(
     onBack: () -> Unit,
     onStartConversation: (() -> Unit)?
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
     val strings = remember { AnswelStrings.forLanguage(Answel.language) }
 
     Scaffold(
+        containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                title = { Text(strings.article) },
+            AnswelTopBar(
+                title = strings.article,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = theme.backgroundColor
-                )
+                }
             )
         }
     ) { padding ->
@@ -292,40 +309,37 @@ private fun ArticleDetail(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+                .padding(AnswelTokens.SpaceXl)
         ) {
             Text(
                 text = article.title,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = theme.textColor
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.text,
+                lineHeight = 28.sp
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(AnswelTokens.SpaceXl))
 
             Text(
                 text = article.content?.let(::plainText) ?: "",
-                color = theme.textColor,
+                color = colors.text,
+                fontSize = 15.sp,
                 lineHeight = 24.sp
             )
 
             if (onStartConversation != null) {
-                Spacer(modifier = Modifier.height(32.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(AnswelTokens.SpaceXxl))
+                AnswelDivider()
+                Spacer(modifier = Modifier.height(AnswelTokens.SpaceXl))
 
                 Text(
                     text = strings.stillNeedHelp,
                     fontWeight = FontWeight.Medium,
-                    color = theme.textColor
+                    color = colors.text
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = onStartConversation,
-                    colors = ButtonDefaults.buttonColors(containerColor = theme.primaryColor)
-                ) {
-                    Text(strings.contactSupport)
-                }
+                Spacer(modifier = Modifier.height(AnswelTokens.SpaceMd))
+                AnswelPillButton(text = strings.contactSupport, onClick = onStartConversation)
             }
         }
     }

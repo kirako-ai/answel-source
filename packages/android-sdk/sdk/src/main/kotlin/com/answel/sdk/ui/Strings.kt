@@ -26,7 +26,9 @@ internal data class AnswelStrings(
     val carouselNotFound: String,
     val next: String,
     val getStarted: String,
-    val openChat: String
+    val openChat: String,
+    /** Badge of the AI agent's messages. */
+    val aiBadge: String
 ) {
     companion object {
         private val EN = AnswelStrings(
@@ -54,7 +56,8 @@ internal data class AnswelStrings(
             carouselNotFound = "Nothing to show",
             next = "Next",
             getStarted = "Get started",
-            openChat = "Open chat"
+            openChat = "Open chat",
+            aiBadge = "AI"
         )
 
         private val FR = AnswelStrings(
@@ -82,7 +85,8 @@ internal data class AnswelStrings(
             carouselNotFound = "Rien à afficher",
             next = "Suivant",
             getStarted = "Commencer",
-            openChat = "Ouvrir le chat"
+            openChat = "Ouvrir le chat",
+            aiBadge = "IA"
         )
 
         private val ES = AnswelStrings(
@@ -110,7 +114,8 @@ internal data class AnswelStrings(
             carouselNotFound = "Nada que mostrar",
             next = "Siguiente",
             getStarted = "Empezar",
-            openChat = "Abrir chat"
+            openChat = "Abrir chat",
+            aiBadge = "IA"
         )
 
         private val DE = AnswelStrings(
@@ -138,7 +143,8 @@ internal data class AnswelStrings(
             carouselNotFound = "Nichts anzuzeigen",
             next = "Weiter",
             getStarted = "Los geht's",
-            openChat = "Chat öffnen"
+            openChat = "Chat öffnen",
+            aiBadge = "KI"
         )
 
         fun forLanguage(language: String): AnswelStrings = when (language) {

@@ -4,7 +4,13 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Theme configuration for Answel UI components.
- * Uses Material 3 color scheme conventions.
+ *
+ * The defaults follow the answel grammar shared with the web widget: neutral surfaces, the text
+ * color for buttons and the visitor's bubbles, pill buttons. A value left to its default follows
+ * the light or dark mode (the workspace choice, else the device setting), and [primaryColor]
+ * left to its default takes the workspace color. Buttons and the launcher use the primary color
+ * with the widget's contrast rules: a color too close to the background is replaced by the text
+ * color, and the text on it is white or near black, whichever reads best.
  *
  * @property primaryColor Primary brand color
  * @property onPrimaryColor Color for content on primary surfaces
@@ -15,20 +21,20 @@ import androidx.compose.ui.graphics.Color
  * @property textColor Primary text color
  * @property secondaryTextColor Secondary/muted text color
  * @property messageBubbleRadius Corner radius for message bubbles in dp
- * @property buttonRadius Corner radius for buttons in dp
+ * @property buttonRadius Corner radius for buttons in dp (default: a pill)
  * @property launcherSize Size of the launcher FAB in dp
  */
 data class AnswelTheme(
-    val primaryColor: Color = Color(0xFF0066FF),
+    val primaryColor: Color = Color(0xFF0A0A0A),
     val onPrimaryColor: Color = Color.White,
-    val userMessageColor: Color = Color(0xFF0066FF),
-    val agentMessageColor: Color = Color(0xFFF0F0F0),
+    val userMessageColor: Color = Color(0xFF0A0A0A),
+    val agentMessageColor: Color = Color(0xFFF4F4F5),
     val backgroundColor: Color = Color.White,
     val surfaceColor: Color = Color(0xFFFAFAFA),
-    val textColor: Color = Color(0xFF1A1A1A),
-    val secondaryTextColor: Color = Color(0xFF666666),
+    val textColor: Color = Color(0xFF0A0A0A),
+    val secondaryTextColor: Color = Color(0xFF6B6B6B),
     val messageBubbleRadius: Float = 16f,
-    val buttonRadius: Float = 12f,
+    val buttonRadius: Float = 999f,
     val launcherSize: Float = 56f
 ) {
     companion object {
@@ -45,14 +51,14 @@ data class AnswelTheme(
         @JvmStatic
         @JvmOverloads
         fun fromHex(
-            primaryColor: String = "#0066FF",
+            primaryColor: String = "#0A0A0A",
             onPrimaryColor: String = "#FFFFFF",
             userMessageColor: String? = null,
-            agentMessageColor: String = "#F0F0F0",
+            agentMessageColor: String = "#F4F4F5",
             backgroundColor: String = "#FFFFFF",
             surfaceColor: String = "#FAFAFA",
-            textColor: String = "#1A1A1A",
-            secondaryTextColor: String = "#666666"
+            textColor: String = "#0A0A0A",
+            secondaryTextColor: String = "#6B6B6B"
         ): AnswelTheme {
             val primary = parseHexColor(primaryColor)
             return AnswelTheme(
@@ -73,7 +79,7 @@ data class AnswelTheme(
             return when (colorString.length) {
                 6 -> Color(0xFF000000 or colorLong)
                 8 -> Color(colorLong)
-                else -> Color(0xFF0066FF)
+                else -> Color(0xFF0A0A0A)
             }
         }
     }

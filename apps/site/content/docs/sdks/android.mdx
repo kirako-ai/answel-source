@@ -268,3 +268,5 @@ Answel.initialize(
 ```
 
 `AnswelTheme` also takes Compose `Color` values directly, and sets bubble radius, button radius and launcher size. From Java, use `AnswelTheme.fromHex(...)` or `AnswelTheme.defaults()`.
+
+Without a theme, the screens look like the web widget, in light and dark mode: neutral surfaces, pill buttons, and the workspace color for buttons, the launcher and the visitor's messages. A color too close to the background is replaced by the text color, and the text drawn on it is white or near black, whichever reads best. The screens follow the light or dark mode chosen in the workspace settings, else the device setting. The values you set in `AnswelTheme` win over the workspace color and the mode.

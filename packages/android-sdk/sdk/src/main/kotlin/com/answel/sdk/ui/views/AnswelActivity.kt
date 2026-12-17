@@ -4,10 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.answel.sdk.Answel
+import com.answel.sdk.ui.AnswelThemed
+import com.answel.sdk.ui.answelColors
 import com.answel.sdk.ui.compose.AnswelCarousel
 import com.answel.sdk.ui.compose.AnswelHelpCenter
 import com.answel.sdk.ui.compose.AnswelMessenger
@@ -34,10 +34,10 @@ class AnswelActivity : ComponentActivity() {
         val conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID)
 
         setContent {
-            MaterialTheme {
+            AnswelThemed {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Answel.theme.backgroundColor
+                    color = answelColors().background
                 ) {
                     when (screen) {
                         SCREEN_MESSENGER -> {

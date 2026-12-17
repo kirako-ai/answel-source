@@ -116,7 +116,8 @@ public class JavaInteropTest {
 
         assertNotNull(custom);
         assertEquals(16f, theme.getMessageBubbleRadius(), 0.01f);
-        assertEquals(12f, theme.getButtonRadius(), 0.01f);
+        // A pill: the radius is clamped to half the button height.
+        assertEquals(999f, theme.getButtonRadius(), 0.01f);
         assertEquals(56f, theme.getLauncherSize(), 0.01f);
     }
 

@@ -9,7 +9,12 @@ class AnswelThemeTest {
     @Test
     fun `default theme has expected primary color`() {
         val theme = AnswelTheme()
-        assertEquals(Color(0xFF0066FF), theme.primaryColor)
+        assertEquals(Color(0xFF0A0A0A), theme.primaryColor)
+    }
+
+    @Test
+    fun `fromHex without arguments gives the default theme`() {
+        assertEquals(AnswelTheme(), AnswelTheme.fromHex())
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.answel.sdk.ui.compose
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,8 +12,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +31,9 @@ import com.answel.sdk.core.Conversation
 import com.answel.sdk.core.Logger
 import com.answel.sdk.core.Message
 import com.answel.sdk.ui.AnswelStrings
+import com.answel.sdk.ui.AnswelThemed
+import com.answel.sdk.ui.AnswelTokens
+import com.answel.sdk.ui.answelColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -51,24 +57,25 @@ fun AnswelMessenger(
     modifier: Modifier = Modifier,
     initialConversationId: String? = null
 ) {
-    val theme = Answel.theme
     var selectedConversationId by remember { mutableStateOf(initialConversationId) }
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = theme.backgroundColor
-    ) {
-        val conversationId = selectedConversationId
-        if (conversationId != null) {
-            ConversationDetail(
-                conversationId = conversationId,
-                onBack = { selectedConversationId = null }
-            )
-        } else {
-            ConversationList(
-                onConversationSelected = { selectedConversationId = it },
-                onClose = onClose
-            )
+    AnswelThemed {
+        Surface(
+            modifier = modifier.fillMaxSize(),
+            color = answelColors().background
+        ) {
+            val conversationId = selectedConversationId
+            if (conversationId != null) {
+                ConversationDetail(
+                    conversationId = conversationId,
+                    onBack = { selectedConversationId = null }
+                )
+            } else {
+                ConversationList(
+                    onConversationSelected = { selectedConversationId = it },
+                    onClose = onClose
+                )
+            }
         }
     }
 }
@@ -79,9 +86,10 @@ private fun ConversationList(
     onConversationSelected: (String) -> Unit,
     onClose: () -> Unit
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
     val strings = remember { AnswelStrings.forLanguage(Answel.language) }
     val scope = rememberCoroutineScope()
+    var isCreating by remember { mutableStateOf(false) }
     var conversations by remember { mutableStateOf<List<Conversation>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -102,7 +110,9 @@ private fun ConversationList(
         }
     }
 
-    val startConversation: () -> Unit = {
+    val startConversation: () -> Unit = start@{
+        if (isCreating) return@start
+        isCreating = true
         scope.launch {
             try {
                 val (visitorId, token) = Answel.requireVisitor()
@@ -111,14 +121,17 @@ private fun ConversationList(
             } catch (e: Exception) {
                 Logger.w("Conversation creation failed", e)
                 error = strings.loadFailed
+            } finally {
+                isCreating = false
             }
         }
     }
 
     Scaffold(
+        containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                title = { Text(strings.messages) },
+            AnswelTopBar(
+                title = strings.messages,
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.close)
@@ -128,33 +141,31 @@ private fun ConversationList(
                     IconButton(onClick = startConversation) {
                         Icon(Icons.Default.Add, contentDescription = strings.newConversation)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = theme.backgroundColor
-                )
+                }
             )
         }
     ) { padding ->
         when {
             isLoading -> CenteredBox(padding) {
-                CircularProgressIndicator(color = theme.primaryColor)
+                AnswelSpinner()
             }
             error != null && conversations.isEmpty() -> CenteredBox(padding) {
-                Text(error ?: strings.loadFailed, color = theme.secondaryTextColor)
+                AnswelEmptyState(
+                    icon = Icons.Outlined.ErrorOutline,
+                    message = error ?: strings.loadFailed,
+                    iconTint = colors.statusError
+                )
             }
             conversations.isEmpty() -> CenteredBox(padding) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(strings.noConversations, color = theme.secondaryTextColor)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
+                AnswelEmptyState(
+                    icon = Icons.Outlined.ChatBubbleOutline,
+                    message = strings.noConversations
+                ) {
+                    AnswelPillButton(
+                        text = strings.startConversation,
                         onClick = startConversation,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = theme.primaryColor,
-                            contentColor = theme.onPrimaryColor
-                        )
-                    ) {
-                        Text(strings.startConversation)
-                    }
+                        isLoading = isCreating
+                    )
                 }
             }
             else -> LazyColumn(
@@ -192,58 +203,59 @@ private fun ConversationItem(
     strings: AnswelStrings,
     onClick: () -> Unit
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
     val dateFormat = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(horizontal = AnswelTokens.SpaceXl, vertical = AnswelTokens.SpaceLg),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = strings.conversation,
-                fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.Normal,
-                color = theme.textColor
+                fontWeight = if (conversation.unreadCount > 0) FontWeight.SemiBold else FontWeight.Medium,
+                color = colors.text,
+                fontSize = 15.sp
             )
             conversation.lastMessage?.let {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = it,
-                    color = theme.secondaryTextColor,
+                    color = colors.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     fontSize = 14.sp
                 )
             }
         }
+        Spacer(modifier = Modifier.width(AnswelTokens.SpaceLg))
         Column(horizontalAlignment = Alignment.End) {
             if (conversation.lastMessageAt > 0) {
-                Text(
-                    text = dateFormat.format(Date(conversation.lastMessageAt)),
-                    color = theme.secondaryTextColor,
-                    fontSize = 12.sp
-                )
+                AnswelLabel(text = dateFormat.format(Date(conversation.lastMessageAt)))
             }
             if (conversation.unreadCount > 0) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(AnswelTokens.SpaceXs))
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
-                        .background(theme.primaryColor, CircleShape),
+                        .heightIn(min = 20.dp)
+                        .widthIn(min = 20.dp)
+                        .background(colors.fill, CircleShape)
+                        .padding(horizontal = AnswelTokens.SpaceSm),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = conversation.unreadCount.toString(),
-                        color = theme.onPrimaryColor,
-                        fontSize = 12.sp
+                        color = colors.onFill,
+                        style = AnswelTokens.LabelStyle
                     )
                 }
             }
         }
     }
-    HorizontalDivider()
+    AnswelDivider()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -252,7 +264,7 @@ private fun ConversationDetail(
     conversationId: String,
     onBack: () -> Unit
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
     val strings = remember { AnswelStrings.forLanguage(Answel.language) }
     val scope = rememberCoroutineScope()
     var messages by remember { mutableStateOf<List<Message>>(emptyList()) }
@@ -316,84 +328,93 @@ private fun ConversationDetail(
         }
     }
 
+    val canSend = messageText.isNotBlank() && !isSending
+
     Scaffold(
+        containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                title = { Text(strings.conversation) },
+            AnswelTopBar(
+                title = strings.conversation,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = theme.backgroundColor
-                )
+                }
             )
         },
         bottomBar = {
-            Surface(
-                shadowElevation = 8.dp,
-                color = theme.backgroundColor
-            ) {
+            Surface(color = colors.background) {
                 // Edge-to-edge windows (target SDK 35) do not resize for the keyboard: follow its insets.
                 // The host activity must use adjustResize, not adjustPan, or the screen shifts twice.
                 Column(modifier = Modifier.navigationBarsPadding().imePadding()) {
+                    AnswelDivider()
                     sendError?.let {
                         Text(
                             it,
-                            color = theme.secondaryTextColor,
+                            color = colors.statusError,
                             fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = AnswelTokens.SpaceXl, vertical = AnswelTokens.SpaceXs)
                         )
                     }
-                    Row(
+                    OutlinedTextField(
+                        value = messageText,
+                        onValueChange = { messageText = it },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = messageText,
-                            onValueChange = { messageText = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(strings.typeMessage) },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                            keyboardActions = KeyboardActions(onSend = { send() }),
-                            singleLine = true,
-                            shape = RoundedCornerShape(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(
-                            onClick = send,
-                            enabled = messageText.isNotBlank() && !isSending
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Send,
-                                contentDescription = strings.send,
-                                tint = if (messageText.isNotBlank()) theme.primaryColor else theme.secondaryTextColor
-                            )
+                            .padding(horizontal = AnswelTokens.SpaceLg, vertical = AnswelTokens.SpaceMd),
+                        placeholder = { Text(strings.typeMessage, color = colors.muted) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        singleLine = true,
+                        shape = RoundedCornerShape(AnswelTokens.RadiusPanel - 2.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = colors.text,
+                            unfocusedTextColor = colors.text,
+                            focusedContainerColor = colors.background,
+                            unfocusedContainerColor = colors.background,
+                            focusedBorderColor = colors.borderStrong,
+                            unfocusedBorderColor = colors.border,
+                            cursorColor = colors.text
+                        ),
+                        trailingIcon = {
+                            // Round send button, filled with the client color when there is text.
+                            IconButton(
+                                onClick = send,
+                                enabled = canSend,
+                                modifier = Modifier
+                                    .padding(end = AnswelTokens.SpaceXs)
+                                    .size(AnswelTokens.IconButtonSize)
+                                    .background(if (canSend) colors.fill else colors.surface2, CircleShape)
+                            ) {
+                                Icon(
+                                    Icons.Default.ArrowUpward,
+                                    contentDescription = strings.send,
+                                    tint = if (canSend) colors.onFill else colors.muted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
-                    }
+                    )
                 }
             }
         }
     ) { padding ->
         if (isLoading) {
             CenteredBox(padding) {
-                CircularProgressIndicator(color = theme.primaryColor)
+                AnswelSpinner()
             }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = AnswelTokens.SpaceXl),
                 state = listState
             ) {
-                item { Spacer(modifier = Modifier.height(8.dp)) }
+                item { Spacer(modifier = Modifier.height(AnswelTokens.SpaceLg)) }
                 items(messages, key = { it.id }) { message ->
                     MessageBubble(message = message, strings = strings)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(AnswelTokens.SpaceMd))
                 }
             }
         }
@@ -402,40 +423,48 @@ private fun ConversationDetail(
 
 @Composable
 private fun MessageBubble(message: Message, strings: AnswelStrings) {
-    val theme = Answel.theme
+    val colors = answelColors()
     val isUser = message.senderType == "visitor"
-    val bubbleColor = if (isUser) theme.userMessageColor else theme.agentMessageColor
-    val textColor = if (isUser) theme.onPrimaryColor else theme.textColor
+    val isAi = message.senderType == "bot"
+    val bubbleColor = if (isUser) colors.userBubble else colors.agentBubble
+    val textColor = if (isUser) colors.onUserBubble else colors.text
+    // Rounded corners, and a small one at the bottom on the author's side.
+    val shape = RoundedCornerShape(
+        topStart = colors.bubbleRadius,
+        topEnd = colors.bubbleRadius,
+        bottomStart = if (isUser) colors.bubbleRadius else AnswelTokens.RadiusBubbleTail,
+        bottomEnd = if (isUser) AnswelTokens.RadiusBubbleTail else colors.bubbleRadius
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
         if (!isUser) {
-            Text(
-                text = message.senderName ?: strings.support,
-                fontSize = 12.sp,
-                color = theme.secondaryTextColor,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = AnswelTokens.SpaceXs)
+            ) {
+                AnswelLabel(text = message.senderName ?: strings.support)
+                if (isAi) {
+                    Spacer(modifier = Modifier.width(AnswelTokens.SpaceSm))
+                    AnswelBadge(text = strings.aiBadge, color = colors.accent)
+                }
+            }
         }
         Box(
             modifier = Modifier
                 .widthIn(max = 280.dp)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = theme.messageBubbleRadius.dp,
-                        topEnd = theme.messageBubbleRadius.dp,
-                        bottomStart = if (isUser) theme.messageBubbleRadius.dp else 4.dp,
-                        bottomEnd = if (isUser) 4.dp else theme.messageBubbleRadius.dp
-                    )
-                )
+                .clip(shape)
                 .background(bubbleColor)
-                .padding(12.dp)
+                .then(if (isUser) Modifier else Modifier.border(1.dp, colors.border, shape))
+                .padding(horizontal = AnswelTokens.SpaceLg, vertical = AnswelTokens.SpaceMd + 2.dp)
         ) {
             Text(
                 text = message.content,
-                color = textColor
+                color = textColor,
+                fontSize = 15.sp,
+                lineHeight = 21.sp
             )
         }
     }

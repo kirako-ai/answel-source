@@ -232,6 +232,19 @@ internal class AnswelAPIClient(
         )
     }
 
+    /** Color, light or dark mode and logo set for the messenger in the workspace settings. */
+    suspend fun getMessengerSettings(): MessengerSettings {
+        val result = convex.query(
+            "messengerSettings:getPublicSettings",
+            convexArgs("workspaceId" to workspaceId)
+        ) as? JSONObject
+        return MessengerSettings(
+            primaryColor = result?.optStringOrNull("primaryColor"),
+            themeMode = result?.optStringOrNull("themeMode"),
+            logo = result?.optStringOrNull("logo")
+        )
+    }
+
     // AI agent (aiAgent.ts, aiAgentActions.ts): like the web widget, the client asks for the
     // AI reply after sending a message; the reply arrives as a message of the conversation.
 
@@ -531,6 +544,15 @@ internal class AnswelAPIClient(
         }
     }
 }
+
+/** Messenger settings of the workspace used by the SDK screens. */
+internal data class MessengerSettings(
+    /** "#rrggbb". */
+    val primaryColor: String?,
+    /** "light", "dark" or "system". */
+    val themeMode: String?,
+    val logo: String?
+)
 
 /** Device details sent with the session, as the React Native SDK does. */
 internal data class DeviceInfo(

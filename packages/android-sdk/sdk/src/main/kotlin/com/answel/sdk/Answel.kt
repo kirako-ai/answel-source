@@ -5,6 +5,7 @@ import android.content.Intent
 import com.answel.sdk.core.AnswelAPIClient
 import com.answel.sdk.core.ConvexHttpClient
 import com.answel.sdk.core.Logger
+import com.answel.sdk.core.MessengerSettings
 import com.answel.sdk.core.SessionManager
 import com.answel.sdk.core.Ticket
 import com.answel.sdk.core.TicketComment
@@ -19,6 +20,7 @@ import kotlinx.coroutines.*
 object Answel {
 
     @Volatile private var isInitialized = false
+    @Volatile private var messengerSettings: MessengerSettings? = null
     private var config: AnswelConfig? = null
     private var apiClient: AnswelAPIClient? = null
     private var sessionManager: SessionManager? = null
@@ -57,7 +59,15 @@ object Answel {
         val pushManager = PushNotificationManager(apiClient, sessionManager)
 
         sessionManager.initializeSession()
+        // Best effort: without the workspace settings, the screens keep the default look.
+        val settings = try {
+            apiClient.getMessengerSettings()
+        } catch (e: Exception) {
+            Logger.w("Messenger settings failed", e)
+            null
+        }
 
+        this.messengerSettings = settings
         this.applicationContext = context.applicationContext
         this.config = config
         this.apiClient = apiClient
@@ -290,6 +300,9 @@ object Answel {
     internal val configInternal: AnswelConfig?
         get() = config
 
+    internal val messengerSettingsInternal: MessengerSettings?
+        get() = messengerSettings
+
     internal val contextInternal: Context?
         get() = applicationContext
 
@@ -372,6 +385,7 @@ object Answel {
         sessionManager = null
         pushManager = null
         config = null
+        messengerSettings = null
         applicationContext = null
         pendingPushToken = null
         isInitialized = false

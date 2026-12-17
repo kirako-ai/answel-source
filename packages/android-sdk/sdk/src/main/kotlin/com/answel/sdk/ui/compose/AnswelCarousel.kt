@@ -26,6 +26,9 @@ import com.answel.sdk.core.Carousel
 import com.answel.sdk.core.CarouselScreen
 import com.answel.sdk.core.Logger
 import com.answel.sdk.ui.AnswelStrings
+import com.answel.sdk.ui.AnswelThemed
+import com.answel.sdk.ui.AnswelTokens
+import com.answel.sdk.ui.answelColors
 import kotlinx.coroutines.launch
 
 /**
@@ -44,8 +47,6 @@ fun AnswelCarousel(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val theme = Answel.theme
-    val scope = rememberCoroutineScope()
     var carousel by remember { mutableStateOf<Carousel?>(null) }
     var isLoading by remember { mutableStateOf(true) }
 
@@ -64,33 +65,36 @@ fun AnswelCarousel(
         }
     }
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = theme.backgroundColor
-    ) {
-        when {
-            isLoading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = theme.primaryColor)
+    AnswelThemed {
+        val colors = answelColors()
+        Surface(
+            modifier = modifier.fillMaxSize(),
+            color = colors.background
+        ) {
+            when {
+                isLoading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AnswelSpinner()
+                    }
                 }
-            }
-            carousel == null || carousel!!.screens.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(AnswelStrings.forLanguage(Answel.language).carouselNotFound, color = theme.secondaryTextColor)
+                carousel == null || carousel!!.screens.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(AnswelStrings.forLanguage(Answel.language).carouselNotFound, color = colors.muted)
+                    }
                 }
-            }
-            else -> {
-                CarouselContent(
-                    carousel = carousel!!,
-                    onDismiss = onDismiss,
-                    onComplete = onComplete
-                )
+                else -> {
+                    CarouselContent(
+                        carousel = carousel!!,
+                        onDismiss = onDismiss,
+                        onComplete = onComplete
+                    )
+                }
             }
         }
     }
@@ -113,25 +117,26 @@ fun AnswelCarousel(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val theme = Answel.theme
-
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = theme.backgroundColor
-    ) {
-        if (screens.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("No screens to display", color = theme.secondaryTextColor)
+    AnswelThemed {
+        val colors = answelColors()
+        Surface(
+            modifier = modifier.fillMaxSize(),
+            color = colors.background
+        ) {
+            if (screens.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(AnswelStrings.forLanguage(Answel.language).carouselNotFound, color = colors.muted)
+                }
+            } else {
+                CarouselContent(
+                    carousel = Carousel(id = carouselId ?: "", name = null, screens = screens),
+                    onDismiss = onDismiss,
+                    onComplete = onComplete
+                )
             }
-        } else {
-            CarouselContent(
-                carousel = Carousel(id = carouselId ?: "", name = null, screens = screens),
-                onDismiss = onDismiss,
-                onComplete = onComplete
-            )
         }
     }
 }
@@ -143,7 +148,8 @@ private fun CarouselContent(
     onDismiss: () -> Unit,
     onComplete: () -> Unit
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
+    val strings = remember { AnswelStrings.forLanguage(Answel.language) }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { carousel.screens.size })
 
@@ -179,12 +185,15 @@ private fun CarouselContent(
             },
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(16.dp)
+                .padding(AnswelTokens.SpaceLg)
+                .size(AnswelTokens.IconButtonSize)
+                .background(colors.surface2, CircleShape)
         ) {
             Icon(
                 Icons.Default.Close,
-                contentDescription = "Close",
-                tint = theme.secondaryTextColor
+                contentDescription = strings.close,
+                tint = colors.muted,
+                modifier = Modifier.size(16.dp)
             )
         }
 
@@ -196,15 +205,13 @@ private fun CarouselContent(
             horizontalArrangement = Arrangement.Center
         ) {
             repeat(carousel.screens.size) { index ->
+                val isCurrent = index == pagerState.currentPage
                 Box(
                     modifier = Modifier
-                        .padding(4.dp)
-                        .size(if (index == pagerState.currentPage) 10.dp else 8.dp)
+                        .padding(horizontal = 3.dp)
+                        .size(width = if (isCurrent) 16.dp else 6.dp, height = 6.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (index == pagerState.currentPage) theme.primaryColor
-                            else theme.secondaryTextColor.copy(alpha = 0.3f)
-                        )
+                        .background(if (isCurrent) colors.text else colors.borderStrong)
                 )
             }
         }
@@ -217,7 +224,7 @@ private fun CarouselScreenContent(
     isLastScreen: Boolean,
     onNext: () -> Unit
 ) {
-    val theme = Answel.theme
+    val colors = answelColors()
 
     Column(
         modifier = Modifier
@@ -233,7 +240,7 @@ private fun CarouselScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(250.dp)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(RoundedCornerShape(AnswelTokens.RadiusPanel)),
                 contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.height(32.dp))
@@ -242,9 +249,9 @@ private fun CarouselScreenContent(
         if (screen.title != null) {
             Text(
                 text = screen.title,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = theme.textColor,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.text,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -254,7 +261,7 @@ private fun CarouselScreenContent(
             Text(
                 text = screen.body,
                 fontSize = 16.sp,
-                color = theme.secondaryTextColor,
+                color = colors.muted,
                 textAlign = TextAlign.Center,
                 lineHeight = 24.sp
             )
@@ -262,21 +269,12 @@ private fun CarouselScreenContent(
 
         Spacer(modifier = Modifier.height(48.dp))
 
-        Button(
+        AnswelPillButton(
+            text = screen.buttons.firstOrNull { it.action == "next" || it.action == "dismiss" }?.text
+                ?: AnswelStrings.forLanguage(Answel.language).let { if (isLastScreen) it.getStarted else it.next },
             onClick = onNext,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(theme.buttonRadius.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = theme.primaryColor)
-        ) {
-            Text(
-                text = screen.buttons.firstOrNull { it.action == "next" || it.action == "dismiss" }?.text
-                    ?: AnswelStrings.forLanguage(Answel.language).let { if (isLastScreen) it.getStarted else it.next },
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
