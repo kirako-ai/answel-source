@@ -357,6 +357,29 @@ export default function HomePage() {
           <p className="home-rise home-rise-3 mt-2.5 font-mono text-[11.5px] text-a-muted">
             No credit card · 2-minute install · 3 seats &amp; 500 AI replies/month included
           </p>
+          {/* Official "Powered by AWS" logo, unmodified, linked as the AWS co-marketing page asks. */}
+          <a
+            href="https://aws.amazon.com/what-is-cloud-computing"
+            className="home-rise home-rise-3 mt-4 inline-flex"
+            rel="noopener"
+          >
+            <img
+              src="/logos/powered-by-aws-on-dark.png"
+              alt="Powered by AWS"
+              width={100}
+              height={36}
+              className="logo-on-dark"
+              decoding="async"
+            />
+            <img
+              src="/logos/powered-by-aws-on-light.png"
+              alt="Powered by AWS"
+              width={100}
+              height={36}
+              className="logo-on-light"
+              decoding="async"
+            />
+          </a>
         </div>
 
         {/* Interactive Terminal 2.0 product stage — cleanly visible above the fold */}
