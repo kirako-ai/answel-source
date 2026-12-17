@@ -46,7 +46,7 @@
     "security:secret-scan": "node scripts/ci-secret-scan.js",
     "security:headers-check": "node scripts/ci-security-headers-check.js",
     "security:audit-gate": "node scripts/ci-audit-gate.js",
-    "ci:check": "node --test infra/prelaunch-site/allow.test.mjs infra/site/worker.test.mjs && pnpm lint && pnpm typecheck && pnpm security:convex-auth-guard && pnpm security:convex-any-args-gate && pnpm security:secret-scan && pnpm security:headers-check && pnpm security:audit-gate && pnpm test:convex && pnpm test:unit && pnpm --filter @answel/web build && pnpm --filter @answel/site build",
+    "ci:check": "node --test infra/prelaunch-site/allow.test.mjs infra/site/worker.test.mjs && pnpm lint && pnpm typecheck && pnpm security:convex-auth-guard && pnpm security:convex-any-args-gate && pnpm security:secret-scan && pnpm security:headers-check && pnpm security:audit-gate && pnpm test:convex && pnpm test:unit && pnpm --filter @answel/widget build && pnpm --filter @answel/widget build:check-size && pnpm --filter @answel/web build && pnpm --filter @answel/site build",
     "test:summary": "node scripts/test-summary.js",
     "test:clear": "node scripts/test-summary.js clear",
     "test:setup-bootstrap": "node --test scripts/tests/local-convex-setup.test.js",

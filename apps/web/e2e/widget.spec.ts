@@ -402,7 +402,9 @@ test.describe("Widget Email Capture", () => {
     const surveyOverlay = page.getByTestId("survey-overlay-gate");
     if (await surveyOverlay.isVisible({ timeout: 500 }).catch(() => false)) {
       const dismissSurvey = surveyOverlay
-        .locator("button[aria-label*='Close' i], button[aria-label*='Dismiss' i], .oc-survey-close")
+        .locator(
+          "button[aria-label*='Close' i], button[aria-label*='Dismiss' i], .answel-survey-dismiss"
+        )
         .first();
       if (await dismissSurvey.isVisible({ timeout: 500 }).catch(() => false)) {
         await dismissSurvey.click().catch(() => {});

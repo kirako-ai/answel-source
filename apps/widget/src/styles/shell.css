@@ -1,0 +1,129 @@
+.answel-chat {
+  width: 380px;
+  height: 560px;
+  background: var(--answel-bg-surface);
+  border-radius: 16px;
+  box-shadow:
+    0 12px 40px var(--answel-shadow-color),
+    0 0 0 1px var(--answel-border-color);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  z-index: var(--answel-z-raised);
+  animation: chatWindowOpen 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: bottom right;
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.2s ease;
+}
+
+@keyframes chatWindowOpen {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.answel-header {
+  background: var(--answel-background-color);
+  color: var(--answel-text-on-background);
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 15px;
+  min-height: 52px;
+  box-sizing: border-box;
+}
+
+/* Ensure all header icons/buttons use accessible foreground on header background */
+.answel-header button,
+.answel-header a,
+.answel-header svg {
+  color: var(--answel-text-on-background) !important;
+}
+
+.answel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.answel-header-actions button {
+  background: color-mix(in srgb, var(--answel-text-on-background) 12%, transparent);
+  border: none;
+  color: var(--answel-text-on-background);
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: background 0.15s ease;
+}
+
+.answel-header-actions button:hover {
+  background: color-mix(in srgb, var(--answel-text-on-background) 20%, transparent);
+}
+
+.answel-header-actions button:active {
+  background: color-mix(in srgb, var(--answel-text-on-background) 28%, transparent);
+}
+
+.answel-header-actions button:focus-visible {
+  outline: 2px solid var(--answel-text-on-background);
+  outline-offset: 2px;
+}
+
+.answel-header-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.answel-header-actions button svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 900px) {
+  .answel-article-size-toggle {
+    display: none !important;
+  }
+}
+
+.answel-close {
+  background: none;
+  border: none;
+  color: var(--answel-text-on-background);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+  border-radius: 6px;
+}
+
+.answel-close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--answel-text-on-background) 16%, transparent);
+}
+
+.answel-close:active {
+  background: color-mix(in srgb, var(--answel-text-on-background) 24%, transparent);
+}
+
+.answel-close:focus-visible {
+  outline: 2px solid var(--answel-text-on-background);
+  outline-offset: 2px;
+}

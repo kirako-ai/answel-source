@@ -1,0 +1,294 @@
+/* Tour Overlay Styles */
+.answel-tour-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  /* Above the widget window (--answel-z-widget), on compact layouts too. */
+  z-index: var(--answel-z-tour);
+  pointer-events: none;
+}
+
+.answel-tour-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+
+.answel-tour-backdrop-full {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.answel-tour-highlight {
+  position: absolute;
+  border: 2px solid var(--answel-primary-color);
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--answel-primary-color) 20%, transparent);
+  pointer-events: none;
+  animation: tourHighlightPulse 2s ease-in-out infinite;
+}
+
+@keyframes tourHighlightPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--answel-primary-color) 20%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--answel-primary-color) 10%, transparent);
+  }
+}
+
+.answel-tour-tooltip {
+  position: absolute;
+  background: var(--answel-bg-surface);
+  color: var(--answel-text-color);
+  border: 1px solid var(--answel-border-color);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px var(--answel-shadow-color);
+  padding: 20px;
+  pointer-events: auto;
+  animation: tourTooltipFadeIn 0.2s ease-out;
+  z-index: var(--answel-z-panel);
+}
+
+.answel-tour-tooltip-small {
+  width: 300px;
+}
+
+.answel-tour-tooltip-large {
+  width: 400px;
+}
+
+@keyframes tourTooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.answel-tour-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--answel-bg-surface);
+  color: var(--answel-text-color);
+  border: 1px solid var(--answel-border-color);
+  border-radius: 16px;
+  box-shadow: 0 16px 64px var(--answel-shadow-color);
+  padding: 24px;
+  max-width: 480px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+  pointer-events: auto;
+  animation: tourModalFadeIn 0.3s ease-out;
+  z-index: var(--answel-z-panel);
+}
+
+@keyframes tourModalFadeIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.answel-tour-title {
+  margin: 0 0 12px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--answel-text-color);
+}
+
+.answel-tour-content {
+  color: var(--answel-text-muted);
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.answel-tour-image {
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.answel-tour-video {
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.answel-tour-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--answel-border-color);
+}
+
+.answel-tour-progress {
+  font-size: 13px;
+  color: var(--answel-text-muted);
+}
+
+.answel-tour-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.answel-tour-btn-primary {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.answel-tour-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.answel-tour-btn-secondary {
+  padding: 10px 16px;
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  background: var(--answel-bg-elevated);
+  font-size: 14px;
+  color: var(--answel-text-color);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.answel-tour-btn-secondary:hover {
+  background: var(--answel-bg-hover);
+}
+
+.answel-tour-more-container {
+  position: relative;
+}
+
+.answel-tour-btn-more {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  background: var(--answel-bg-elevated);
+  color: var(--answel-text-color);
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.answel-tour-btn-more:hover {
+  background: var(--answel-bg-hover);
+}
+
+.answel-tour-more-menu {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: 8px;
+  background: var(--answel-bg-elevated);
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px var(--answel-shadow-color);
+  min-width: 160px;
+  overflow: hidden;
+  z-index: var(--answel-z-popover);
+}
+
+.answel-tour-more-menu button {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  background: none;
+  text-align: left;
+  font-size: 14px;
+  color: var(--answel-text-color);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.answel-tour-more-menu button:hover {
+  background: var(--answel-bg-hover);
+}
+
+.answel-tour-more-menu button:not(:last-child) {
+  border-bottom: 1px solid var(--answel-border-color);
+}
+
+.answel-tour-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: var(--answel-bg-muted);
+  border-radius: 50%;
+  font-size: 18px;
+  color: var(--answel-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.answel-tour-close:hover {
+  background: var(--answel-bg-hover);
+  color: var(--answel-text-color);
+}
+
+/* Confetti Animation */
+.answel-tour-confetti {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: var(--answel-z-popover);
+}
+
+.answel-confetti-piece {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  top: -10px;
+  animation: confettiFall 3s ease-out forwards;
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100vh) rotate(720deg);
+    opacity: 0;
+  }
+}

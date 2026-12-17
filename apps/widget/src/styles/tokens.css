@@ -1,0 +1,148 @@
+/*
+ * Design tokens. Written on :root, which main.tsx turns into :host, so they are scoped to the
+ * widget's shadow root and inherited by everything in it, portals included.
+ *
+ * Neutrals come from brand/tokens.css (answel's visual grammar); the client's own colors stay in
+ * the --answel-primary-* and --answel-background-color variables below, set at runtime from the
+ * messenger settings (hooks/useWidgetSettings.ts, utils/themeColors.ts).
+ */
+:root {
+  /* Neutrals, light theme */
+  --answel-bg: #ffffff;
+  --answel-surface: #fafafa;
+  --answel-surface-2: #f4f4f5;
+  --answel-border: #e5e5e5;
+  --answel-border-strong: #d4d4d4;
+  --answel-text: #0a0a0a;
+  --answel-muted: #6b6b6b;
+  --answel-ok: #15803d;
+  --answel-warn: #a16207;
+  --answel-danger: #dc2626;
+
+  /* Type */
+  --answel-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --answel-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --answel-font-size-2xs: 10.5px;
+  --answel-font-size-xs: 11.5px;
+  --answel-font-size-sm: 12px;
+  --answel-font-size-md: 13.5px;
+  --answel-font-size-base: 14px;
+  --answel-font-size-lg: 16px;
+  --answel-font-size-xl: 18px;
+  --answel-font-size-2xl: 22px;
+  --answel-line-height: 1.45;
+  --answel-line-height-tight: 1.2;
+
+  /* Spacing */
+  --answel-space-1: 4px;
+  --answel-space-1-5: 6px;
+  --answel-space-2: 8px;
+  --answel-space-2-5: 10px;
+  --answel-space-3: 12px;
+  --answel-space-3-5: 14px;
+  --answel-space-4: 16px;
+  --answel-space-5: 20px;
+  --answel-space-6: 24px;
+  --answel-space-8: 32px;
+
+  /* Radii */
+  --answel-radius-badge: 6px;
+  --answel-radius-input: 10px;
+  --answel-radius-card: 12px;
+  --answel-radius-panel: 16px;
+  --answel-radius-pill: 999px;
+
+  /* Shadows */
+  --answel-shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.06), 0 16px 40px -12px rgba(0, 0, 0, 0.22);
+  --answel-shadow-launcher: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 20px -6px rgba(0, 0, 0, 0.3);
+
+  /*
+   * Stacking. The top-level layers sit in the host page's root stacking context, so they need
+   * large values to stay above the page. Bottom to top:
+   * - tooltip beacons: anchored to page elements, so under the widget like the page itself;
+   * - the widget (.answel-widget): launcher, window, outbound messages, surveys;
+   * - open tooltips (portal), never cut by the widget window;
+   * - tours (portal);
+   * - authoring mode, which replaces the widget.
+   */
+  --answel-z-tooltip-beacon: 10000000;
+  --answel-z-widget: 10000010;
+  --answel-z-tooltip: 10000020;
+  --answel-z-tour: 10000030;
+  --answel-z-authoring: 10000040;
+  /* Inside a layer (each one is its own stacking context), bottom to top */
+  --answel-z-raised: 1;
+  --answel-z-float: 2;
+  --answel-z-panel: 3;
+  --answel-z-popover: 4;
+  /*
+   * Inside the widget layer: window (raised) < debug panel (float) < outbound chat and banner,
+   * small survey < outbound post and large survey, which cover the page
+   */
+  --answel-z-outbound: var(--answel-z-panel);
+  --answel-z-modal: var(--answel-z-popover);
+}
+
+/* CSS Custom Properties for Theming (light defaults) */
+:root {
+  --answel-primary-color: #0a0a0a;
+  --answel-background-color: #0a0a0a;
+  --answel-launcher-position-right: 20px;
+  --answel-launcher-position-left: auto;
+  --answel-launcher-bottom: 20px;
+  --answel-text-on-primary: white;
+  --answel-text-on-background: white;
+  --answel-primary-text-light: #0a0a0a;
+  --answel-primary-text-hover-light: #404040;
+  --answel-primary-text-dark: #ededed;
+  --answel-primary-text-hover-dark: #ffffff;
+  --answel-primary-text: var(--answel-primary-text-light);
+  --answel-primary-text-hover: var(--answel-primary-text-hover-light);
+  /* computePrimaryHoverFill() of the default primary color; replaced at runtime */
+  --answel-primary-hover: #1e1e1e;
+  --answel-text-color: #1f2937;
+  --answel-text-muted: #5b6472;
+  --answel-bg-surface: var(--answel-bg);
+  --answel-bg-muted: #f3f4f6;
+  --answel-border-color: #e5e7eb;
+  --answel-bg-elevated: var(--answel-bg);
+  --answel-bg-hover: #f3f4f6;
+  --answel-shadow-color: rgba(0, 0, 0, 0.1);
+  --answel-error-bg: #fef2f2;
+  --answel-error-border: #fecaca;
+  --answel-error-text: #b91c1c;
+  --answel-success-bg: #ecfdf5;
+  --answel-success-text: #065f46;
+}
+
+/* Dark theme overrides */
+.answel-theme-dark {
+  --answel-bg: #0a0a0a;
+  --answel-surface: #111111;
+  --answel-surface-2: #171717;
+  --answel-border: #262626;
+  --answel-border-strong: #3d3d3d;
+  --answel-text: #ededed;
+  --answel-muted: #a1a1a1;
+  --answel-ok: #4ade80;
+  --answel-warn: #fbbf24;
+  --answel-danger: #f87171;
+  --answel-shadow-panel:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+
+  --answel-primary-text: var(--answel-primary-text-dark);
+  --answel-primary-text-hover: var(--answel-primary-text-hover-dark);
+  --answel-text-color: #f9fafb;
+  --answel-text-muted: #d1d5db;
+  --answel-bg-surface: #111827;
+  --answel-bg-muted: #1f2937;
+  --answel-border-color: #374151;
+  --answel-bg-elevated: #1f2937;
+  --answel-bg-hover: #374151;
+  --answel-shadow-color: rgba(0, 0, 0, 0.4);
+  --answel-error-bg: #2c1517;
+  --answel-error-border: #7f1d1d;
+  --answel-error-text: #fca5a5;
+  --answel-success-bg: #0f2922;
+  --answel-success-text: #6ee7b7;
+}

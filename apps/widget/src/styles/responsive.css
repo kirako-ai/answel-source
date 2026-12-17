@@ -1,0 +1,75 @@
+@media (max-width: 480px) {
+  .answel-widget {
+    bottom: 16px;
+    right: 16px;
+  }
+
+  .answel-chat {
+    width: calc(100vw - 32px);
+    height: calc(100vh - 100px);
+    max-height: 600px;
+    border-radius: 12px;
+  }
+
+  .answel-launcher {
+    width: 58px;
+    height: 58px;
+  }
+
+  .answel-header {
+    padding: 14px 16px;
+  }
+
+  .answel-conversation-item {
+    padding: 16px;
+    min-height: 72px;
+  }
+
+  .answel-input-container {
+    padding: 12px;
+  }
+
+  .answel-conversation-status {
+    margin: 8px 10px;
+    padding: 10px;
+  }
+
+  .answel-input {
+    padding: 14px 16px;
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+
+  .answel-send {
+    width: 48px;
+    height: 48px;
+  }
+
+  .answel-message {
+    max-width: 85%;
+  }
+
+  /* .answel-email-capture {
+    padding: 14px 16px;
+  } */
+
+  .answel-email-input {
+    padding: 10px 14px;
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+}
+
+@media (min-width: 481px) and (max-width: 900px) {
+  .answel-chat {
+    width: min(460px, calc(100vw - 40px));
+    height: min(75vh, 640px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answel-widget-article-backdrop,
+  .answel-chat,
+  .answel-widget-article-large .answel-chat-article-detail.answel-chat-article-large {
+    animation: none !important;
+    transition: none !important;
+  }
+}

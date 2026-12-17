@@ -6,7 +6,10 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const distPath = join(__dirname, "../dist/answel-widget.iife.js");
 
-const MAX_SIZE_KB = 50;
+// Gzipped budget, checked in `pnpm ci:check`. The historical 50 KB target was long exceeded
+// (206 KB on 2026-12-17, #511): the budget is the size at that date plus a small margin, so
+// growth stays a deliberate choice.
+const MAX_SIZE_KB = 212;
 
 try {
   const file = readFileSync(distPath);

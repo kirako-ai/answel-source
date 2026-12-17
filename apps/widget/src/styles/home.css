@@ -1,0 +1,330 @@
+/* ==================== HOME COMPONENT STYLES ==================== */
+
+.answel-home {
+  padding: 0;
+  overflow-y: auto;
+  height: 100%;
+}
+
+.answel-home-card {
+  padding: 16px;
+  border-bottom: 1px solid var(--answel-border-color);
+}
+
+.answel-home-card:last-child {
+  border-bottom: none;
+}
+
+.answel-home-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--answel-text-color);
+}
+
+.answel-home-card-title svg {
+  width: 18px;
+  height: 18px;
+  opacity: 0.7;
+}
+
+/* Welcome Card */
+.answel-home-welcome {
+  padding: 0;
+}
+
+.answel-home-welcome-header {
+  padding: 20px 16px;
+  background: var(--answel-background-color);
+  color: var(--answel-text-on-background);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.answel-home-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: color-mix(in srgb, var(--answel-text-on-background) 18%, transparent);
+  padding: 4px;
+}
+
+.answel-home-greeting {
+  flex: 1;
+}
+
+.answel-home-welcome-text {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.answel-home-team-intro {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+/* Search Card */
+.answel-home-search {
+  background: var(--answel-bg-muted);
+}
+
+.answel-home-search-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--answel-bg-surface);
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+}
+
+.answel-home-search-input-wrapper svg {
+  width: 18px;
+  height: 18px;
+  color: var(--answel-text-muted);
+  flex-shrink: 0;
+}
+
+.answel-home-search-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--answel-text-color);
+  outline: none;
+}
+
+.answel-home-search-input::placeholder {
+  color: var(--answel-text-muted);
+}
+
+.answel-home-search-results {
+  margin-top: 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--answel-bg-surface);
+  border: 1px solid var(--answel-border-color);
+}
+
+.answel-home-search-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--answel-border-color);
+  cursor: pointer;
+  text-align: left;
+  color: var(--answel-text-color);
+  font-size: 14px;
+  transition: background 0.15s;
+}
+
+.answel-home-search-result:last-child {
+  border-bottom: none;
+}
+
+.answel-home-search-result:hover {
+  background: var(--answel-bg-hover);
+}
+
+.answel-home-search-result svg {
+  width: 16px;
+  height: 16px;
+  color: var(--answel-text-muted);
+  flex-shrink: 0;
+}
+
+.answel-home-search-result span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Conversations Card */
+.answel-home-conversations-list {
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.answel-home-conversation-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  background: var(--answel-bg-surface);
+  border: none;
+  border-bottom: 1px solid var(--answel-border-color);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.answel-home-conversation-item:last-child {
+  border-bottom: none;
+}
+
+.answel-home-conversation-item:hover {
+  background: var(--answel-bg-hover);
+}
+
+.answel-home-conversation-item-unread {
+  background: color-mix(in srgb, var(--answel-primary-color) 7%, var(--answel-bg-surface));
+}
+
+.answel-home-conversation-item-unread:hover {
+  background: color-mix(in srgb, var(--answel-primary-color) 10%, var(--answel-bg-hover));
+}
+
+.answel-home-conversation-preview {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.answel-home-conversation-text {
+  flex: 1;
+  font-size: 14px;
+  color: var(--answel-text-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answel-home-conversation-text-unread {
+  font-weight: 650;
+}
+
+.answel-home-unread-badge {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--answel-primary-color) 88%, white 6%) 0%,
+    color-mix(in srgb, var(--answel-primary-color) 84%, black 8%) 100%
+  );
+  color: var(--answel-text-on-primary);
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--answel-primary-color) 65%, white 35%);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--answel-primary-color) 22%, transparent);
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.answel-home-conversation-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--answel-text-muted);
+  flex-shrink: 0;
+}
+
+/* Start Conversation Card */
+.answel-home-start {
+  padding: 20px 16px;
+}
+
+.answel-home-start-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.answel-home-start-button:hover {
+  opacity: 0.9;
+}
+
+.answel-home-start-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Featured Articles Card */
+.answel-home-articles-list {
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.answel-home-article-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  background: var(--answel-bg-surface);
+  border: none;
+  border-bottom: 1px solid var(--answel-border-color);
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+  color: var(--answel-text-color);
+  transition: background 0.15s;
+}
+
+.answel-home-article-item:last-child {
+  border-bottom: none;
+}
+
+.answel-home-article-item:hover {
+  background: var(--answel-bg-hover);
+}
+
+.answel-home-article-item span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answel-home-article-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--answel-text-muted);
+  flex-shrink: 0;
+}
+
+/* Empty States */
+.answel-home-empty-text {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--answel-text-muted);
+  background: var(--answel-bg-muted);
+  border-radius: 8px;
+}
+
+/* Announcements Card */
+.answel-home-announcements {
+  background: var(--answel-bg-surface);
+}

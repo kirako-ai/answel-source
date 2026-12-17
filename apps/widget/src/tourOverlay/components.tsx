@@ -23,7 +23,7 @@ export function TourEmergencyCloseButton({ onDismiss }: EmergencyCloseButtonProp
         position: "fixed",
         top: 12,
         right: 12,
-        zIndex: 1000003,
+        zIndex: "var(--answel-z-float)",
         pointerEvents: "auto",
         border: "none",
         borderRadius: 999,
@@ -63,7 +63,7 @@ export function TourRecoveryModal({
   return (
     <div
       className="answel-tour-modal"
-      style={{ maxWidth: 460, zIndex: 1000002 }}
+      style={{ maxWidth: 460, zIndex: "var(--answel-z-raised)" }}
       data-testid="tour-recovery-hint"
     >
       <h3 className="answel-tour-title">{t("tour.pausedTitle")}</h3>
@@ -129,7 +129,7 @@ export function TourRouteHintModal({
   return (
     <div
       className="answel-tour-modal"
-      style={{ maxWidth: 420, zIndex: 1000001 }}
+      style={{ maxWidth: 420, zIndex: "var(--answel-z-raised)" }}
       data-testid="tour-route-hint"
     >
       <div className="answel-tour-body">

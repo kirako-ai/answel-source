@@ -274,7 +274,6 @@ export function TooltipOverlay({ tooltips }: TooltipOverlayProps) {
               position: "fixed",
               top: rect.top + rect.height / 2 - 8,
               left: rect.right + 4,
-              zIndex: 9999990,
             }}
             onClick={() => handleBeaconClick(tooltip)}
             aria-label={t("tooltip.show", { name: tooltip.name })}
@@ -292,7 +291,6 @@ export function TooltipOverlay({ tooltips }: TooltipOverlayProps) {
             position: "fixed",
             top: position.top,
             left: position.left,
-            zIndex: 9999991,
           }}
         >
           <div className="answel-tooltip-content">{tooltip.content}</div>

@@ -12,9 +12,13 @@ interface SurveyContainerProps {
 export function SmallFormatContainer({ children, onDismiss, showDismiss }: SurveyContainerProps) {
   const t = useT();
   return (
-    <div className="oc-survey-small">
+    <div className="answel-survey-small">
       {showDismiss && (
-        <button className="oc-survey-dismiss" onClick={onDismiss} aria-label={t("common.dismiss")}>
+        <button
+          className="answel-survey-dismiss"
+          onClick={onDismiss}
+          aria-label={t("common.dismiss")}
+        >
           ×
         </button>
       )}
@@ -26,12 +30,12 @@ export function SmallFormatContainer({ children, onDismiss, showDismiss }: Surve
 export function LargeFormatContainer({ children, onDismiss, showDismiss }: SurveyContainerProps) {
   const t = useT();
   return (
-    <div className="oc-survey-overlay">
-      <div className="oc-survey-backdrop" onClick={showDismiss ? onDismiss : undefined} />
-      <div className="oc-survey-large">
+    <div className="answel-survey-overlay">
+      <div className="answel-survey-backdrop" onClick={showDismiss ? onDismiss : undefined} />
+      <div className="answel-survey-large">
         {showDismiss && (
           <button
-            className="oc-survey-dismiss"
+            className="answel-survey-dismiss"
             onClick={onDismiss}
             aria-label={t("common.dismiss")}
           >
@@ -146,16 +150,16 @@ function NPSQuestion({
       }
     : undefined;
   return (
-    <div className="oc-survey-nps">
-      <div className="oc-survey-nps-labels">
+    <div className="answel-survey-nps">
+      <div className="answel-survey-nps-labels">
         <span>{t("survey.notLikely")}</span>
         <span>{t("survey.veryLikely")}</span>
       </div>
-      <div className="oc-survey-nps-scale">
+      <div className="answel-survey-nps-scale">
         {Array.from({ length: 11 }, (_, i) => (
           <button
             key={i}
-            className={`oc-survey-nps-button ${value === i ? "oc-survey-nps-button-selected" : ""}`}
+            className={`answel-survey-nps-button ${value === i ? "answel-survey-nps-button-selected" : ""}`}
             onClick={() => onChange(i)}
             style={value === i ? selectedStyle : undefined}
           >
@@ -190,16 +194,16 @@ function NumericScaleQuestion({
     : undefined;
 
   return (
-    <div className="oc-survey-numeric">
-      <div className="oc-survey-numeric-labels">
+    <div className="answel-survey-numeric">
+      <div className="answel-survey-numeric-labels">
         <span>{options?.startLabel || start}</span>
         <span>{options?.endLabel || end}</span>
       </div>
-      <div className="oc-survey-numeric-scale">
+      <div className="answel-survey-numeric-scale">
         {range.map((n) => (
           <button
             key={n}
-            className={`oc-survey-numeric-button ${value === n ? "oc-survey-numeric-button-selected" : ""}`}
+            className={`answel-survey-numeric-button ${value === n ? "answel-survey-numeric-button-selected" : ""}`}
             onClick={() => onChange(n)}
             style={value === n ? selectedStyle : undefined}
           >
@@ -226,16 +230,16 @@ function StarRatingQuestion({
   const starAccent = primaryColor || "var(--answel-primary-text)";
 
   return (
-    <div className="oc-survey-stars">
-      <div className="oc-survey-stars-labels">
+    <div className="answel-survey-stars">
+      <div className="answel-survey-stars-labels">
         <span>{options?.starLabels?.low || ""}</span>
         <span>{options?.starLabels?.high || ""}</span>
       </div>
-      <div className="oc-survey-stars-container">
+      <div className="answel-survey-stars-container">
         {[1, 2, 3, 4, 5].map((star) => (
           <button
             key={star}
-            className="oc-survey-star"
+            className="answel-survey-star"
             onClick={() => onChange(star)}
             onMouseEnter={() => setHovered(star)}
             onMouseLeave={() => setHovered(null)}
@@ -247,7 +251,7 @@ function StarRatingQuestion({
               }
               stroke={starAccent}
               strokeWidth="2"
-              className="oc-survey-star-icon"
+              className="answel-survey-star-icon"
             >
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
@@ -275,16 +279,16 @@ function EmojiRatingQuestion({
   const emojis = count === 3 ? emojis3 : emojis5;
 
   return (
-    <div className="oc-survey-emoji">
-      <div className="oc-survey-emoji-labels">
+    <div className="answel-survey-emoji">
+      <div className="answel-survey-emoji-labels">
         <span>{options?.emojiLabels?.low || ""}</span>
         <span>{options?.emojiLabels?.high || ""}</span>
       </div>
-      <div className="oc-survey-emoji-container">
+      <div className="answel-survey-emoji-container">
         {emojis.map((emoji, index) => (
           <button
             key={index}
-            className={`oc-survey-emoji-button ${value === index + 1 ? "oc-survey-emoji-button-selected" : ""}`}
+            className={`answel-survey-emoji-button ${value === index + 1 ? "answel-survey-emoji-button-selected" : ""}`}
             onClick={() => onChange(index + 1)}
             style={value === index + 1 && primaryColor ? { borderColor: primaryColor } : undefined}
           >
@@ -307,9 +311,9 @@ function DropdownQuestion({
 }) {
   const t = useT();
   return (
-    <div className="oc-survey-dropdown">
+    <div className="answel-survey-dropdown">
       <select
-        className="oc-survey-select"
+        className="answel-survey-select"
         value={value || ""}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -339,10 +343,10 @@ function TextQuestion({
 }) {
   const t = useT();
   return (
-    <div className="oc-survey-text">
+    <div className="answel-survey-text">
       {multiline ? (
         <textarea
-          className="oc-survey-textarea"
+          className="answel-survey-textarea"
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
           maxLength={maxLength}
@@ -352,14 +356,14 @@ function TextQuestion({
       ) : (
         <input
           type="text"
-          className="oc-survey-input"
+          className="answel-survey-input"
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
           maxLength={maxLength}
           placeholder={t("survey.answerPlaceholder")}
         />
       )}
-      <div className="oc-survey-text-count">
+      <div className="answel-survey-text-count">
         {(value || "").length}/{maxLength}
       </div>
     </div>
@@ -400,13 +404,13 @@ function MultipleChoiceQuestion({
   };
 
   return (
-    <div className="oc-survey-multiple-choice">
+    <div className="answel-survey-multiple-choice">
       {options?.choices?.map((choice) => {
         const isSelected = selectedValues.includes(choice);
         return (
           <button
             key={choice}
-            className={`oc-survey-choice ${isSelected ? "oc-survey-choice-selected" : ""}`}
+            className={`answel-survey-choice ${isSelected ? "answel-survey-choice-selected" : ""}`}
             onClick={() => handleSelect(choice)}
             style={
               isSelected && primaryColor
@@ -415,7 +419,7 @@ function MultipleChoiceQuestion({
             }
           >
             <span
-              className={`oc-survey-choice-indicator ${allowMultiple ? "oc-survey-choice-checkbox" : "oc-survey-choice-radio"}`}
+              className={`answel-survey-choice-indicator ${allowMultiple ? "answel-survey-choice-checkbox" : "answel-survey-choice-radio"}`}
               style={isSelected ? indicatorSelectedStyle : undefined}
             >
               {isSelected && (allowMultiple ? "✓" : "●")}

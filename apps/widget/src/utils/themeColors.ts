@@ -13,7 +13,9 @@ interface HslColor {
 export const WHITE_HEX = "#ffffff";
 export const DARK_TEXT_HEX = "#0a0a0a";
 
-// Reference surfaces from apps/widget/src/styles.css.
+// Copies of the widget's surface and text tokens in apps/widget/src/styles/tokens.css
+// (--answel-bg-surface, --answel-bg-muted and --answel-text-color, light and dark), which the
+// contrast computations need as values. test/themeColors.test.ts fails when they drift apart.
 // Muted surfaces are closer to mid-luminance than primary surfaces (#ffffff / #111827), so any
 // foreground achieving WCAG AA (>= 4.5:1) against the muted bubble surface also achieves AA
 // against the main widget surface.
@@ -22,8 +24,8 @@ export const WIDGET_LIGHT_MUTED_BG = "#f3f4f6";
 export const WIDGET_DARK_SURFACE_BG = "#111827";
 export const WIDGET_DARK_MUTED_BG = "#1f2937";
 
-const WIDGET_LIGHT_FALLBACK_TEXT = "#1f2937";
-const WIDGET_DARK_FALLBACK_TEXT = "#f9fafb";
+export const WIDGET_LIGHT_FALLBACK_TEXT = "#1f2937";
+export const WIDGET_DARK_FALLBACK_TEXT = "#f9fafb";
 const WCAG_AA_CONTRAST = 4.5;
 const SEARCH_CONTRAST_MARGIN = 0.1;
 

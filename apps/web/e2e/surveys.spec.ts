@@ -80,7 +80,7 @@ async function submitSurveyViaWidget(page: Page, workspaceId: string): Promise<v
   await widget.locator(".answel-launcher").first().click();
   await expect(widget.locator(".answel-chat").first()).toBeVisible({ timeout: 10000 });
 
-  const survey = page.locator(".oc-survey-small, .oc-survey-large").first();
+  const survey = page.locator(".answel-survey-small, .answel-survey-large").first();
   await expect(survey).toBeVisible({ timeout: 20000 });
   await survey.getByRole("button", { name: "9", exact: true }).click();
   await survey.getByRole("button", { name: /^submit$/i }).click();

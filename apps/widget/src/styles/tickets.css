@@ -1,0 +1,490 @@
+/* Tickets list */
+.answel-tickets-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.answel-tickets-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.answel-ticket-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  background: var(--answel-bg-elevated);
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 3px var(--answel-shadow-color);
+  transition: all 0.2s;
+}
+
+.answel-ticket-item:hover {
+  background: var(--answel-bg-hover);
+  border-color: var(--answel-primary-text);
+  box-shadow: 0 2px 8px var(--answel-shadow-color);
+}
+
+.answel-ticket-item:active {
+  transform: scale(0.98);
+}
+
+.answel-ticket-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--answel-bg-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--answel-primary-text);
+}
+
+.answel-ticket-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.answel-ticket-subject {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--answel-text-color);
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answel-ticket-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.answel-ticket-status {
+  font-size: 11px;
+  width: max-content;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 12px;
+  text-transform: capitalize;
+  background: var(--answel-bg-muted);
+  color: var(--answel-text-color);
+}
+
+.answel-ticket-status-submitted {
+  background: color-mix(in srgb, var(--answel-primary-color) 14%, var(--answel-bg-surface));
+  color: var(--answel-primary-text);
+}
+
+.answel-ticket-status-progress,
+.answel-ticket-status-in_progress {
+  background: color-mix(in srgb, #f59e0b 18%, var(--answel-bg-surface));
+  color: color-mix(in srgb, #f59e0b 35%, var(--answel-text-color));
+}
+
+.answel-ticket-status-waiting,
+.answel-ticket-status-waiting_on_customer {
+  background: color-mix(in srgb, #a16207 18%, var(--answel-bg-surface));
+  color: color-mix(in srgb, #a16207 35%, var(--answel-text-color));
+}
+
+.answel-ticket-status-resolved {
+  background: color-mix(in srgb, #10b981 18%, var(--answel-bg-surface));
+  color: color-mix(in srgb, #10b981 35%, var(--answel-text-color));
+}
+
+.answel-ticket-time {
+  font-size: 12px;
+  color: var(--answel-text-muted);
+}
+
+/* Ticket detail and form */
+.answel-ticket-detail {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.answel-ticket-detail-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.answel-ticket-detail-subject {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--answel-text-color);
+}
+
+.answel-ticket-description {
+  padding: 12px;
+  background: var(--answel-bg-muted);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--answel-text-color);
+  line-height: 1.5;
+}
+
+.answel-ticket-timeline {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.answel-ticket-comment {
+  padding: 12px;
+  border-radius: 12px;
+  max-width: 85%;
+}
+
+.answel-ticket-comment-visitor {
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  margin-left: auto;
+}
+
+.answel-ticket-comment-agent {
+  background: var(--answel-bg-muted);
+  color: var(--answel-text-color);
+}
+
+.answel-ticket-comment-author {
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  opacity: 0.8;
+}
+
+.answel-ticket-comment-content {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.answel-ticket-comment-time {
+  font-size: 10px;
+  opacity: 0.6;
+  margin-top: 4px;
+}
+
+.answel-ticket-reply {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--answel-border-color);
+}
+
+.answel-ticket-reply-actions {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.answel-ticket-error {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--answel-error-border);
+  background: var(--answel-error-bg);
+  color: var(--answel-error-text);
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.answel-ticket-reply-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--answel-border-color);
+  border-radius: 20px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  background: var(--answel-bg-muted);
+  color: var(--answel-text-color);
+}
+
+.answel-ticket-reply-input::placeholder {
+  color: var(--answel-text-muted);
+}
+
+.answel-ticket-reply-input:focus {
+  border-color: var(--answel-primary-text);
+  background: var(--answel-bg-surface);
+}
+
+.answel-ticket-reply-send {
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  border: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.answel-ticket-reply-send:hover {
+  opacity: 0.85;
+}
+
+.answel-ticket-reply-send:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.answel-ticket-resolution {
+  padding: 12px;
+  background: var(--answel-success-bg);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--answel-success-text);
+}
+
+.answel-ticket-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  color: var(--answel-text-muted);
+}
+
+.answel-ticket-create-btn-container {
+  padding: 12px;
+  border-top: 1px solid var(--answel-border-color);
+}
+
+.answel-ticket-create-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.answel-ticket-create-btn:hover {
+  opacity: 0.85;
+}
+
+.answel-ticket-form {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.answel-ticket-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.answel-ticket-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--answel-border-color);
+  background: var(--answel-bg-muted);
+  color: var(--answel-text-color);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.answel-ticket-attach-btn:hover {
+  border-color: var(--answel-primary-text);
+  background: var(--answel-bg-surface);
+}
+
+.answel-ticket-attach-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.answel-error-feedback {
+  border-radius: 8px;
+  border: 1px solid var(--answel-error-border);
+  background: var(--answel-error-bg);
+  padding: 10px 12px;
+}
+
+.answel-error-feedback-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--answel-error-text);
+}
+
+.answel-error-feedback-next-action {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--answel-error-text);
+}
+
+.answel-ticket-form-description {
+  font-size: 14px;
+  color: var(--answel-text-muted);
+  margin: 0;
+}
+
+.answel-ticket-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.answel-ticket-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.answel-ticket-form-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--answel-text-color);
+}
+
+.answel-required {
+  color: var(--answel-error-text);
+  margin-left: 2px;
+}
+
+.answel-ticket-form-input {
+  padding: 10px 12px;
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  transition: border-color 0.2s;
+  background: var(--answel-bg-muted);
+  color: var(--answel-text-color);
+}
+
+.answel-ticket-form-input:focus {
+  outline: none;
+  border-color: var(--answel-primary-text);
+  background: var(--answel-bg-surface);
+}
+
+.answel-ticket-form-textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  resize: vertical;
+  min-height: 80px;
+  font-family: inherit;
+  transition: border-color 0.2s;
+  background: var(--answel-bg-muted);
+  color: var(--answel-text-color);
+}
+
+.answel-ticket-form-textarea:focus {
+  outline: none;
+  border-color: var(--answel-primary-text);
+  background: var(--answel-bg-surface);
+}
+
+.answel-ticket-form-select {
+  padding: 10px 12px;
+  border: 1px solid var(--answel-border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  background: var(--answel-bg-muted);
+  color: var(--answel-text-color);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.answel-ticket-form-select:focus {
+  outline: none;
+  border-color: var(--answel-primary-text);
+}
+
+.answel-ticket-form-multiselect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.answel-ticket-form-option {
+  padding: 6px 12px;
+  border: 1px solid var(--answel-border-color);
+  border-radius: 16px;
+  font-size: 13px;
+  background: var(--answel-bg-elevated);
+  color: var(--answel-text-color);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.answel-ticket-form-option:hover {
+  border-color: var(--answel-primary-text);
+}
+
+.answel-ticket-form-option.selected {
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  border-color: var(--answel-primary-color);
+}
+
+.answel-ticket-submit-btn {
+  padding: 12px;
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  margin-top: auto;
+}
+
+.answel-ticket-submit-btn:hover {
+  opacity: 0.85;
+}
+
+.answel-ticket-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

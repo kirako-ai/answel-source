@@ -178,7 +178,7 @@ test.describe("Widget E2E Tests - Large Format Survey", () => {
     // Wait for time-on-page trigger to fire
     const frame = getWidgetContainer(page);
     const modal = frame.locator(
-      ".oc-survey-overlay, .oc-survey-large, [data-testid='survey-modal']"
+      ".answel-survey-overlay, .answel-survey-large, [data-testid='survey-modal']"
     );
     // Large survey modal should appear after time delay (seeded with time_on_page trigger)
     await expect(modal.first()).toBeVisible({ timeout: 15000 });

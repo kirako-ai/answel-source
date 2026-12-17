@@ -282,7 +282,7 @@ export async function isSurveyVisible(page: Page): Promise<boolean> {
     await expect(
       frame
         .locator(
-          ".oc-survey-small, .oc-survey-overlay, .oc-survey-large, .oc-survey-question, .oc-survey-intro, .oc-survey-thank-you"
+          ".answel-survey-small, .answel-survey-overlay, .answel-survey-large, .answel-survey-question, .answel-survey-intro, .answel-survey-thank-you"
         )
         .first()
     ).toBeVisible({
@@ -303,7 +303,7 @@ export async function waitForSurveyVisible(page: Page, timeout = 10000): Promise
   await expect(
     frame
       .locator(
-        ".oc-survey-small, .oc-survey-overlay, .oc-survey-large, .oc-survey-question, .oc-survey-intro, .oc-survey-thank-you, .oc-survey-nps-button, .oc-survey-numeric-button"
+        ".answel-survey-small, .answel-survey-overlay, .answel-survey-large, .answel-survey-question, .answel-survey-intro, .answel-survey-thank-you, .answel-survey-nps-button, .answel-survey-numeric-button"
       )
       .first()
   ).toBeVisible({ timeout });
@@ -320,7 +320,7 @@ export async function submitNPSRating(page: Page, rating: number): Promise<void>
   // Click the rating button (0-10)
   await frame
     .locator(
-      `.oc-survey-nps-button:has-text('${rating}'), [data-testid='nps-${rating}'], button:has-text('${rating}')`
+      `.answel-survey-nps-button:has-text('${rating}'), [data-testid='nps-${rating}'], button:has-text('${rating}')`
     )
     .first()
     .click();
@@ -336,7 +336,7 @@ export async function submitSurvey(page: Page): Promise<void> {
   const frame = getWidgetContainer(page);
 
   await frame
-    .locator(".oc-survey-actions .oc-survey-button-primary, button:has-text('Submit')")
+    .locator(".answel-survey-actions .answel-survey-button-primary, button:has-text('Submit')")
     .first()
     .click();
 
@@ -350,12 +350,12 @@ export async function dismissSurvey(page: Page): Promise<void> {
   const frame = getWidgetContainer(page);
 
   await frame
-    .locator(".oc-survey-dismiss, [data-testid='survey-dismiss'], .survey-dismiss")
+    .locator(".answel-survey-dismiss, [data-testid='survey-dismiss'], .survey-dismiss")
     .first()
     .click();
 
   await expect(
-    frame.locator(".oc-survey-small, .oc-survey-overlay, .oc-survey-large").first()
+    frame.locator(".answel-survey-small, .answel-survey-overlay, .answel-survey-large").first()
   ).not.toBeVisible({ timeout: 5000 });
 }
 

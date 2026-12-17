@@ -381,7 +381,7 @@ Convex provides real-time reactivity via subscriptions. Components subscribe to 
 3. **Dual auth paths**: Agent endpoints use session auth + RBAC. Visitor endpoints use session/ownership verification.
 4. **Internal mutations for system actions**: Bot messages, scheduled campaigns, and AI responses use `internalMutation` to bypass external auth checks.
 5. **Index-based lookups**: All high-traffic queries use Convex indexes to avoid table scans (e.g., `by_workspace`, `by_email`, `by_session`).
-6. **Widget as separate Vite app**: The widget is built independently to keep bundle size small (<50KB gzipped) and embeddable on any website.
+6. **Widget as separate Vite app**: The widget is built independently to keep the bundle embeddable on any website; its gzipped size is held under a budget by `build:check-size` in `pnpm ci:check`.
 7. **SDK-core shared logic**: Common business logic (API client, event tracking) shared between React Native, iOS, and Android SDKs via `packages/sdk-core`.
 8. **Signed visitor sessions**: All visitor-facing endpoints require a cryptographic session token (`wst_…`) validated via `resolveVisitorFromSession()`. Raw visitor IDs are never trusted alone.
 9. **Readable visitor IDs are deterministically generated and persisted**: The backend stores `visitors.readableId` at creation time using deterministic formatting from canonical `visitorId`, and web UI uses this value when available (falling back to deterministic client derivation for legacy records). This enables direct admin/debug lookup in data tools while keeping labels consistent across surfaces. Because output depends on ordered word lists, treat those lists as append-only unless remapping historical labels is intentional.

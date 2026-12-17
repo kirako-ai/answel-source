@@ -18,7 +18,6 @@ const generateDemoHtml = (env: Record<string, string>) => ({
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>answel Widget Demo</title>
-  <link rel="stylesheet" href="/style.css">
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 40px; background: #f5f5f5; }
     .container { max-width: 800px; margin: 0 auto; }

@@ -182,13 +182,13 @@ export function SurveyOverlay({
   if (showThankYou && survey.thankYouStep) {
     return survey.format === "small" ? (
       <SmallFormatContainer onDismiss={onComplete} showDismiss={false}>
-        <div className="oc-survey-thank-you">
-          <h3 className="oc-survey-title">{survey.thankYouStep.title}</h3>
+        <div className="answel-survey-thank-you">
+          <h3 className="answel-survey-title">{survey.thankYouStep.title}</h3>
           {survey.thankYouStep.description && (
-            <p className="oc-survey-description">{survey.thankYouStep.description}</p>
+            <p className="answel-survey-description">{survey.thankYouStep.description}</p>
           )}
           <button
-            className="oc-survey-button oc-survey-button-primary"
+            className="answel-survey-button answel-survey-button-primary"
             onClick={onComplete}
             style={primaryButtonStyle}
           >
@@ -198,13 +198,13 @@ export function SurveyOverlay({
       </SmallFormatContainer>
     ) : (
       <LargeFormatContainer onDismiss={onComplete} showDismiss={false}>
-        <div className="oc-survey-thank-you">
-          <h3 className="oc-survey-title">{survey.thankYouStep.title}</h3>
+        <div className="answel-survey-thank-you">
+          <h3 className="answel-survey-title">{survey.thankYouStep.title}</h3>
           {survey.thankYouStep.description && (
-            <p className="oc-survey-description">{survey.thankYouStep.description}</p>
+            <p className="answel-survey-description">{survey.thankYouStep.description}</p>
           )}
           <button
-            className="oc-survey-button oc-survey-button-primary"
+            className="answel-survey-button answel-survey-button-primary"
             onClick={onComplete}
             style={primaryButtonStyle}
           >
@@ -218,9 +218,9 @@ export function SurveyOverlay({
   const content = (
     <>
       {survey.showProgressBar && survey.format === "large" && isQuestionStep && (
-        <div className="oc-survey-progress">
+        <div className="answel-survey-progress">
           <div
-            className="oc-survey-progress-bar"
+            className="answel-survey-progress-bar"
             style={{
               width: `${((currentStep + 1) / totalSteps) * 100}%`,
               ...(primaryColor ? { backgroundColor: primaryColor } : {}),
@@ -230,13 +230,13 @@ export function SurveyOverlay({
       )}
 
       {isIntroStep && survey.introStep && (
-        <div className="oc-survey-intro">
-          <h3 className="oc-survey-title">{survey.introStep.title}</h3>
+        <div className="answel-survey-intro">
+          <h3 className="answel-survey-title">{survey.introStep.title}</h3>
           {survey.introStep.description && (
-            <p className="oc-survey-description">{survey.introStep.description}</p>
+            <p className="answel-survey-description">{survey.introStep.description}</p>
           )}
           <button
-            className="oc-survey-button oc-survey-button-primary"
+            className="answel-survey-button answel-survey-button-primary"
             onClick={handleNext}
             style={primaryButtonStyle}
           >
@@ -246,18 +246,18 @@ export function SurveyOverlay({
       )}
 
       {isQuestionStep && currentQuestion && (
-        <div className="oc-survey-question">
-          <div className="oc-survey-question-header">
-            <h3 className="oc-survey-question-title">
+        <div className="answel-survey-question">
+          <div className="answel-survey-question-header">
+            <h3 className="answel-survey-question-title">
               {currentQuestion.title}
-              {currentQuestion.required && <span className="oc-survey-required">*</span>}
+              {currentQuestion.required && <span className="answel-survey-required">*</span>}
             </h3>
             {currentQuestion.description && (
-              <p className="oc-survey-question-description">{currentQuestion.description}</p>
+              <p className="answel-survey-question-description">{currentQuestion.description}</p>
             )}
           </div>
 
-          <div className="oc-survey-question-content">
+          <div className="answel-survey-question-content">
             <SurveyQuestionRenderer
               question={currentQuestion}
               value={answers[currentQuestion.id]}
@@ -266,14 +266,17 @@ export function SurveyOverlay({
             />
           </div>
 
-          <div className="oc-survey-actions">
+          <div className="answel-survey-actions">
             {currentStep > 0 && (
-              <button className="oc-survey-button oc-survey-button-secondary" onClick={handleBack}>
+              <button
+                className="answel-survey-button answel-survey-button-secondary"
+                onClick={handleBack}
+              >
                 {t("survey.back")}
               </button>
             )}
             <button
-              className="oc-survey-button oc-survey-button-primary"
+              className="answel-survey-button answel-survey-button-primary"
               onClick={handleNext}
               disabled={!canProceed || isSubmitting}
               style={canProceed ? primaryButtonStyle : undefined}

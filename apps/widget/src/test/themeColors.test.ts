@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  WIDGET_DARK_FALLBACK_TEXT,
   WIDGET_DARK_MUTED_BG,
   WIDGET_DARK_SURFACE_BG,
+  WIDGET_LIGHT_FALLBACK_TEXT,
   WIDGET_LIGHT_MUTED_BG,
   WIDGET_LIGHT_SURFACE_BG,
   accessibleAccentOnBackground,
@@ -13,6 +15,39 @@ import {
   contrastRatioHex,
   readableTextOnColor,
 } from "../utils/themeColors";
+
+const STYLES_DIR = resolve(__dirname, "..");
+
+/** The widget stylesheet as main.tsx injects it: styles.css with its @import lines inlined. */
+function readWidgetStyles(): string {
+  const index = readFileSync(resolve(STYLES_DIR, "styles.css"), "utf8");
+  return index.replace(/@import "([^"]+)";/g, (_, path: string) =>
+    readFileSync(resolve(STYLES_DIR, path), "utf8")
+  );
+}
+
+/** Custom properties declared on `selector`, in source order (later declarations win). */
+function declaredProperties(css: string, selector: string): Map<string, string> {
+  const properties = new Map<string, string>();
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const blocks = css.matchAll(new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`, "g"));
+  for (const [, body] of blocks) {
+    for (const [, name, value] of body.matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
+      properties.set(name, value.trim());
+    }
+  }
+  return properties;
+}
+
+/** Resolves `var(--x)` aliases the way CSS does: against the properties of the same element. */
+function resolveAliases(properties: Map<string, string>): Map<string, string> {
+  const resolveName = (name: string): string | undefined => {
+    const value = properties.get(name);
+    const alias = value?.match(/^var\((--[\w-]+)\)$/);
+    return alias ? resolveName(alias[1]) : value;
+  };
+  return new Map([...properties.keys()].map((name) => [name, resolveName(name) ?? ""]));
+}
 
 const PALETTE_CASES = [
   { name: "dark navy", primary: "#0f172a" },
@@ -117,12 +152,29 @@ describe("widget theme color derivation", () => {
     expect(computePrimaryHoverFill("#5ce1e6")).not.toBe("#5ce1e6");
   });
 
+  it("keeps the contrast reference surfaces in sync with the widget's tokens", () => {
+    const css = readWidgetStyles();
+    // :root becomes :host; .answel-theme-dark sits below it and inherits what it doesn't set
+    const light = resolveAliases(declaredProperties(css, ":root"));
+    const dark = resolveAliases(
+      new Map([...light, ...declaredProperties(css, ".answel-theme-dark")])
+    );
+    expect(light.get("--answel-bg-surface")).toBe(WIDGET_LIGHT_SURFACE_BG);
+    expect(light.get("--answel-bg-muted")).toBe(WIDGET_LIGHT_MUTED_BG);
+    expect(light.get("--answel-text-color")).toBe(WIDGET_LIGHT_FALLBACK_TEXT);
+    expect(dark.get("--answel-bg-surface")).toBe(WIDGET_DARK_SURFACE_BG);
+    expect(dark.get("--answel-bg-muted")).toBe(WIDGET_DARK_MUTED_BG);
+    expect(dark.get("--answel-text-color")).toBe(WIDGET_DARK_FALLBACK_TEXT);
+  });
+
   it("removes hard-coded violet AI badge and browser-blue link colors from widget styles", () => {
-    const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+    const css = readWidgetStyles();
+    expect(css).toContain(".answel-widget {");
     expect(css).not.toContain("#8b5cf6");
     expect(css).not.toContain("#6366f1");
     expect(css).not.toContain("#2563eb");
     expect(css).not.toContain("#1d4ed8");
     expect(css).not.toContain("rgba(121, 44, 212");
+    expect(css).not.toContain("#6522b8");
   });
 });

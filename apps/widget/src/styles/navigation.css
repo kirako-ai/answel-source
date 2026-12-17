@@ -1,0 +1,113 @@
+/* Bottom Navigation Bar */
+/* Link to the source code (AGPL-3.0, section 13) */
+.answel-source-link {
+  display: block;
+  padding: 2px 8px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--answel-text-muted);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.answel-source-link:hover {
+  text-decoration: underline;
+  color: var(--answel-text-color);
+}
+
+.answel-source-link:focus-visible {
+  text-decoration: underline;
+  color: var(--answel-text-color);
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.answel-bottom-nav {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 8px 4px;
+  background: var(--answel-bg-elevated);
+  border-top: 1px solid var(--answel-border-color);
+  flex-shrink: 0;
+}
+
+.answel-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-radius: 10px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+  color: var(--answel-text-muted);
+  position: relative;
+  min-width: 56px;
+}
+
+.answel-nav-item svg {
+  width: 20px;
+  height: 20px;
+}
+
+.answel-nav-item span:not(.answel-nav-badge) {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.answel-nav-item:hover {
+  background: var(--answel-bg-hover);
+  color: var(--answel-text-color);
+}
+
+.answel-nav-item-active {
+  color: var(--answel-primary-text);
+}
+
+.answel-nav-item-active:hover {
+  color: var(--answel-primary-text-hover);
+}
+
+.answel-nav-badge {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  background: var(--answel-primary-color);
+  color: var(--answel-text-on-primary);
+  font-size: 9px;
+  font-weight: 700;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border: 1.5px solid var(--answel-bg-surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--answel-primary-color) 20%, transparent);
+}
+
+.answel-nav-badge-alert {
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+  color: white;
+  box-shadow: 0 4px 10px rgba(225, 29, 72, 0.35);
+}
+
+/* Tab Content Area */
+.answel-tab-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.answel-tab-content > * {
+  flex: 1;
+}

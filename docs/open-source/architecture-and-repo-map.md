@@ -156,7 +156,7 @@ End Users / Visitors
 3. **Dual auth paths**: Agent endpoints use session auth + RBAC. Visitor endpoints use signed session tokens + ownership verification.
 4. **Internal mutations for system actions**: Bot messages, scheduled campaigns, and AI responses use `internalMutation` to bypass external auth.
 5. **Index-based lookups**: All high-traffic queries use Convex indexes to avoid table scans.
-6. **Widget as separate Vite app**: IIFE bundle keeps size small (<50KB gzipped) and embeddable on any website.
+6. **Widget as separate Vite app**: IIFE bundle embeddable on any website; its gzipped size is held under a budget by `build:check-size` in `pnpm ci:check`.
 7. **SDK-core shared logic**: Common business logic shared between React Native, iOS, and Android SDKs.
 8. **Signed visitor sessions**: All visitor-facing endpoints require a cryptographic session token (`wst_…`) validated via `resolveVisitorFromSession()`.
 

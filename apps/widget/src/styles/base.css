@@ -1,0 +1,70 @@
+/*
+ * Reset. The shadow root keeps the host page's rules out, but not inheritance: without this, the
+ * widget inherits the page's font, line-height, color, letter-spacing... Every inherited property
+ * goes back to what a page without styles gives, with the widget's font. Portals (#answel-portal:
+ * tours, tooltips, outbound messages, surveys) inherit it too, as siblings of the widget root.
+ * !important because a page rule matching the host element itself (div, *, #answel-widget) would
+ * otherwise win over :host. Inside the widget, any rule still overrides these by inheritance.
+ */
+:host {
+  font-family: var(--answel-font-sans) !important;
+  font-size: medium !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-weight: normal !important;
+  font-stretch: normal !important;
+  font-kerning: auto !important;
+  font-feature-settings: normal !important;
+  font-variation-settings: normal !important;
+  font-size-adjust: none !important;
+  line-height: normal !important;
+  color: initial !important;
+  color-scheme: normal !important;
+  letter-spacing: normal !important;
+  word-spacing: normal !important;
+  text-align: start !important;
+  text-indent: 0 !important;
+  text-transform: none !important;
+  text-shadow: none !important;
+  text-rendering: auto !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  hyphens: manual !important;
+  tab-size: 8 !important;
+  list-style: disc outside none !important;
+  quotes: auto !important;
+  cursor: auto !important;
+}
+
+/* Form controls take the widget's type instead of the browser's (zero specificity: any rule wins) */
+:where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+.answel-widget {
+  position: fixed;
+  bottom: var(--answel-launcher-bottom);
+  right: var(--answel-launcher-position-right);
+  left: var(--answel-launcher-position-left);
+  z-index: var(--answel-z-widget);
+  font-family: var(--answel-font-sans);
+}
+
+.answel-widget-article-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.16);
+  animation: answel-widget-backdrop-fade-in 0.22s ease-out;
+  pointer-events: none;
+}
+
+@keyframes answel-widget-backdrop-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
