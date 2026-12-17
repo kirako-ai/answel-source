@@ -55,7 +55,7 @@
 .answel-widget-article-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.16);
+  background: var(--answel-backdrop);
   animation: answel-widget-backdrop-fade-in 0.22s ease-out;
   pointer-events: none;
 }

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Maximize2, Minimize2 } from "../icons";
-import { Header, IconButton } from "./ui";
+import { Button, Header, IconButton } from "./ui";
 import { parseMarkdown } from "../utils/parseMarkdown";
 import { useT } from "../i18n";
 
@@ -71,30 +71,32 @@ export function ArticleDetail({
               <div className="answel-article-feedback">
                 <p>{vote === null ? t("article.helpfulQuestion") : t("article.feedbackThanks")}</p>
                 <div className="answel-article-feedback-buttons">
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     className="answel-article-feedback-button"
                     aria-pressed={vote === true}
                     onClick={() => onVote(true)}
                   >
                     {t("article.helpfulYes")}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
                     className="answel-article-feedback-button"
                     aria-pressed={vote === false}
                     onClick={() => onVote(false)}
                   >
                     {t("article.helpfulNo")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
             <div className="answel-article-actions">
               <p>{t("article.stillNeedHelp")}</p>
-              <button onClick={onStartConversation} className="answel-start-conv">
+              <Button className="answel-article-start-conv" onClick={onStartConversation}>
                 {t("conversations.start")}
-              </button>
+              </Button>
             </div>
           </>
         ) : isLoading ? (

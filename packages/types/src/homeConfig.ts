@@ -45,11 +45,14 @@ export interface NormalizedHomeConfig extends Omit<HomeConfig, "launchDirectlyTo
 }
 
 const HOME_TAB_ORDER: HomeTabId[] = ["home", "messages", "help", "tours", "tasks", "tickets"];
+// Order of the widget mockup (docs/design/widget-maquette-v1.html, screen 01): greeting, the one
+// main action, the recent conversation, then help search with popular articles under it.
 const DEFAULT_HOME_CARDS: ReadonlyArray<HomeCard> = [
   { id: "welcome-1", type: "welcome", visibleTo: "all" },
-  { id: "search-1", type: "search", visibleTo: "all" },
-  { id: "conversations-1", type: "conversations", visibleTo: "all" },
   { id: "startConversation-1", type: "startConversation", visibleTo: "all" },
+  { id: "conversations-1", type: "conversations", visibleTo: "all" },
+  { id: "search-1", type: "search", visibleTo: "all" },
+  { id: "featuredArticles-1", type: "featuredArticles", visibleTo: "all" },
 ];
 
 export const DEFAULT_HOME_TABS: ReadonlyArray<HomeTab> = [

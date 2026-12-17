@@ -31,6 +31,7 @@ export const fr: Messages = {
   "home.recentConversations": "Conversations récentes",
   "home.noRecentConversations": "Aucune conversation récente",
   "home.sendMessage": "Envoyez-nous un message",
+  "home.newConversation": "Nouvelle conversation",
   "home.popularArticles": "Articles populaires",
   "home.noArticles": "Aucun article disponible",
   "home.announcements": "Annonces",

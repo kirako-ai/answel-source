@@ -303,6 +303,15 @@ a.answel-row:hover {
   background: var(--answel-surface-2);
 }
 
+button.answel-row:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+button.answel-row:disabled:hover {
+  background: transparent;
+}
+
 button.answel-row:focus-visible,
 a.answel-row:focus-visible {
   outline: 2px solid var(--answel-primary-text);

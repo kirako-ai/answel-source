@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Plus, X } from "./icons";
-import { Launcher } from "./components/ui";
+import { Button, Launcher } from "./components/ui";
 import { Home as HomeComponent, useHomeConfig } from "./components/Home";
 import { ConversationList } from "./components/ConversationList";
 import { ConversationView } from "./components/ConversationView";
@@ -1337,6 +1337,8 @@ export function Widget({
         onTabChange={setActiveTab}
         normalizedUnreadCount={normalizedUnreadCount}
         availableTourCount={availableTourCount}
+        logo={{ url: messengerSettings.logo, name: workspaceValidation?.name }}
+        showTeammateAvatars={messengerSettings.showTeammateAvatars}
       >
         {resolvedActiveTab === "home" && homeConfig?.enabled && (
           <HomeComponent
@@ -1345,12 +1347,10 @@ export function Widget({
             sessionToken={sessionToken}
             isIdentified={isIdentifiedVisitor}
             settings={{
-              primaryColor: messengerSettings.primaryColor,
-              backgroundColor: messengerSettings.backgroundColor,
-              logo: messengerSettings.logo,
               welcomeMessage: messengerSettings.welcomeMessage,
               teamIntroduction: messengerSettings.teamIntroduction,
             }}
+            replyTime={automationSettings?.showReplyTimeEnabled ? officeHoursStatus : null}
             conversations={visitorConversations}
             onStartConversation={handleNewConversation}
             onSelectConversation={handleSelectConversation}
@@ -1397,10 +1397,14 @@ export function Widget({
           <div className="answel-tickets-view">
             <TicketsList tickets={visitorTickets} onSelectTicket={handleSelectTicket} />
             <div className="answel-ticket-create-btn-container">
-              <button className="answel-ticket-create-btn" onClick={openTicketCreate} type="button">
-                <Plus />
-                <span>{t("tickets.new")}</span>
-              </button>
+              <Button
+                block
+                className="answel-ticket-create-btn"
+                icon={<Plus size={16} />}
+                onClick={openTicketCreate}
+              >
+                {t("tickets.new")}
+              </Button>
             </div>
           </div>
         )}

@@ -35,6 +35,7 @@ export const en = {
   "home.recentConversations": "Recent Conversations",
   "home.noRecentConversations": "No recent conversations",
   "home.sendMessage": "Send us a message",
+  "home.newConversation": "New conversation",
   "home.popularArticles": "Popular Articles",
   "home.noArticles": "No articles available",
   "home.announcements": "Announcements",

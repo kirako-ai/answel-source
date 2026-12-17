@@ -24,7 +24,10 @@ function mockHomeConfig(homeConfig: NormalizedHomeConfig) {
       : undefined) as typeof useQuery);
 }
 
-function renderHome(onStartConversation = vi.fn()) {
+function renderHome(
+  onStartConversation = vi.fn(),
+  replyTime?: { isOpen: boolean; expectedReplyTimeMinutes?: number | null } | null
+) {
   render(
     <WidgetLanguageProvider language="en">
       <Home
@@ -32,13 +35,8 @@ function renderHome(onStartConversation = vi.fn()) {
         visitorId={null}
         sessionToken={null}
         isIdentified={false}
-        settings={{
-          primaryColor: "#000000",
-          backgroundColor: "#ffffff",
-          welcomeMessage: "Hi",
-          teamIntroduction: null,
-          logo: null,
-        }}
+        settings={{ welcomeMessage: "Hi", teamIntroduction: null }}
+        replyTime={replyTime}
         conversations={[]}
         onStartConversation={onStartConversation}
         onSelectConversation={vi.fn()}
@@ -59,7 +57,8 @@ describe("widget home default card", () => {
     mockHomeConfig({ ...getDefaultHomeConfig(), enabled: true, cards: [] });
     const onStartConversation = renderHome();
 
-    fireEvent.click(screen.getByRole("button", { name: /send us a message/i }));
+    expect(screen.getByText("Send us a message")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /new conversation/i }));
     expect(onStartConversation).toHaveBeenCalledTimes(1);
   });
 
@@ -71,6 +70,54 @@ describe("widget home default card", () => {
     });
     renderHome();
 
-    expect(screen.queryByRole("button", { name: /send us a message/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /new conversation/i })).toBeNull();
+  });
+
+  it("shows no announcements stub, and falls back to the send-message card", () => {
+    mockHomeConfig({
+      ...getDefaultHomeConfig(),
+      enabled: true,
+      cards: [{ id: "announcements-1", type: "announcements", visibleTo: "all" }],
+    });
+    renderHome();
+
+    expect(screen.queryByText("Announcements")).toBeNull();
+    expect(screen.queryByText("No announcements")).toBeNull();
+    expect(screen.getByRole("button", { name: /new conversation/i })).toBeInTheDocument();
+  });
+
+  it("says how fast the team replies, or that it is offline", () => {
+    mockHomeConfig({ ...getDefaultHomeConfig(), enabled: true, cards: [] });
+    renderHome(vi.fn(), { isOpen: true, expectedReplyTimeMinutes: 5 });
+    expect(screen.getByText("Typically replies in 5 minutes")).toBeInTheDocument();
+  });
+
+  it("says when the team is offline", () => {
+    mockHomeConfig({ ...getDefaultHomeConfig(), enabled: true, cards: [] });
+    renderHome(vi.fn(), { isOpen: false });
+    expect(screen.getByText("We're currently offline")).toBeInTheDocument();
+  });
+
+  it("uses no inline colors: the client's color comes from the CSS variables", () => {
+    mockHomeConfig(getDefaultHomeConfig());
+    const { container } = render(
+      <WidgetLanguageProvider language="en">
+        <Home
+          workspaceId={workspaceId}
+          visitorId={null}
+          sessionToken={null}
+          isIdentified={false}
+          settings={{ welcomeMessage: "Hi", teamIntroduction: "We reply fast" }}
+          conversations={[]}
+          onStartConversation={vi.fn()}
+          onSelectConversation={vi.fn()}
+          onSelectArticle={vi.fn()}
+          onSearch={vi.fn()}
+        />
+      </WidgetLanguageProvider>
+    );
+
+    expect(container.querySelector("[style]")).toBeNull();
+    expect(screen.getByText("We reply fast")).toBeInTheDocument();
   });
 });

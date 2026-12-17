@@ -6,12 +6,14 @@ import {
   type NormalizedHomeConfig,
   type PublicMessengerSettings,
 } from "@answel/types";
-import { Search, MessageCircle, ChevronRight, FileText, Bell, Send } from "../icons";
+import { Search, ArrowRight, FileText, MessageSquare } from "../icons";
 import { useWidgetQuery, widgetQueryRef } from "../lib/convex/hooks";
-import { useT, useWidgetLanguage } from "../i18n";
+import { useT, useTn, useWidgetLanguage } from "../i18n";
 import { useRecordArticleSearch } from "../hooks/convex/useArticleStatsConvex";
 import { getDisplayedMessageContent, getDisplayedWelcomeMessage } from "../utils/welcomeMessage";
-import { readableTextOnColor } from "../utils/themeColors";
+import { formatTime } from "../utils/format";
+import { formatExpectedReplyTime } from "../utils/officeHours";
+import { Button, Card, Row, TextField, classNames, type HeaderStatus } from "./ui";
 
 interface Conversation {
   _id: Id<"conversations">;
@@ -60,15 +62,19 @@ const DEFAULT_SEND_MESSAGE_CARD: HomeCard = {
   visibleTo: "all",
 };
 
+const RECENT_CONVERSATION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
 interface HomeProps {
   workspaceId: Id<"workspaces">;
   visitorId: Id<"visitors"> | null;
   sessionToken: string | null;
   isIdentified: boolean;
-  settings: Pick<
-    PublicMessengerSettings,
-    "primaryColor" | "backgroundColor" | "logo" | "welcomeMessage" | "teamIntroduction"
-  >;
+  settings: Pick<PublicMessengerSettings, "welcomeMessage" | "teamIntroduction">;
+  /**
+   * Office hours, when the customer shows the reply time: the "send us a message" card says how
+   * fast the team replies, or that it is offline.
+   */
+  replyTime?: { isOpen: boolean; expectedReplyTimeMinutes?: number | null } | null;
   conversations: Conversation[] | undefined;
   onStartConversation: () => void;
   onSelectConversation: (id: Id<"conversations">) => void;
@@ -82,6 +88,7 @@ export function Home({
   sessionToken,
   isIdentified,
   settings,
+  replyTime,
   conversations,
   onStartConversation,
   onSelectConversation,
@@ -89,6 +96,7 @@ export function Home({
   onSearch,
 }: HomeProps) {
   const t = useT();
+  const tn = useTn();
   const language = useWidgetLanguage();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -121,173 +129,172 @@ export function Home({
     }
   };
 
+  let replyStatus: HeaderStatus | null = null;
+  if (replyTime && !replyTime.isOpen) {
+    replyStatus = { text: t("officeHours.offline"), tone: "offline" };
+  } else if (replyTime?.expectedReplyTimeMinutes) {
+    replyStatus = { text: formatExpectedReplyTime(replyTime.expectedReplyTimeMinutes, tn) };
+  }
+
   const recentConversations = conversations
-    ?.filter((c) => {
-      const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000;
-      return (c.lastMessageAt || c.updatedAt) > threeDaysAgo;
-    })
+    ?.filter((c) => (c.lastMessageAt || c.updatedAt) > Date.now() - RECENT_CONVERSATION_WINDOW_MS)
     .slice(0, 3);
 
-  const renderCard = (card: HomeCard) => {
+  const renderArticleRow = (article: Article, className: string) => (
+    <Row
+      key={article._id}
+      className={className}
+      leading={<FileText className="answel-home-row-icon" size={16} />}
+      title={article.title}
+      chevron
+      onClick={() => onSelectArticle(article._id)}
+    />
+  );
+
+  const renderFeaturedRows = () =>
+    featuredArticles && featuredArticles.length > 0 ? (
+      featuredArticles
+        .slice(0, 5)
+        .map((article) => renderArticleRow(article, "answel-home-article-item"))
+    ) : (
+      <p className="answel-home-empty-text">{t("home.noArticles")}</p>
+    );
+
+  // The search field, with the popular articles under it when that card comes right after
+  const renderSearchCard = (card: HomeCard, withFeatured: boolean) => {
+    const isSearching = searchQuery.length >= 2;
+    return (
+      <Card key={card.id} className="answel-home-search">
+        <div className="answel-home-search-field">
+          <TextField
+            icon={<Search size={16} />}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            placeholder={t("search.placeholder")}
+            aria-label={t("search.placeholder")}
+            className="answel-home-search-input"
+          />
+        </div>
+        {isSearching && searchResults && searchResults.length > 0
+          ? searchResults
+              .slice(0, 5)
+              .map((article) => renderArticleRow(article, "answel-home-search-result"))
+          : !isSearching &&
+            withFeatured &&
+            featuredArticles &&
+            featuredArticles.length > 0 &&
+            renderFeaturedRows()}
+      </Card>
+    );
+  };
+
+  const renderCard = (card: HomeCard, index: number, cards: HomeCard[]) => {
     switch (card.type) {
       case "welcome":
         return (
-          <div key={card.id} className="answel-home-card answel-home-welcome">
-            <div
-              className="answel-home-welcome-header"
-              style={{
-                backgroundColor: settings.backgroundColor,
-                color: readableTextOnColor(settings.backgroundColor),
-              }}
-            >
-              {settings.logo && <img src={settings.logo} alt="" className="answel-home-logo" />}
-              <div className="answel-home-greeting">
-                <p className="answel-home-welcome-text">
-                  {getDisplayedWelcomeMessage(settings.welcomeMessage, t)}
-                </p>
-                {settings.teamIntroduction && (
-                  <p className="answel-home-team-intro">{settings.teamIntroduction}</p>
-                )}
-              </div>
-            </div>
-          </div>
+          <h2 key={card.id} className="answel-home-greeting">
+            <span className="answel-home-welcome-text">
+              {getDisplayedWelcomeMessage(settings.welcomeMessage, t)}
+            </span>
+            {settings.teamIntroduction && (
+              <span className="answel-home-team-intro">{settings.teamIntroduction}</span>
+            )}
+          </h2>
         );
 
       case "search":
-        return (
-          <div key={card.id} className="answel-home-card answel-home-search">
-            <div className="answel-home-search-input-wrapper">
-              <Search />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder={t("search.placeholder")}
-                className="answel-home-search-input"
-              />
-            </div>
-            {searchQuery.length >= 2 && searchResults && searchResults.length > 0 && (
-              <div className="answel-home-search-results">
-                {searchResults.slice(0, 5).map((article) => (
-                  <button
-                    key={article._id}
-                    onClick={() => onSelectArticle(article._id)}
-                    className="answel-home-search-result"
-                  >
-                    <FileText />
-                    <span>{article.title}</span>
-                    <ChevronRight />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        );
+        return renderSearchCard(card, cards[index + 1]?.type === "featuredArticles");
 
       case "conversations":
+        if (!recentConversations || recentConversations.length === 0) {
+          return null;
+        }
         return (
-          <div key={card.id} className="answel-home-card answel-home-conversations">
-            <h3 className="answel-home-card-title">
-              <MessageCircle />
-              {t("home.recentConversations")}
-            </h3>
-            {recentConversations && recentConversations.length > 0 ? (
-              <div className="answel-home-conversations-list">
-                {recentConversations.map((conv) => {
-                  const unreadCount = conv.unreadByVisitor ?? 0;
-                  const hasUnread = unreadCount > 0;
-
-                  return (
-                    <button
-                      key={conv._id}
-                      onClick={() => onSelectConversation(conv._id)}
-                      className={`answel-home-conversation-item ${hasUnread ? "answel-home-conversation-item-unread" : ""}`}
-                    >
-                      <div className="answel-home-conversation-preview">
-                        <span
-                          className={`answel-home-conversation-text ${hasUnread ? "answel-home-conversation-text-unread" : ""}`}
-                        >
-                          {(conv.lastMessage && getDisplayedMessageContent(conv.lastMessage, t)) ||
-                            t("conversations.noMessagesYet")}
+          <section key={card.id} className="answel-home-section">
+            <h3 className="answel-label">{t("home.recentConversations")}</h3>
+            <Card className="answel-home-conversations">
+              {recentConversations.map((conv) => {
+                const unreadCount = conv.unreadByVisitor ?? 0;
+                const hasUnread = unreadCount > 0;
+                return (
+                  <Row
+                    key={conv._id}
+                    className={classNames(
+                      "answel-home-conversation-item",
+                      hasUnread && "answel-home-conversation-item-unread"
+                    )}
+                    leading={<MessageSquare className="answel-home-row-icon" size={16} />}
+                    title={
+                      (conv.lastMessage && getDisplayedMessageContent(conv.lastMessage, t)) ||
+                      t("conversations.noMessagesYet")
+                    }
+                    trailing={
+                      hasUnread ? (
+                        <span className="answel-home-unread-badge">
+                          {unreadCount > 99 ? "99+" : unreadCount}
                         </span>
-                        {hasUnread && (
-                          <span className="answel-home-unread-badge">
-                            {unreadCount > 99 ? "99+" : unreadCount}
-                          </span>
-                        )}
-                      </div>
-                      <ChevronRight />
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="answel-home-empty-text">{t("home.noRecentConversations")}</p>
-            )}
-          </div>
+                      ) : (
+                        <span className="answel-label">
+                          {formatTime(conv.lastMessageAt || conv.updatedAt, language)}
+                        </span>
+                      )
+                    }
+                    onClick={() => onSelectConversation(conv._id)}
+                  />
+                );
+              })}
+            </Card>
+          </section>
         );
 
       case "startConversation":
         return (
-          <div key={card.id} className="answel-home-card answel-home-start">
-            <button
-              onClick={onStartConversation}
+          <Card key={card.id} padded className="answel-home-start">
+            <p className="answel-home-start-title">{t("home.sendMessage")}</p>
+            {replyStatus && (
+              <p className="answel-home-reply-time">
+                <span
+                  className={classNames(
+                    "answel-status-dot",
+                    replyStatus.tone === "offline" && "answel-status-dot-offline"
+                  )}
+                  aria-hidden="true"
+                />
+                {replyStatus.text}
+              </p>
+            )}
+            <Button
+              block
               className="answel-home-start-button"
-              style={{
-                backgroundColor: settings.primaryColor,
-                color: readableTextOnColor(settings.primaryColor),
-              }}
+              trailingIcon={<ArrowRight size={16} />}
+              onClick={onStartConversation}
             >
-              <Send />
-              <span>{t("home.sendMessage")}</span>
-            </button>
-          </div>
+              {t("home.newConversation")}
+            </Button>
+          </Card>
         );
 
       case "featuredArticles":
+        // Already shown inside the search card right before it
+        if (cards[index - 1]?.type === "search") {
+          return null;
+        }
         return (
-          <div key={card.id} className="answel-home-card answel-home-articles">
-            <h3 className="answel-home-card-title">
-              <FileText />
-              {t("home.popularArticles")}
-            </h3>
-            {featuredArticles && featuredArticles.length > 0 ? (
-              <div className="answel-home-articles-list">
-                {featuredArticles.slice(0, 5).map((article) => (
-                  <button
-                    key={article._id}
-                    onClick={() => onSelectArticle(article._id)}
-                    className="answel-home-article-item"
-                  >
-                    <span>{article.title}</span>
-                    <ChevronRight />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="answel-home-empty-text">{t("home.noArticles")}</p>
-            )}
-          </div>
+          <section key={card.id} className="answel-home-section">
+            <h3 className="answel-label">{t("home.popularArticles")}</h3>
+            <Card className="answel-home-articles">{renderFeaturedRows()}</Card>
+          </section>
         );
 
-      case "announcements":
-        return (
-          <div key={card.id} className="answel-home-card answel-home-announcements">
-            <h3 className="answel-home-card-title">
-              <Bell />
-              {t("home.announcements")}
-            </h3>
-            <p className="answel-home-empty-text">{t("home.noAnnouncements")}</p>
-          </div>
-        );
-
+      // "announcements" has no content behind it yet: nothing to show
       default:
         return null;
     }
   };
 
-  const cards = homeConfig.cards.length > 0 ? homeConfig.cards : [DEFAULT_SEND_MESSAGE_CARD];
+  const visibleCards = homeConfig.cards.filter((card) => card.type !== "announcements");
+  const cards = visibleCards.length > 0 ? visibleCards : [DEFAULT_SEND_MESSAGE_CARD];
 
   return <div className="answel-home">{cards.map(renderCard)}</div>;
 }

@@ -129,3 +129,35 @@
 .answel-tab-content > * {
   flex: 1;
 }
+
+/* Empty state of a list tab (tickets, tasks, tours) */
+.answel-empty-list.answel-list-empty {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--answel-space-1);
+  height: 100%;
+  padding: var(--answel-space-8) var(--answel-space-6);
+  text-align: center;
+  color: var(--answel-muted);
+}
+
+.answel-empty-list.answel-list-empty .answel-tile {
+  margin-bottom: var(--answel-space-2);
+}
+
+.answel-empty-list.answel-list-empty h3 {
+  margin: 0;
+  font-size: var(--answel-font-size-base);
+  font-weight: 600;
+  color: var(--answel-text);
+}
+
+.answel-empty-list.answel-list-empty p {
+  margin: 0;
+  max-width: 260px;
+  font-size: var(--answel-font-size-sm);
+  line-height: var(--answel-line-height);
+}

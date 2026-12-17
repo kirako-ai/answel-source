@@ -5,8 +5,8 @@ import {
   type ErrorFeedbackMessage,
   type StagedSupportAttachment,
 } from "@answel/web-shared";
-import { Paperclip, X } from "../icons";
-import { Header } from "./ui";
+import { ChevronDown, Paperclip, X } from "../icons";
+import { Button, Header, TextField, Textarea } from "./ui";
 import { ErrorFeedbackBanner } from "./ErrorFeedbackBanner";
 import { formatAttachmentSize } from "../utils/visitorFeedback";
 import { useT, useWidgetLanguage, type Translate } from "../i18n";
@@ -105,103 +105,109 @@ export function TicketCreate({
           <p className="answel-ticket-form-description">{ticketForm.description}</p>
         )}
         <div className="answel-ticket-form-fields">
-          {formFields.map((field) => (
-            <div key={field.id} className="answel-ticket-form-field">
-              <label className="answel-ticket-form-label">
-                {field.label}
-                {field.required && <span className="answel-required">*</span>}
-              </label>
-              {field.type === "text" && (
-                <input
-                  type="text"
-                  value={(formData[field.id] as string) || ""}
-                  onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                  placeholder={field.placeholder}
-                  className="answel-ticket-form-input"
-                />
-              )}
-              {field.type === "textarea" && (
-                <textarea
-                  value={(formData[field.id] as string) || ""}
-                  onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                  placeholder={field.placeholder}
-                  className="answel-ticket-form-textarea"
-                  rows={4}
-                />
-              )}
-              {field.type === "select" && (
-                <select
-                  value={(formData[field.id] as string) || ""}
-                  onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                  className="answel-ticket-form-select"
+          {formFields.map((field) => {
+            const inputId = `answel-ticket-field-${field.id}`;
+            const textValue = (formData[field.id] as string | number | undefined) ?? "";
+            const setValue = (value: unknown) => setFormData({ ...formData, [field.id]: value });
+            return (
+              <div key={field.id} className="answel-ticket-form-field">
+                <label
+                  className="answel-ticket-form-label"
+                  htmlFor={field.type === "multi-select" ? undefined : inputId}
                 >
-                  <option value="">
-                    {field.placeholder || t("ticketCreate.selectPlaceholder")}
-                  </option>
-                  {field.options?.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {field.type === "multi-select" && (
-                <div className="answel-ticket-form-multiselect">
-                  {field.options?.map((opt) => {
-                    const selected = ((formData[field.id] as string[]) || []).includes(opt);
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        className={`answel-ticket-form-option ${selected ? "selected" : ""}`}
-                        onClick={() => {
-                          const current = (formData[field.id] as string[]) || [];
-                          const updated = selected
-                            ? current.filter((v) => v !== opt)
-                            : [...current, opt];
-                          setFormData({ ...formData, [field.id]: updated });
-                        }}
-                      >
-                        {opt}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              {field.type === "number" && (
-                <input
-                  type="number"
-                  value={(formData[field.id] as number) || ""}
-                  onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                  placeholder={field.placeholder}
-                  className="answel-ticket-form-input"
-                />
-              )}
-              {field.type === "date" && (
-                <input
-                  type="date"
-                  value={(formData[field.id] as string) || ""}
-                  onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
-                  className="answel-ticket-form-input"
-                />
-              )}
-            </div>
-          ))}
+                  {field.label}
+                  {field.required && (
+                    <span className="answel-required" aria-hidden="true">
+                      *
+                    </span>
+                  )}
+                </label>
+                {(field.type === "text" || field.type === "number" || field.type === "date") && (
+                  <TextField
+                    id={inputId}
+                    type={field.type}
+                    value={textValue}
+                    onChange={(e) => setValue(e.target.value)}
+                    placeholder={field.type === "date" ? undefined : field.placeholder}
+                    required={field.required}
+                    className="answel-ticket-form-input"
+                  />
+                )}
+                {field.type === "textarea" && (
+                  <Textarea
+                    id={inputId}
+                    value={(formData[field.id] as string) || ""}
+                    onChange={(e) => setValue(e.target.value)}
+                    placeholder={field.placeholder}
+                    required={field.required}
+                    className="answel-ticket-form-textarea"
+                    rows={4}
+                    maxRows={10}
+                  />
+                )}
+                {field.type === "select" && (
+                  <div className="answel-field answel-ticket-form-select-field">
+                    <select
+                      id={inputId}
+                      value={(formData[field.id] as string) || ""}
+                      onChange={(e) => setValue(e.target.value)}
+                      required={field.required}
+                      className="answel-ticket-form-select"
+                    >
+                      <option value="">
+                        {field.placeholder || t("ticketCreate.selectPlaceholder")}
+                      </option>
+                      {field.options?.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={16} />
+                  </div>
+                )}
+                {field.type === "multi-select" && (
+                  <div
+                    className="answel-ticket-form-multiselect"
+                    role="group"
+                    aria-label={field.label}
+                  >
+                    {field.options?.map((opt) => {
+                      const current = (formData[field.id] as string[]) || [];
+                      const selected = current.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          aria-pressed={selected}
+                          className={`answel-ticket-form-option ${selected ? "selected" : ""}`}
+                          onClick={() =>
+                            setValue(
+                              selected ? current.filter((v) => v !== opt) : [...current, opt]
+                            )
+                          }
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="answel-ticket-attachments">
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             className="answel-ticket-attach-btn"
+            icon={<Paperclip size={16} />}
             onClick={() => attachmentInputRef.current?.click()}
             disabled={isUploadingAttachments}
           >
-            <Paperclip />
-            <span>
-              {isUploadingAttachments
-                ? t("attachments.uploading")
-                : t("ticketCreate.addAttachments")}
-            </span>
-          </button>
+            {isUploadingAttachments ? t("attachments.uploading") : t("ticketCreate.addAttachments")}
+          </Button>
           {pendingAttachments.length > 0 && (
             <div className="answel-pending-attachments">
               {pendingAttachments.map((attachment) => (
@@ -225,13 +231,14 @@ export function TicketCreate({
             </div>
           )}
         </div>
-        <button
+        <Button
+          block
           onClick={handleSubmit}
           disabled={isSubmitting || isUploadingAttachments}
           className="answel-ticket-submit-btn"
         >
           {isSubmitting ? t("ticketCreate.submitting") : t("ticketCreate.submit")}
-        </button>
+        </Button>
       </div>
     </div>
   );

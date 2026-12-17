@@ -30,10 +30,10 @@ export function TasksList({
     eligibleChecklists.length === 0
   ) {
     return (
-      <div className="answel-empty-list">
-        <div className="answel-empty-icon">
-          <CheckSquare />
-        </div>
+      <div className="answel-empty-list answel-list-empty">
+        <span className="answel-tile">
+          <CheckSquare size={16} />
+        </span>
         <h3>{t("tasks.emptyTitle")}</h3>
         <p>{t("tasks.emptyBody")}</p>
       </div>

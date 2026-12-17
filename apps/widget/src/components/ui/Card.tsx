@@ -31,6 +31,8 @@ export interface RowProps {
   chevron?: boolean;
   /** Makes the row a button. */
   onClick?: () => void;
+  /** Disables the button row (an item not available here). */
+  disabled?: boolean;
   className?: string;
   "aria-label"?: string;
   "data-testid"?: string;
@@ -49,6 +51,7 @@ export function Row({
   trailing,
   chevron = false,
   onClick,
+  disabled,
   className,
   ...rest
 }: RowProps) {
@@ -76,6 +79,7 @@ export function Row({
         type="button"
         className={classNames("answel-row", className)}
         onClick={onClick}
+        disabled={disabled}
         {...rest}
       >
         {content}

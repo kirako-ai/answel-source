@@ -50,7 +50,7 @@ export async function openConversationComposer(page: import("@playwright/test").
     .first();
   if ((await messageInput.isVisible({ timeout: 2000 }).catch(() => false)) === false) {
     const startButton = frame
-      .getByRole("button", { name: /start a conversation|send us a message/i })
+      .getByRole("button", { name: /start a conversation|send us a message|new conversation/i })
       .first();
     await expect(startButton).toBeVisible({ timeout: 5000 });
     await startButton.click();

@@ -25,13 +25,7 @@ function renderHome(language: "en" | "fr" | "es" | "de") {
         visitorId={visitorId}
         sessionToken="wst_test"
         isIdentified={false}
-        settings={{
-          primaryColor: "#000000",
-          backgroundColor: "#ffffff",
-          welcomeMessage: "Hi",
-          teamIntroduction: null,
-          logo: null,
-        }}
+        settings={{ welcomeMessage: "Hi", teamIntroduction: null }}
         conversations={[]}
         onStartConversation={vi.fn()}
         onSelectConversation={vi.fn()}

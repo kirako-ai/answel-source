@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Id } from "@answel/convex/dataModel";
-import { Search, Book, ChevronLeft, ChevronRight } from "../icons";
+import { Search, Book, ChevronLeft, FileText } from "../icons";
+import { Card, Row, TextField } from "./ui";
 import { toPlainTextExcerpt } from "../utils/parseMarkdown";
 import { useT, useTn, type Translate } from "../i18n";
 
@@ -160,19 +161,16 @@ export function HelpCenter({
     }
   }, [groupedArticles, selectedCollectionKey]);
 
-  const renderArticleButton = (article: Article) => (
-    <button
+  const renderArticleRow = (article: Article) => (
+    <Row
       key={article._id}
       className="answel-article-item"
+      leading={<FileText className="answel-article-item-icon" size={16} />}
+      title={article.title}
+      description={getArticleExcerpt(article.content, t)}
+      chevron
       onClick={() => onSelectArticle(article._id)}
-      type="button"
-    >
-      <Book />
-      <div className="answel-article-item-content">
-        <span className="answel-article-title">{article.title}</span>
-        <span className="answel-article-excerpt">{getArticleExcerpt(article.content, t)}</span>
-      </div>
-    </button>
+    />
   );
 
   const getCollectionDescription = (group: ArticleGroup): string | undefined => {
@@ -185,30 +183,36 @@ export function HelpCenter({
     return collectionMap.get(group.collectionId)?.description;
   };
 
+  const renderEmpty = (title: string, body: string) => (
+    <div className="answel-article-empty">
+      <span className="answel-tile">
+        <Book size={16} />
+      </span>
+      <p>{title}</p>
+      <span>{body}</span>
+    </div>
+  );
+
   return (
     <div className="answel-article-search">
-      <div className="answel-search-input-container">
-        <Search />
-        <input
-          type="text"
-          className="answel-search-input"
-          placeholder={t("search.placeholder")}
-          value={articleSearchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-        />
-      </div>
+      <TextField
+        icon={<Search size={16} />}
+        fieldClassName="answel-search-input-container"
+        className="answel-search-input"
+        placeholder={t("search.placeholder")}
+        aria-label={t("search.placeholder")}
+        data-testid="help-search"
+        value={articleSearchQuery}
+        onChange={(e) => onSearchChange(e.target.value)}
+      />
       <div className="answel-article-results">
         {articleSearchQuery.length >= 2 ? (
           articleSearchResults === undefined ? (
             <div className="answel-article-loading">{t("help.searching")}</div>
           ) : articleSearchResults.length === 0 ? (
-            <div className="answel-article-empty">
-              <Book />
-              <p>{t("help.noResults")}</p>
-              <span>{t("help.noResultsHint")}</span>
-            </div>
+            renderEmpty(t("help.noResults"), t("help.noResultsHint"))
           ) : (
-            articleSearchResults.map((article) => renderArticleButton(article))
+            <Card>{articleSearchResults.map((article) => renderArticleRow(article))}</Card>
           )
         ) : selectedGroup ? (
           <>
@@ -217,47 +221,47 @@ export function HelpCenter({
               className="answel-collection-back"
               onClick={() => setSelectedCollectionKey(null)}
             >
-              <ChevronLeft />
+              <ChevronLeft size={16} />
               <span>{t("help.backToCollections")}</span>
             </button>
-            <div className="answel-article-section-title">{selectedGroup.label}</div>
-            {selectedGroup.articles.map((article) => renderArticleButton(article))}
+            <div className="answel-article-section-header">
+              <h3 className="answel-article-section-title">{selectedGroup.label}</h3>
+              {getCollectionDescription(selectedGroup) && (
+                <p className="answel-article-section-description">
+                  {getCollectionDescription(selectedGroup)}
+                </p>
+              )}
+            </div>
+            <Card>{selectedGroup.articles.map((article) => renderArticleRow(article))}</Card>
           </>
         ) : publishedArticles === undefined ? (
           <div className="answel-article-loading">{t("help.loadingArticles")}</div>
         ) : groupedArticles.length > 0 ? (
           <>
-            <div className="answel-collection-list-title">
+            <h3 className="answel-label answel-collection-list-title">
               {tn("help.collectionCount", groupedArticles.length)}
-            </div>
-            {groupedArticles.map((group) => (
-              <button
-                key={group.key}
-                type="button"
-                className="answel-collection-item"
-                onClick={() => setSelectedCollectionKey(group.key)}
-              >
-                <div className="answel-collection-item-content">
-                  <div className="answel-collection-item-title">{group.label}</div>
-                  {getCollectionDescription(group) ? (
-                    <div className="answel-collection-item-description">
-                      {getCollectionDescription(group)}
-                    </div>
-                  ) : null}
-                  <div className="answel-collection-item-meta">
-                    {tn("help.articleCount", group.articles.length)}
-                  </div>
-                </div>
-                <ChevronRight className="answel-collection-item-chevron" size={18} />
-              </button>
-            ))}
+            </h3>
+            <Card>
+              {groupedArticles.map((group) => (
+                <Row
+                  key={group.key}
+                  className="answel-collection-item"
+                  leading={
+                    <span className="answel-tile">
+                      <Book size={16} />
+                    </span>
+                  }
+                  title={group.label}
+                  description={tn("help.articleCount", group.articles.length)}
+                  descriptionAsLabel
+                  chevron
+                  onClick={() => setSelectedCollectionKey(group.key)}
+                />
+              ))}
+            </Card>
           </>
         ) : (
-          <div className="answel-article-empty">
-            <Book />
-            <p>{t("help.emptyTitle")}</p>
-            <span>{t("help.emptyBody")}</span>
-          </div>
+          renderEmpty(t("help.emptyTitle"), t("help.emptyBody"))
         )}
       </div>
     </div>

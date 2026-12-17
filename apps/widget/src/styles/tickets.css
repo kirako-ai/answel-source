@@ -1,267 +1,204 @@
-/* Tickets list */
+/*
+ * Tickets tab and screens (components/TicketsList.tsx, TicketCreate.tsx, TicketDetail.tsx).
+ * Rows in a bordered card, status as a badge, comments as bubbles like a conversation.
+ */
+
+/* Tickets tab: the list, then the "new ticket" button */
 .answel-tickets-view {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  background: var(--answel-bg);
 }
 
 .answel-tickets-list {
+  box-sizing: border-box;
   flex: 1;
   overflow-y: auto;
-  padding: 8px;
+  padding: var(--answel-space-4) var(--answel-space-3-5);
 }
 
-.answel-ticket-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  width: 100%;
-  padding: 12px;
-  background: var(--answel-bg-elevated);
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  cursor: pointer;
-  text-align: left;
-  margin-bottom: 8px;
-  box-shadow: 0 1px 3px var(--answel-shadow-color);
-  transition: all 0.2s;
+/* A long status ("waiting on your reply") wraps instead of hiding the subject */
+.answel-ticket-item .answel-ticket-status {
+  flex-shrink: 1;
+  max-width: 45%;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: end;
 }
 
-.answel-ticket-item:hover {
-  background: var(--answel-bg-hover);
-  border-color: var(--answel-primary-text);
-  box-shadow: 0 2px 8px var(--answel-shadow-color);
+.answel-ticket-create-btn-container {
+  padding: var(--answel-space-3) var(--answel-space-3-5);
+  border-top: 1px solid var(--answel-border);
 }
 
-.answel-ticket-item:active {
-  transform: scale(0.98);
-}
-
-.answel-ticket-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--answel-bg-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--answel-primary-text);
-}
-
-.answel-ticket-content {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.answel-ticket-subject {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--answel-text-color);
-  margin-bottom: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.answel-ticket-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.answel-ticket-status {
-  font-size: 11px;
-  width: max-content;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 12px;
-  text-transform: capitalize;
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-}
-
-.answel-ticket-status-submitted {
-  background: color-mix(in srgb, var(--answel-primary-color) 14%, var(--answel-bg-surface));
-  color: var(--answel-primary-text);
-}
-
-.answel-ticket-status-progress,
-.answel-ticket-status-in_progress {
-  background: color-mix(in srgb, #f59e0b 18%, var(--answel-bg-surface));
-  color: color-mix(in srgb, #f59e0b 35%, var(--answel-text-color));
-}
-
-.answel-ticket-status-waiting,
-.answel-ticket-status-waiting_on_customer {
-  background: color-mix(in srgb, #a16207 18%, var(--answel-bg-surface));
-  color: color-mix(in srgb, #a16207 35%, var(--answel-text-color));
-}
-
-.answel-ticket-status-resolved {
-  background: color-mix(in srgb, #10b981 18%, var(--answel-bg-surface));
-  color: color-mix(in srgb, #10b981 35%, var(--answel-text-color));
-}
-
-.answel-ticket-time {
-  font-size: 12px;
-  color: var(--answel-text-muted);
-}
-
-/* Ticket detail and form */
+/* Ticket detail */
 .answel-ticket-detail {
+  box-sizing: border-box;
   flex: 1;
-  overflow-y: auto;
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--answel-space-4);
+  min-height: 0;
+  padding: var(--answel-space-4) var(--answel-space-3-5);
+  overflow-y: auto;
+  background: var(--answel-bg);
+  color: var(--answel-text);
 }
 
 .answel-ticket-detail-header {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: flex-start;
+  gap: var(--answel-space-2);
 }
 
 .answel-ticket-detail-subject {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--answel-font-size-xl);
   font-weight: 600;
-  color: var(--answel-text-color);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .answel-ticket-description {
-  padding: 12px;
-  background: var(--answel-bg-muted);
-  border-radius: 8px;
-  font-size: 14px;
-  color: var(--answel-text-color);
-  line-height: 1.5;
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
-.answel-ticket-timeline {
-  flex: 1;
+.answel-ticket-attachments {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--answel-space-2);
+}
+
+.answel-ticket-attachments .answel-message-attachments {
+  margin-top: 0;
+}
+
+/* Comments: the visitor's on the right in the client's color, the team's on the left */
+.answel-ticket-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-2-5);
 }
 
 .answel-ticket-comment {
-  padding: 12px;
-  border-radius: 12px;
-  max-width: 85%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--answel-space-1);
+  max-width: 84%;
 }
 
 .answel-ticket-comment-visitor {
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  margin-left: auto;
+  align-self: flex-end;
+  align-items: flex-end;
 }
 
-.answel-ticket-comment-agent {
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
+.answel-ticket-comment-bubble {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 9px var(--answel-space-3);
+  border-radius: var(--answel-radius-panel);
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
-.answel-ticket-comment-author {
-  font-size: 11px;
-  font-weight: 600;
-  margin-bottom: 4px;
-  opacity: 0.8;
+.answel-ticket-comment-agent .answel-ticket-comment-bubble {
+  border: 1px solid var(--answel-border);
+  border-bottom-left-radius: 4px;
+  background: var(--answel-surface-2);
+  color: var(--answel-text);
 }
 
-.answel-ticket-comment-content {
-  font-size: 14px;
-  line-height: 1.4;
+.answel-ticket-comment-visitor .answel-ticket-comment-bubble {
+  border-bottom-right-radius: 4px;
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
 }
 
-.answel-ticket-comment-time {
-  font-size: 10px;
-  opacity: 0.6;
-  margin-top: 4px;
-}
-
-.answel-ticket-reply {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--answel-border-color);
-}
-
-.answel-ticket-reply-actions {
-  width: 100%;
-  display: flex;
-  justify-content: flex-start;
-}
-
-.answel-ticket-error {
-  width: 100%;
-  border-radius: 10px;
-  border: 1px solid var(--answel-error-border);
-  background: var(--answel-error-bg);
-  color: var(--answel-error-text);
-  padding: 10px 12px;
-  font-size: 12px;
-}
-
-.answel-ticket-reply-input {
-  flex: 1;
-  padding: 10px 14px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 20px;
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.2s;
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-}
-
-.answel-ticket-reply-input::placeholder {
-  color: var(--answel-text-muted);
-}
-
-.answel-ticket-reply-input:focus {
-  border-color: var(--answel-primary-text);
-  background: var(--answel-bg-surface);
-}
-
-.answel-ticket-reply-send {
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  border: none;
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.answel-ticket-reply-send:hover {
-  opacity: 0.85;
-}
-
-.answel-ticket-reply-send:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.answel-ticket-comment-bubble .answel-message-attachments:first-child {
+  margin-top: 0;
 }
 
 .answel-ticket-resolution {
-  padding: 12px;
-  background: var(--answel-success-bg);
-  border-radius: 8px;
-  font-size: 14px;
-  color: var(--answel-success-text);
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
+}
+
+.answel-ticket-resolution strong {
+  font-weight: 600;
+}
+
+/* Reply: bordered composer pinned under the timeline */
+.answel-ticket-reply {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-2);
+  padding: 0 var(--answel-space-3) var(--answel-space-3);
+  background: var(--answel-bg);
+  flex-shrink: 0;
+}
+
+.answel-ticket-composer {
+  box-sizing: border-box;
+  padding: var(--answel-space-2-5) var(--answel-space-2-5) var(--answel-space-2)
+    var(--answel-space-3);
+  border: 1px solid var(--answel-border-strong);
+  border-radius: 14px;
+  background: var(--answel-surface);
+}
+
+.answel-ticket-composer:focus-within {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 1px;
+}
+
+.answel-ticket-composer .answel-textarea {
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.answel-ticket-composer .answel-textarea:focus {
+  outline: none;
+}
+
+.answel-ticket-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--answel-space-2);
+}
+
+.answel-ticket-reply-send.answel-icon-btn {
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
+}
+
+.answel-ticket-reply-send.answel-icon-btn:hover:not(:disabled) {
+  background: var(--answel-primary-fill-hover);
+  color: var(--answel-text-on-primary-fill);
+}
+
+.answel-ticket-error {
+  box-sizing: border-box;
+  padding: var(--answel-space-2-5) var(--answel-space-3);
+  border: 1px solid color-mix(in srgb, var(--answel-danger) 35%, transparent);
+  border-radius: var(--answel-radius-input);
+  background: color-mix(in srgb, var(--answel-danger) 8%, transparent);
+  color: var(--answel-danger);
+  font-size: var(--answel-font-size-sm);
 }
 
 .answel-ticket-loading {
@@ -269,222 +206,159 @@
   align-items: center;
   justify-content: center;
   flex: 1;
-  color: var(--answel-text-muted);
+  color: var(--answel-muted);
+  font-size: var(--answel-font-size-md);
 }
 
-.answel-ticket-create-btn-container {
-  padding: 12px;
-  border-top: 1px solid var(--answel-border-color);
-}
-
-.answel-ticket-create-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 12px;
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.answel-ticket-create-btn:hover {
-  opacity: 0.85;
-}
-
+/* New ticket form */
 .answel-ticket-form {
+  box-sizing: border-box;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--answel-space-4);
+  min-height: 0;
+  padding: var(--answel-space-4) var(--answel-space-3-5);
   overflow-y: auto;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.answel-ticket-attachments {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.answel-ticket-attach-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  align-self: flex-start;
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--answel-border-color);
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.answel-ticket-attach-btn:hover {
-  border-color: var(--answel-primary-text);
-  background: var(--answel-bg-surface);
-}
-
-.answel-ticket-attach-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.answel-error-feedback {
-  border-radius: 8px;
-  border: 1px solid var(--answel-error-border);
-  background: var(--answel-error-bg);
-  padding: 10px 12px;
-}
-
-.answel-error-feedback-message {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--answel-error-text);
-}
-
-.answel-error-feedback-next-action {
-  margin: 6px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--answel-error-text);
+  background: var(--answel-bg);
+  color: var(--answel-text);
 }
 
 .answel-ticket-form-description {
-  font-size: 14px;
-  color: var(--answel-text-muted);
   margin: 0;
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
+  color: var(--answel-muted);
 }
 
 .answel-ticket-form-fields {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--answel-space-3-5);
 }
 
 .answel-ticket-form-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--answel-space-1-5);
 }
 
 .answel-ticket-form-label {
-  font-size: 14px;
+  font-size: var(--answel-font-size-sm);
   font-weight: 500;
-  color: var(--answel-text-color);
+  color: var(--answel-text);
 }
 
 .answel-required {
-  color: var(--answel-error-text);
   margin-left: 2px;
-}
-
-.answel-ticket-form-input {
-  padding: 10px 12px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  font-size: 14px;
-  transition: border-color 0.2s;
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-}
-
-.answel-ticket-form-input:focus {
-  outline: none;
-  border-color: var(--answel-primary-text);
-  background: var(--answel-bg-surface);
+  color: var(--answel-danger);
 }
 
 .answel-ticket-form-textarea {
-  padding: 10px 12px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  font-size: 14px;
-  resize: vertical;
-  min-height: 80px;
-  font-family: inherit;
-  transition: border-color 0.2s;
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
+  min-height: 96px;
 }
 
-.answel-ticket-form-textarea:focus {
-  outline: none;
-  border-color: var(--answel-primary-text);
-  background: var(--answel-bg-surface);
+/* Select: the field look, native list */
+.answel-ticket-form-select-field {
+  position: relative;
+  padding: 0;
+}
+
+.answel-ticket-form-select-field > svg {
+  position: absolute;
+  right: var(--answel-space-3);
+  pointer-events: none;
 }
 
 .answel-ticket-form-select {
-  padding: 10px 12px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 8px;
-  font-size: 14px;
-  background: var(--answel-bg-muted);
-  color: var(--answel-text-color);
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.answel-ticket-form-select:focus {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  padding: 0 var(--answel-space-8) 0 var(--answel-space-3);
+  margin: 0;
+  border: 0;
+  border-radius: var(--answel-radius-input);
   outline: none;
-  border-color: var(--answel-primary-text);
+  background: transparent;
+  color: var(--answel-text);
+  font-family: inherit;
+  font-size: var(--answel-font-size-md);
+  appearance: none;
+  cursor: pointer;
 }
 
 .answel-ticket-form-multiselect {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--answel-space-1-5);
 }
 
 .answel-ticket-form-option {
-  padding: 6px 12px;
-  border: 1px solid var(--answel-border-color);
-  border-radius: 16px;
-  font-size: 13px;
-  background: var(--answel-bg-elevated);
-  color: var(--answel-text-color);
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 var(--answel-space-3);
+  margin: 0;
+  border: 1px solid var(--answel-border-strong);
+  border-radius: var(--answel-radius-pill);
+  background: transparent;
+  color: var(--answel-text);
+  font-family: inherit;
+  font-size: var(--answel-font-size-sm);
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .answel-ticket-form-option:hover {
-  border-color: var(--answel-primary-text);
+  background: var(--answel-surface-2);
 }
 
 .answel-ticket-form-option.selected {
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  border-color: var(--answel-primary-color);
+  border-color: transparent;
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
+}
+
+.answel-ticket-form-option:focus-visible {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 2px;
+}
+
+.answel-ticket-attach-btn.answel-btn {
+  align-self: flex-start;
 }
 
 .answel-ticket-submit-btn {
-  padding: 12px;
-  background: var(--answel-primary-color);
-  color: var(--answel-text-on-primary);
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s;
   margin-top: auto;
 }
 
-.answel-ticket-submit-btn:hover {
-  opacity: 0.85;
+/* Error banner (ticket form, authoring overlays) */
+.answel-error-feedback {
+  box-sizing: border-box;
+  padding: var(--answel-space-2-5) var(--answel-space-3);
+  border: 1px solid color-mix(in srgb, var(--answel-danger) 35%, transparent);
+  border-radius: var(--answel-radius-input);
+  background: color-mix(in srgb, var(--answel-danger) 8%, transparent);
 }
 
-.answel-ticket-submit-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.answel-error-feedback-message {
+  margin: 0;
+  font-size: var(--answel-font-size-sm);
+  line-height: var(--answel-line-height);
+  color: var(--answel-danger);
+}
+
+.answel-error-feedback-next-action {
+  margin: var(--answel-space-1-5) 0 0;
+  font-size: var(--answel-font-size-sm);
+  line-height: var(--answel-line-height);
+  color: var(--answel-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answel-ticket-form-option {
+    transition: none;
+  }
 }

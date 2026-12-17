@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
-import { MessageSquare, Plus, HelpCircle, Map, CheckSquare, Ticket, Home } from "../icons";
-import { Header, IconButton, TabBar, type TabBarItem } from "../components/ui";
+import { MessageSquare, Plus, HelpCircle, Map, CheckSquare, Ticket, Home, X } from "../icons";
+import {
+  AvatarStack,
+  ClientLogo,
+  Header,
+  IconButton,
+  TabBar,
+  type AvatarStackProps,
+  type TabBarItem,
+} from "../components/ui";
 import type { MainTab } from "../hooks/useWidgetTabVisibility";
 import { sourceCodeUrl } from "../lib/sourceLink";
 import { useT } from "../i18n";
@@ -15,6 +23,12 @@ interface WidgetMainShellProps {
   onTabChange: (tab: MainTab) => void;
   normalizedUnreadCount: number;
   availableTourCount: number;
+  /** Client logo (messenger settings) and workspace name, for the home's top row. */
+  logo?: { url?: string | null; name?: string | null };
+  /** `showTeammateAvatars` of the messenger settings: shows the team on the home's top row. */
+  showTeammateAvatars?: boolean;
+  /** Teammates shown on the home's top row when `showTeammateAvatars` is on. */
+  teammates?: AvatarStackProps["people"];
   children: ReactNode;
 }
 
@@ -28,6 +42,9 @@ export function WidgetMainShell({
   onTabChange,
   normalizedUnreadCount,
   availableTourCount,
+  logo,
+  showTeammateAvatars = false,
+  teammates = [],
   children,
 }: WidgetMainShellProps) {
   const t = useT();
@@ -62,24 +79,42 @@ export function WidgetMainShell({
     },
   ];
 
+  const isHome = resolvedActiveTab === "home";
+
   return (
     <div className="answel-chat">
-      <Header
-        title={title}
-        onClose={onCloseWidget}
-        actions={
-          showNewConversationAction && (
+      {isHome ? (
+        // The home has no title bar: client logo on the left, the team and close on the right
+        <div className="answel-home-top">
+          <ClientLogo logoUrl={logo?.url} name={logo?.name} />
+          <div className="answel-home-top-actions">
+            {showTeammateAvatars && <AvatarStack people={teammates} />}
             <IconButton
-              className="answel-new-conv"
-              label={t("header.newConversation")}
-              icon={<Plus />}
-              onClick={() => {
-                void onNewConversation();
-              }}
+              className="answel-close"
+              label={t("header.close")}
+              icon={<X />}
+              onClick={onCloseWidget}
             />
-          )
-        }
-      />
+          </div>
+        </div>
+      ) : (
+        <Header
+          title={title}
+          onClose={onCloseWidget}
+          actions={
+            showNewConversationAction && (
+              <IconButton
+                className="answel-new-conv"
+                label={t("header.newConversation")}
+                icon={<Plus />}
+                onClick={() => {
+                  void onNewConversation();
+                }}
+              />
+            )
+          }
+        />
+      )}
 
       <div className="answel-tab-content">{children}</div>
 

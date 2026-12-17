@@ -6,10 +6,10 @@ import {
   type StagedSupportAttachment,
   type SupportAttachmentDescriptor,
 } from "@answel/web-shared";
-import { Paperclip, X, Send } from "../icons";
-import { Header } from "./ui";
+import { ArrowUp, Paperclip, X } from "../icons";
+import { Badge, Card, Header, IconButton, Textarea } from "./ui";
 import { formatTime } from "../utils/format";
-import { getTicketStatusLabel } from "../utils/ticketStatus";
+import { getTicketStatusLabel, getTicketStatusVariant } from "../utils/ticketStatus";
 import { formatAttachmentSize } from "../utils/visitorFeedback";
 import { createTranslator, useT, useWidgetLanguage } from "../i18n";
 import { toWidgetLanguage, type WidgetLanguage } from "@answel/types";
@@ -45,21 +45,6 @@ interface TicketDetailProps {
   pendingAttachments: StagedSupportAttachment<Id<"supportAttachments">>[];
   isUploadingAttachments: boolean;
   errorFeedback: ErrorFeedbackMessage | null;
-}
-
-function getTicketStatusClass(status: string): string {
-  switch (status) {
-    case "submitted":
-      return "answel-ticket-status-submitted";
-    case "in_progress":
-      return "answel-ticket-status-progress";
-    case "waiting_on_customer":
-      return "answel-ticket-status-waiting";
-    case "resolved":
-      return "answel-ticket-status-resolved";
-    default:
-      return "";
-  }
 }
 
 function renderAttachmentRow(attachment: SupportAttachmentDescriptor, language: WidgetLanguage) {
@@ -129,99 +114,110 @@ export function TicketDetail({
     }
   };
 
+  const canReply = ticket !== undefined && ticket.status !== "resolved";
+  const authorLabel = (authorType: string) =>
+    authorType === "visitor"
+      ? t("ticket.author.you")
+      : authorType === "system"
+        ? t("ticket.author.system")
+        : t("ticket.author.support");
+
   return (
     <div className="answel-chat">
       <Header title={t("ticket.header")} onBack={onBack} onClose={onClose} />
       {ticket ? (
-        <div className="answel-ticket-detail">
-          <input
-            ref={attachmentInputRef}
-            type="file"
-            multiple
-            accept={SUPPORT_ATTACHMENT_ACCEPT}
-            className="answel-visually-hidden"
-            onChange={(event) => {
-              const files = Array.from(event.target.files ?? []);
-              if (files.length > 0) {
-                void onUploadAttachments(files);
-              }
-              event.target.value = "";
-            }}
-          />
-          <div className="answel-ticket-detail-header">
-            <h3 className="answel-ticket-detail-subject">
-              {ticket.defaultSubject ? ticketT("ticket.defaultSubject") : ticket.subject}
-            </h3>
-            <span className={`answel-ticket-status ${getTicketStatusClass(ticket.status)}`}>
-              {getTicketStatusLabel(ticket.status, t)}
-            </span>
-          </div>
-
-          {ticket.description && (
-            <div className="answel-ticket-description">{ticket.description}</div>
-          )}
-
-          {ticket.attachments && ticket.attachments.length > 0 && (
-            <div className="answel-ticket-attachments">
-              <span className="answel-ticket-form-label">{t("attachments.label")}</span>
-              <div className="answel-message-attachments">
-                {ticket.attachments.map((attachment) => renderAttachmentRow(attachment, language))}
-              </div>
+        <>
+          <div className="answel-ticket-detail">
+            <input
+              ref={attachmentInputRef}
+              type="file"
+              multiple
+              accept={SUPPORT_ATTACHMENT_ACCEPT}
+              className="answel-visually-hidden"
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                if (files.length > 0) {
+                  void onUploadAttachments(files);
+                }
+                event.target.value = "";
+              }}
+            />
+            <div className="answel-ticket-detail-header">
+              <Badge
+                variant={getTicketStatusVariant(ticket.status)}
+                dot
+                className="answel-ticket-status"
+              >
+                {getTicketStatusLabel(ticket.status, t)}
+              </Badge>
+              <h3 className="answel-ticket-detail-subject">
+                {ticket.defaultSubject ? ticketT("ticket.defaultSubject") : ticket.subject}
+              </h3>
             </div>
-          )}
 
-          <div className="answel-ticket-timeline">
-            {ticket.comments
-              ?.filter((c) => !c.isInternal)
-              .map((comment) => (
-                <div
-                  key={comment._id}
-                  className={`answel-ticket-comment ${comment.authorType === "visitor" ? "answel-ticket-comment-visitor" : "answel-ticket-comment-agent"}`}
-                >
-                  <div className="answel-ticket-comment-author">
-                    {comment.authorType === "visitor"
-                      ? t("ticket.author.you")
-                      : comment.authorType === "system"
-                        ? t("ticket.author.system")
-                        : t("ticket.author.support")}
-                  </div>
-                  {comment.content.trim().length > 0 && (
-                    <div className="answel-ticket-comment-content">
-                      {comment.systemEvent === "resolved"
-                        ? ticketT("ticket.resolvedComment", { summary: comment.content })
-                        : comment.content}
-                    </div>
+            {ticket.description && (
+              <Card padded className="answel-ticket-description">
+                {ticket.description}
+              </Card>
+            )}
+
+            {ticket.attachments && ticket.attachments.length > 0 && (
+              <div className="answel-ticket-attachments">
+                <span className="answel-label">{t("attachments.label")}</span>
+                <div className="answel-message-attachments">
+                  {ticket.attachments.map((attachment) =>
+                    renderAttachmentRow(attachment, language)
                   )}
-                  {comment.attachments && comment.attachments.length > 0 && (
-                    <div className="answel-message-attachments">
-                      {comment.attachments.map((attachment) =>
-                        renderAttachmentRow(attachment, language)
-                      )}
-                    </div>
-                  )}
-                  <div className="answel-ticket-comment-time">
-                    {formatTime(comment.createdAt, language)}
-                  </div>
                 </div>
-              ))}
+              </div>
+            )}
+
+            <div className="answel-ticket-timeline">
+              {ticket.comments
+                ?.filter((c) => !c.isInternal)
+                .map((comment) => {
+                  const isVisitor = comment.authorType === "visitor";
+                  return (
+                    <div
+                      key={comment._id}
+                      className={`answel-ticket-comment ${isVisitor ? "answel-ticket-comment-visitor" : "answel-ticket-comment-agent"}`}
+                    >
+                      <span className="answel-label answel-ticket-comment-meta">
+                        {isVisitor
+                          ? formatTime(comment.createdAt, language)
+                          : `${authorLabel(comment.authorType)} · ${formatTime(comment.createdAt, language)}`}
+                      </span>
+                      <div className="answel-ticket-comment-bubble">
+                        {comment.content.trim().length > 0 && (
+                          <div className="answel-ticket-comment-content">
+                            {comment.systemEvent === "resolved"
+                              ? ticketT("ticket.resolvedComment", { summary: comment.content })
+                              : comment.content}
+                          </div>
+                        )}
+                        {comment.attachments && comment.attachments.length > 0 && (
+                          <div className="answel-message-attachments">
+                            {comment.attachments.map((attachment) =>
+                              renderAttachmentRow(attachment, language)
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {ticket.status === "resolved" && ticket.resolutionSummary && (
+              <Card padded className="answel-ticket-resolution">
+                <strong>{ticketT("ticket.resolution")}</strong> {ticket.resolutionSummary}
+              </Card>
+            )}
           </div>
 
-          {ticket.status !== "resolved" && (
+          {canReply && (
             <div className="answel-ticket-reply">
               {errorFeedback && <div className="answel-ticket-error">{errorFeedback.message}</div>}
-              <div className="answel-ticket-reply-actions">
-                <button
-                  type="button"
-                  className="answel-ticket-attach-btn"
-                  onClick={() => attachmentInputRef.current?.click()}
-                  disabled={isUploadingAttachments}
-                >
-                  <Paperclip />
-                  <span>
-                    {isUploadingAttachments ? t("attachments.uploading") : t("attachments.attach")}
-                  </span>
-                </button>
-              </div>
               {pendingAttachments.length > 0 && (
                 <div className="answel-pending-attachments">
                   {pendingAttachments.map((attachment) => (
@@ -244,40 +240,47 @@ export function TicketDetail({
                   ))}
                 </div>
               )}
-              <input
-                type="text"
-                value={commentInput}
-                onChange={(e) => setCommentInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSubmitComment();
-                  }
-                }}
-                placeholder={t("ticket.replyPlaceholder")}
-                className="answel-ticket-reply-input"
-                disabled={isUploadingAttachments}
-              />
-              <button
-                onClick={handleSubmitComment}
-                className="answel-ticket-reply-send"
-                aria-label={t("ticket.send")}
-                disabled={
-                  isUploadingAttachments ||
-                  (!commentInput.trim() && pendingAttachments.length === 0)
-                }
-              >
-                <Send />
-              </button>
+              <div className="answel-ticket-composer">
+                <Textarea
+                  value={commentInput}
+                  onChange={(e) => setCommentInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void handleSubmitComment();
+                    }
+                  }}
+                  placeholder={t("ticket.replyPlaceholder")}
+                  aria-label={t("ticket.replyPlaceholder")}
+                  className="answel-ticket-reply-input"
+                  disabled={isUploadingAttachments}
+                  maxRows={5}
+                />
+                <div className="answel-ticket-composer-actions">
+                  <IconButton
+                    className="answel-ticket-attach-btn"
+                    label={
+                      isUploadingAttachments ? t("attachments.uploading") : t("attachments.attach")
+                    }
+                    icon={<Paperclip size={16} />}
+                    onClick={() => attachmentInputRef.current?.click()}
+                    disabled={isUploadingAttachments}
+                  />
+                  <IconButton
+                    className="answel-ticket-reply-send"
+                    label={t("ticket.send")}
+                    icon={<ArrowUp size={16} />}
+                    onClick={() => void handleSubmitComment()}
+                    disabled={
+                      isUploadingAttachments ||
+                      (!commentInput.trim() && pendingAttachments.length === 0)
+                    }
+                  />
+                </div>
+              </div>
             </div>
           )}
-
-          {ticket.status === "resolved" && ticket.resolutionSummary && (
-            <div className="answel-ticket-resolution">
-              <strong>{ticketT("ticket.resolution")}</strong> {ticket.resolutionSummary}
-            </div>
-          )}
-        </div>
+        </>
       ) : (
         <div className="answel-ticket-loading">{t("ticket.loading")}</div>
       )}

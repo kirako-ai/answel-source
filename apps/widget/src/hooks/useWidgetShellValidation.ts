@@ -4,6 +4,8 @@ import { useWidgetQuery, widgetQueryRef } from "../lib/convex/hooks";
 
 type WorkspaceRecord = {
   _id: Id<"workspaces">;
+  /** Public: the widget shows its initial when the client has no logo. */
+  name?: string;
 } | null;
 
 type OriginValidationResult = {
