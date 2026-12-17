@@ -4,7 +4,11 @@ import type { Dispatch, SetStateAction } from "react";
 import { Button, Input, SettingGroup, SettingRow, Slider, Switch, Textarea } from "@answel/ui";
 import { ImageIcon, X } from "lucide-react";
 import type { MessengerSettingsFormState } from "./messengerSettingsForm";
-import { SUPPORTED_LANGUAGES, toggleMessengerLanguage } from "./messengerSettingsForm";
+import {
+  SUPPORTED_LANGUAGES,
+  isValidLauncherIconUrl,
+  toggleMessengerLanguage,
+} from "./messengerSettingsForm";
 
 interface MessengerSettingsFormFieldsProps {
   formState: MessengerSettingsFormState;
@@ -37,6 +41,8 @@ export function MessengerSettingsFormFields({
       [key]: value,
     }));
   };
+
+  const launcherIconUrlValid = isValidLauncherIconUrl(formState.launcherIconUrl);
 
   const handleToggleLanguage = (code: string) => {
     setFormState((current) => toggleMessengerLanguage(current, code));
@@ -163,6 +169,30 @@ export function MessengerSettingsFormFields({
             onCheckedChange={(checked) => updateField("showLauncher", checked)}
           />
         </SettingRow>
+
+        <div className="space-y-2 px-5 py-4">
+          <label className="text-sm font-medium text-foreground" htmlFor="messenger-launcher-icon-url">
+            Launcher Icon URL (optional)
+          </label>
+          <Input
+            id="messenger-launcher-icon-url"
+            type="url"
+            inputMode="url"
+            value={formState.launcherIconUrl}
+            onChange={(event) => updateField("launcherIconUrl", event.target.value)}
+            placeholder="https://example.com/launcher-icon.svg"
+            aria-invalid={!launcherIconUrlValid}
+            aria-describedby="messenger-launcher-icon-url-hint"
+          />
+          <p
+            id="messenger-launcher-icon-url-hint"
+            className={`text-xs ${launcherIconUrlValid ? "text-muted-foreground" : "text-destructive"}`}
+          >
+            {launcherIconUrlValid
+              ? "Image shown in the launcher instead of the chat icon. Leave empty for the default icon."
+              : "Enter a full http(s) address, for example https://example.com/icon.svg."}
+          </p>
+        </div>
 
         <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
           <div className="space-y-2">

@@ -13,6 +13,7 @@ import { MessengerSettingsPreview } from "./MessengerSettingsPreview";
 import {
   buildMessengerSettingsMutationInput,
   createMessengerSettingsFormState,
+  isValidLauncherIconUrl,
   type MessengerSettingsFormState,
 } from "./messengerSettingsForm";
 
@@ -47,6 +48,13 @@ export function MessengerSettingsSection({
   const handleSave = async () => {
     if (!workspaceId) return;
     setErrorFeedback(null);
+    if (!isValidLauncherIconUrl(formState.launcherIconUrl)) {
+      setErrorFeedback({
+        message: "Launcher icon URL is not a valid address.",
+        nextAction: "Enter a full http(s) address, or leave the field empty.",
+      });
+      return;
+    }
     setIsSaving(true);
     try {
       await upsertSettings(buildMessengerSettingsMutationInput(workspaceId, formState));
@@ -184,7 +192,7 @@ export function MessengerSettingsSection({
 
         {showPreview && (
           <div className="min-w-0 lg:col-span-5 lg:sticky lg:top-6">
-            <MessengerSettingsPreview formState={formState} />
+            <MessengerSettingsPreview formState={formState} workspaceId={workspaceId} />
           </div>
         )}
       </div>

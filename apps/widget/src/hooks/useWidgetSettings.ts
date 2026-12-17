@@ -30,7 +30,12 @@ function settingsCacheKey(workspaceId: string): string {
   return `answel_settings_cache_${workspaceId}`;
 }
 
-export function useWidgetSettings(activeWorkspaceId: string | undefined, isValidIdFormat: boolean) {
+export function useWidgetSettings(
+  activeWorkspaceId: string | undefined,
+  isValidIdFormat: boolean,
+  // Settings preview of the admin app (#517): shown over the saved settings, never cached
+  previewSettings: Partial<PublicMessengerSettings> | null = null
+) {
   // Messenger customization settings
   const messengerSettingsData = useWidgetQuery(
     publicMessengerSettingsQueryRef,
@@ -38,7 +43,7 @@ export function useWidgetSettings(activeWorkspaceId: string | undefined, isValid
   ) as Partial<PublicMessengerSettings> | null | undefined;
 
   // Merge fetched settings with defaults, cache in localStorage scoped by workspace
-  const messengerSettings = useMemo<MessengerSettings>(() => {
+  const savedSettings = useMemo<MessengerSettings>(() => {
     if (messengerSettingsData) {
       const normalizedSettings = normalizePublicMessengerSettings(
         messengerSettingsData as Partial<PublicMessengerSettings>
@@ -72,6 +77,14 @@ export function useWidgetSettings(activeWorkspaceId: string | undefined, isValid
     }
     return DEFAULT_SETTINGS;
   }, [messengerSettingsData, activeWorkspaceId]);
+
+  const messengerSettings = useMemo<MessengerSettings>(
+    () =>
+      previewSettings
+        ? normalizePublicMessengerSettings({ ...savedSettings, ...previewSettings })
+        : savedSettings,
+    [savedSettings, previewSettings]
+  );
 
   // Determine effective theme (light/dark) based on settings
   const [effectiveTheme, setEffectiveTheme] = useState<"light" | "dark">(() =>

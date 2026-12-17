@@ -70,6 +70,25 @@ test.describe("Web Admin - Messenger Settings", () => {
     await expect(welcomeTextarea.first()).toBeVisible({ timeout: 5000 });
   });
 
+  test("should preview unsaved settings in the real widget", async ({ page }) => {
+    await openSettingsReady(page);
+
+    // The preview is the widget bundle itself, opened in an iframe (#517)
+    const previewFrame = page.frameLocator('[data-testid="messenger-preview-frame"]');
+    await expect(previewFrame.locator(".answel-chat")).toBeVisible({ timeout: 30000 });
+
+    const primaryColorInput = page
+      .locator("#messenger-customization input[placeholder='#0a0a0a']")
+      .first();
+    await primaryColorInput.fill("#ff5500");
+
+    await expect(previewFrame.locator("#answel-widget")).toHaveAttribute(
+      "style",
+      /--answel-primary-color:\s*#ff5500/i,
+      { timeout: 10000 }
+    );
+  });
+
   test("should save messenger settings", async ({ page }) => {
     await openSettingsReady(page);
 

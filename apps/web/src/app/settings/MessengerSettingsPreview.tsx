@@ -1,235 +1,195 @@
 "use client";
 
-import { useState } from "react";
-import { cn } from "@answel/ui";
-import type { MessengerSettingsFormState } from "./messengerSettingsForm";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import type { PublicMessengerSettings } from "@answel/types";
+import type { Id } from "@answel/convex/dataModel";
+import { Skeleton } from "@answel/ui";
+import { useBackend } from "@/contexts/BackendContext";
+import {
+  toMessengerPreviewSettings,
+  type MessengerSettingsFormState,
+} from "./messengerSettingsForm";
 
-interface MessengerSettingsPreviewProps {
-  formState: MessengerSettingsFormState;
+/*
+ * The preview is the widget itself (#517), loaded in an iframe so that neither its styles nor its
+ * global API touch this page. The widget runs in preview mode: it opens, shows the settings being
+ * edited over the saved ones and starts no visitor session, so the preview creates no data.
+ */
+
+export const WIDGET_SCRIPT_URL =
+  process.env.NEXT_PUBLIC_WIDGET_URL || "https://cdn.answel.com/widget.js";
+
+// A desktop page: the widget switches to its mobile layout at 900 px and below.
+const FRAME_MIN_WIDTH = 960;
+// The open panel (560 px) above the largest bottom spacing (100 px).
+const FRAME_HEIGHT = 700;
+// The panel (380 px) beside the largest side spacing (100 px): a narrower card scales it down.
+const VISIBLE_WIDTH = 480;
+// The CDN loader fetches the widget runtime after its manifest: give it time.
+const READY_TIMEOUT_MS = 15_000;
+const READY_POLL_MS = 100;
+
+type PreviewSettings = Partial<PublicMessengerSettings>;
+
+type PreviewWidgetApi = {
+  init: (config: {
+    convexUrl: string;
+    workspaceId: string;
+    previewSettings: PreviewSettings;
+  }) => void;
+  updatePreviewSettings: (settings: PreviewSettings) => void;
+};
+
+type PreviewStatus = "loading" | "ready" | "unavailable";
+
+function escapeAttribute(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
-type PreviewMode = "open" | "bubble";
-type PageTone = "dark" | "light";
-
-const VISITOR_SAMPLE = "Can you help me update my billing email?";
-const ASSISTANT_SAMPLE = "Yes. Send the new address and I will update it.";
-
-function readableOn(color: string): string {
-  const match = /^#?([0-9a-f]{6})$/i.exec(color.trim());
-  if (!match) return "#ffffff";
-  const hex = match[1];
-  const red = parseInt(hex.slice(0, 2), 16);
-  const green = parseInt(hex.slice(2, 4), 16);
-  const blue = parseInt(hex.slice(4, 6), 16);
-  const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
-  return luminance > 0.62 ? "#0a0a0a" : "#ffffff";
+export function buildPreviewDocument(scriptUrl: string): string {
+  return [
+    "<!DOCTYPE html>",
+    '<html lang="en"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<style>html,body{margin:0;height:100%;background:#f4f4f5;}</style>",
+    `</head><body><script src="${escapeAttribute(scriptUrl)}"></script></body></html>`,
+  ].join("");
 }
 
-function SegmentedControl<Value extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: Value;
-  options: Array<{ value: Value; label: string }>;
-  onChange: (value: Value) => void;
-}): React.JSX.Element {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-lg border border-border bg-surface-2/80 p-0.5"
-    >
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "rounded-md px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-              selected
-                ? "bg-surface text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
+/** The widget API of the iframe, once its runtime (not the loader's queue) is there. */
+function getPreviewWidgetApi(frame: HTMLIFrameElement | null): PreviewWidgetApi | null {
+  const api = (frame?.contentWindow as { AnswelWidget?: Partial<PreviewWidgetApi> } | null)
+    ?.AnswelWidget;
+  if (api && typeof api.init === "function" && typeof api.updatePreviewSettings === "function") {
+    return api as PreviewWidgetApi;
+  }
+  return null;
 }
 
-function anchorStyle(formState: MessengerSettingsFormState): React.CSSProperties {
-  return {
-    bottom: formState.launcherBottomSpacing,
-    [formState.launcherPosition]: formState.launcherSideSpacing,
-  };
-}
+function useElementWidth(): [React.RefObject<HTMLDivElement | null>, number | null] {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
 
-function ChatMark({ className }: { className?: string }): React.JSX.Element {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
-    </svg>
-  );
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(entry?.contentRect.width ?? null);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return [ref, width];
 }
 
 export function MessengerSettingsPreview({
   formState,
-}: MessengerSettingsPreviewProps): React.JSX.Element {
-  const [mode, setMode] = useState<PreviewMode>("open");
-  const [page, setPage] = useState<PageTone>("light");
-  const headerText = readableOn(formState.backgroundColor);
-  const onPrimary = readableOn(formState.primaryColor);
-  const darkPage = page === "dark";
+  workspaceId,
+}: {
+  formState: MessengerSettingsFormState;
+  workspaceId: Id<"workspaces">;
+}): React.JSX.Element {
+  const { convexUrl, isLoading: isBackendLoading } = useBackend();
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const [status, setStatus] = useState<PreviewStatus>("loading");
+  const [containerRef, containerWidth] = useElementWidth();
+
+  const previewSettings = useMemo(() => toMessengerPreviewSettings(formState), [formState]);
+  const previewSettingsRef = useRef(previewSettings);
+  previewSettingsRef.current = previewSettings;
+
+  const srcDoc = useMemo(() => buildPreviewDocument(WIDGET_SCRIPT_URL), []);
+
+  // Start the widget once the iframe has loaded and the runtime is there
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  useEffect(() => {
+    if (!frameLoaded || !convexUrl) return;
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      const api = getPreviewWidgetApi(frameRef.current);
+      if (api) {
+        clearInterval(timer);
+        try {
+          api.init({ convexUrl, workspaceId, previewSettings: previewSettingsRef.current });
+          setStatus("ready");
+        } catch {
+          setStatus("unavailable");
+        }
+      } else if (Date.now() - startedAt > READY_TIMEOUT_MS) {
+        clearInterval(timer);
+        setStatus("unavailable");
+      }
+    }, READY_POLL_MS);
+    // No destroy() on unmount: the iframe goes with its widget, and destroy() would clear the
+    // stored session that this page's own support widget shares through localStorage.
+    return () => clearInterval(timer);
+  }, [frameLoaded, convexUrl, workspaceId]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    getPreviewWidgetApi(frameRef.current)?.updatePreviewSettings(previewSettings);
+  }, [status, previewSettings]);
+
+  const backendMissing = !isBackendLoading && !convexUrl;
+  const unavailable = status === "unavailable" || backendMissing;
+  const scale = containerWidth ? Math.min(1, containerWidth / VISIBLE_WIDTH) : 1;
+  const frameWidth = Math.max(FRAME_MIN_WIDTH, (containerWidth ?? 0) / scale);
+  const side = formState.launcherPosition === "left" ? "left" : "right";
 
   return (
     <section className="terminal-card overflow-hidden rounded-2xl" aria-label="Messenger preview">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <p className="label-mono text-muted-foreground">Live preview</p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <SegmentedControl
-            label="Preview mode"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "open", label: "Open" },
-              { value: "bubble", label: "Bubble" },
-            ]}
-          />
-          <SegmentedControl
-            label="Page backdrop"
-            value={page}
-            onChange={setPage}
-            options={[
-              { value: "dark", label: "Dark" },
-              { value: "light", label: "Light" },
-            ]}
-          />
-        </div>
+        <p className="text-[11px] text-muted-foreground">Unsaved changes included</p>
       </div>
 
       <div
-        className={cn("relative h-[440px] overflow-hidden", darkPage ? "text-white" : "text-zinc-700")}
-        style={{
-          backgroundColor: darkPage ? "#111113" : "#f3f4f6",
-          backgroundImage: darkPage
-            ? "radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)"
-            : "radial-gradient(rgba(0,0,0,0.14) 1px, transparent 1px)",
-          backgroundSize: "14px 14px",
-        }}
+        ref={containerRef}
+        className="relative overflow-hidden"
+        style={{ height: FRAME_HEIGHT * scale }}
       >
-        <div
-          className={cn(
-            "flex items-center gap-1.5 border-b px-3 py-2",
-            darkPage ? "border-white/10" : "border-black/10"
-          )}
-          aria-hidden="true"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-current opacity-40" />
-          <span className="h-1.5 w-1.5 rounded-full bg-current opacity-40" />
-          <span className="h-1.5 w-1.5 rounded-full bg-current opacity-40" />
-          <span
-            className={cn("ml-2 h-4 flex-1 rounded-md", darkPage ? "bg-white/10" : "bg-black/[0.06]")}
-          />
-        </div>
-        <div className="space-y-2 px-4 py-4" aria-hidden="true">
-          <div className={cn("h-2.5 w-28 rounded-full", darkPage ? "bg-white/25" : "bg-black/15")} />
-          <div className={cn("h-2 w-44 rounded-full", darkPage ? "bg-white/10" : "bg-black/10")} />
-          <div className={cn("h-2 w-36 rounded-full", darkPage ? "bg-white/10" : "bg-black/10")} />
-        </div>
-
-        {mode === "open" ? (
+        {unavailable ? (
           <div
-            className="absolute flex w-[min(17.5rem,calc(100%-1.25rem))] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white text-zinc-900 shadow-2xl"
-            style={{
-              ...anchorStyle(formState),
-              width: `min(17.5rem, calc(100% - ${formState.launcherSideSpacing + 12}px))`,
-              maxHeight: `calc(100% - ${formState.launcherBottomSpacing + 12}px)`,
-            }}
+            className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center"
+            data-testid="messenger-preview-unavailable"
           >
-            <div
-              className="flex items-center gap-2 px-3 py-2.5"
-              style={{ backgroundColor: formState.backgroundColor, color: headerText }}
-            >
-              {formState.logoPreview ? (
-                <img
-                  src={formState.logoPreview}
-                  alt=""
-                  className="h-7 w-7 shrink-0 rounded-md bg-white/20 object-contain"
-                />
-              ) : (
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/15">
-                  <ChatMark className="h-3.5 w-3.5" />
-                </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold leading-tight">Messages</span>
-                {formState.teamIntroduction ? (
-                  <span className="block truncate text-[11px] leading-tight opacity-80">
-                    {formState.teamIntroduction}
-                  </span>
-                ) : null}
-              </span>
-            </div>
-
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-white px-3 py-3">
-              <p className="max-w-[92%] rounded-2xl rounded-tl-md bg-zinc-100 px-2.5 py-1.5 text-[12px] leading-snug text-zinc-800">
-                {formState.welcomeMessage.trim() || "Your welcome message"}
-              </p>
-              <div className="ml-auto max-w-[92%]">
-                <p className="mb-1 text-right text-[10px] font-medium uppercase tracking-wide text-zinc-400">
-                  Visitor
-                </p>
-                <p
-                  className="rounded-2xl rounded-tr-md px-2.5 py-1.5 text-[12px] leading-snug"
-                  style={{ backgroundColor: formState.primaryColor, color: onPrimary }}
-                >
-                  {VISITOR_SAMPLE}
-                </p>
-              </div>
-              <div className="max-w-[92%]">
-                <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
-                  Assistant
-                </p>
-                <p className="rounded-2xl rounded-tl-md bg-zinc-100 px-2.5 py-1.5 text-[12px] leading-snug text-zinc-800">
-                  {ASSISTANT_SAMPLE}
-                </p>
-              </div>
-            </div>
-
-            <div className="border-t border-zinc-200 px-3 py-2 text-[11px] text-zinc-400">
-              Write a message
-            </div>
-          </div>
-        ) : formState.showLauncher ? (
-          <div
-            className="absolute flex h-12 w-12 items-center justify-center rounded-full shadow-lg"
-            style={{
-              ...anchorStyle(formState),
-              backgroundColor: formState.primaryColor,
-              color: onPrimary,
-            }}
-            role="img"
-            aria-label="Launcher button"
-          >
-            <ChatMark className="h-6 w-6" />
+            <p className="text-sm font-medium text-foreground">Preview unavailable</p>
+            <p className="max-w-xs text-xs text-muted-foreground">
+              The widget could not be loaded here. Save your changes and check them in the live
+              widget preview.
+            </p>
+            <Link href="/widget-preview" className="text-xs text-primary hover:underline">
+              Open the live widget preview
+            </Link>
           </div>
         ) : (
-          <p
-            className={cn(
-              "absolute bottom-4 left-4 text-[11px]",
-              darkPage ? "text-white/60" : "text-zinc-500"
+          <>
+            {status === "loading" && (
+              <Skeleton className="absolute inset-4" data-testid="messenger-preview-loading" />
             )}
-          >
-            Launcher hidden
-          </p>
+            <iframe
+              ref={frameRef}
+              title="Messenger preview"
+              srcDoc={srcDoc}
+              onLoad={() => setFrameLoaded(true)}
+              data-testid="messenger-preview-frame"
+              className="absolute bottom-0 border-0"
+              style={{
+                [side]: 0,
+                width: frameWidth,
+                height: FRAME_HEIGHT,
+                transform: `scale(${scale})`,
+                transformOrigin: `bottom ${side}`,
+                visibility: status === "ready" ? "visible" : "hidden",
+              }}
+            />
+          </>
         )}
       </div>
     </section>

@@ -8,6 +8,10 @@ vi.mock("convex/react", () => ({
   useMutation: vi.fn(),
 }));
 
+vi.mock("@/contexts/BackendContext", () => ({
+  useBackend: () => ({ activeBackend: null, convexUrl: null, isLoading: true }),
+}));
+
 vi.mock("@answel/convex", () => ({
   api: {
     messengerSettings: {
@@ -139,5 +143,44 @@ describe("MessengerSettingsSection error feedback", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Service unavailable");
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Review your changes and try again.");
+  });
+
+  it("refuses to save an invalid launcher icon URL", async () => {
+    render(<MessengerSettingsSection workspaceId={workspaceId} />);
+
+    const iconInput = screen.getByLabelText(/launcher icon url/i);
+    fireEvent.change(iconInput, { target: { value: "not a url" } });
+    expect(iconInput).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: /save messenger settings/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Launcher icon URL is not a valid address."
+      );
+    });
+    expect(upsertMock).not.toHaveBeenCalled();
+  });
+
+  it("saves the launcher icon URL", async () => {
+    render(<MessengerSettingsSection workspaceId={workspaceId} />);
+
+    fireEvent.change(screen.getByLabelText(/launcher icon url/i), {
+      target: { value: "https://cdn.example.com/icon.svg" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save messenger settings/i }));
+
+    await waitFor(() => {
+      expect(upsertMock).toHaveBeenCalledWith(
+        expect.objectContaining({ launcherIconUrl: "https://cdn.example.com/icon.svg" })
+      );
+    });
+  });
+
+  it("shows the real widget as the preview", () => {
+    render(<MessengerSettingsSection workspaceId={workspaceId} />);
+
+    expect(screen.getByRole("region", { name: "Messenger preview" })).toBeInTheDocument();
+    expect(screen.getByTitle("Messenger preview").tagName).toBe("IFRAME");
   });
 });

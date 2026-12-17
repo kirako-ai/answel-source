@@ -10,6 +10,11 @@ import { WidgetConvexProvider, useRealtimeDemand } from "./lib/convex/transport"
 import { initWidgetErrorReporting, reportWidgetError } from "./lib/errorReporting";
 import { clearStoredSession } from "./utils/session";
 import { invokeDestroySessionCallback } from "./lib/sessionBridge";
+import {
+  getPreviewSettings,
+  setPreviewSettings,
+  type PreviewSettings,
+} from "./lib/previewSettings";
 
 interface UserIdentification {
   email?: string;
@@ -30,6 +35,11 @@ interface WidgetConfig {
   trackPageViews?: boolean;
   /** Widget language ("en", "fr", "es", "de"); by default the visitor's browser language. */
   language?: string;
+  /**
+   * Settings preview of the admin app (#517): settings shown over the saved ones. The widget
+   * starts open and starts no visitor session. Not for customer sites.
+   */
+  previewSettings?: PreviewSettings;
 }
 
 declare const __ANSWEL_WIDGET_VERSION__: string;
@@ -163,6 +173,7 @@ declare global {
   interface Window {
     AnswelWidget?: {
       init: (config: WidgetConfig) => void;
+      updatePreviewSettings: (settings: PreviewSettings) => void;
       identify: (user: UserIdentification) => void;
       trackEvent: (name: string, properties?: EventProperties) => void;
       startTour: (tourId: string) => void;
@@ -328,6 +339,8 @@ function init(config: WidgetConfig) {
     activeRoot.unmount();
   }
 
+  setPreviewSettings(config.previewSettings ?? null);
+
   initWidgetErrorReporting();
   const root = createRoot(renderTarget, {
     // Errors thrown while rendering the widget; the console output React gives by default stays
@@ -400,6 +413,13 @@ function getAvailableTours(): TourInfo[] {
   return [];
 }
 
+/** Shows new settings in a running preview (#517); does nothing outside a preview. */
+function updatePreviewSettings(settings: PreviewSettings) {
+  if (getPreviewSettings() !== null) {
+    setPreviewSettings(settings);
+  }
+}
+
 function destroy() {
   invokeDestroySessionCallback();
   pendingIdentifyQueue = [];
@@ -416,6 +436,7 @@ function destroy() {
   currentTrackEventCallback = null;
   currentStartTourCallback = null;
   currentGetAvailableToursCallback = null;
+  setPreviewSettings(null);
   setPortalTarget(null);
   setShadowHost(null);
 }
@@ -444,7 +465,15 @@ export function setGetAvailableToursCallback(callback: (() => TourInfo[]) | null
   currentGetAvailableToursCallback = callback;
 }
 
-window.AnswelWidget = { init, identify, trackEvent, startTour, getAvailableTours, destroy };
+window.AnswelWidget = {
+  init,
+  updatePreviewSettings,
+  identify,
+  trackEvent,
+  startTour,
+  getAvailableTours,
+  destroy,
+};
 
 const autoInitConfig = resolveAutoInitConfig();
 
@@ -462,5 +491,5 @@ if (autoInitConfig) {
   });
 }
 
-export { init, identify, trackEvent, startTour, getAvailableTours, destroy };
-export type { UserIdentification, WidgetConfig, EventProperties };
+export { init, updatePreviewSettings, identify, trackEvent, startTour, getAvailableTours, destroy };
+export type { UserIdentification, WidgetConfig, EventProperties, PreviewSettings };

@@ -18,6 +18,7 @@ export interface MessengerSettingsFormState {
   launcherSideSpacing: number;
   launcherBottomSpacing: number;
   showLauncher: boolean;
+  launcherIconUrl: string;
   welcomeMessage: string;
   teamIntroduction: string;
   showTeammateAvatars: boolean;
@@ -41,6 +42,7 @@ export function createMessengerSettingsFormState(
     launcherSideSpacing: settings?.launcherSideSpacing ?? defaults.launcherSideSpacing,
     launcherBottomSpacing: settings?.launcherBottomSpacing ?? defaults.launcherBottomSpacing,
     showLauncher: settings?.showLauncher ?? defaults.showLauncher,
+    launcherIconUrl: settings?.launcherIconUrl ?? "",
     welcomeMessage: settings?.welcomeMessage ?? defaults.welcomeMessage,
     teamIntroduction: settings?.teamIntroduction ?? "",
     showTeammateAvatars: settings?.showTeammateAvatars ?? defaults.showTeammateAvatars,
@@ -93,6 +95,57 @@ export function toggleMessengerLanguage(
   };
 }
 
+const HEX_COLOR_PATTERN = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i;
+
+/** Empty, or an http(s) address: the backend accepts any URL, the launcher only loads images. */
+export function isValidLauncherIconUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return true;
+  }
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Settings shown by the widget preview (#517), unsaved edits included. A value still being typed
+ * (a color or an address not complete yet) is left out, and the widget keeps the saved one.
+ */
+export function toMessengerPreviewSettings(
+  state: MessengerSettingsFormState
+): Partial<PublicMessengerSettings> {
+  const launcherIconUrl = state.launcherIconUrl.trim();
+  return {
+    ...(HEX_COLOR_PATTERN.test(state.primaryColor) ? { primaryColor: state.primaryColor } : {}),
+    ...(HEX_COLOR_PATTERN.test(state.backgroundColor)
+      ? { backgroundColor: state.backgroundColor }
+      : {}),
+    themeMode: state.themeMode,
+    launcherPosition: state.launcherPosition,
+    launcherSideSpacing: clampSpacing(state.launcherSideSpacing),
+    launcherBottomSpacing: clampSpacing(state.launcherBottomSpacing),
+    showLauncher: state.showLauncher,
+    launcherIconUrl:
+      launcherIconUrl && isValidLauncherIconUrl(launcherIconUrl) ? launcherIconUrl : null,
+    logo: state.logoPreview,
+    welcomeMessage: state.welcomeMessage,
+    teamIntroduction: state.teamIntroduction || null,
+    showTeammateAvatars: state.showTeammateAvatars,
+    supportedLanguages: state.supportedLanguages,
+    defaultLanguage: state.defaultLanguage,
+    privacyPolicyUrl: state.privacyPolicyUrl || null,
+  };
+}
+
+// The backend accepts 0 to 100 pixels
+function clampSpacing(value: number): number {
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
+}
+
 export function buildMessengerSettingsMutationInput(
   workspaceId: Id<"workspaces">,
   state: MessengerSettingsFormState
@@ -106,6 +159,7 @@ export function buildMessengerSettingsMutationInput(
     launcherSideSpacing: state.launcherSideSpacing,
     launcherBottomSpacing: state.launcherBottomSpacing,
     showLauncher: state.showLauncher,
+    launcherIconUrl: state.launcherIconUrl.trim() || null,
     welcomeMessage: state.welcomeMessage,
     teamIntroduction: state.teamIntroduction || null,
     showTeammateAvatars: state.showTeammateAvatars,

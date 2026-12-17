@@ -27,6 +27,7 @@ type UpsertMessengerSettingsArgs = {
   launcherSideSpacing: number;
   launcherBottomSpacing: number;
   showLauncher: boolean;
+  launcherIconUrl: string | null;
   welcomeMessage: string;
   teamIntroduction: string | null;
   showTeammateAvatars: boolean;

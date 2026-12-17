@@ -41,6 +41,7 @@ import type { WidgetProps, WidgetView } from "./widgetShell/types";
 import { WidgetMainShell } from "./widgetShell/WidgetMainShell";
 import { useWidgetQuery, widgetQueryRef } from "./lib/convex/hooks";
 import { useRealtimeDemand } from "./lib/convex/transport";
+import { usePreviewSettings } from "./lib/previewSettings";
 import { resolveWidgetLanguage } from "@answel/types";
 import { WidgetLanguageProvider, createTranslator, getBrowserLanguages } from "./i18n";
 import { useVisitorLanguageSync } from "./hooks/useVisitorLanguageSync";
@@ -323,8 +324,14 @@ export function Widget({
   clientIdentifier,
   language: forcedLanguage,
 }: WidgetProps) {
+  // Settings preview of the admin app (#517): starts open, no visitor session
+  const previewSettings = usePreviewSettings();
+  const isPreview = previewSettings !== null;
+
   // ── View / navigation state ────────────────────────────────────────
-  const [view, setView] = useState<WidgetView>("launcher");
+  const [view, setView] = useState<WidgetView>(() =>
+    isPreview ? "conversation-list" : "launcher"
+  );
   const [activeTab, setActiveTab] = useState<MainTab>("home");
   const [userInfo, setUserInfo] = useState<UserIdentification | undefined>(initialUser);
   const [showDebug, setShowDebug] = useState(false);
@@ -381,7 +388,8 @@ export function Widget({
   } = useWidgetSession({
     activeWorkspaceId,
     userInfo,
-    workspaceValidation,
+    // Without a validated workspace the session never boots: a preview creates no visitor
+    workspaceValidation: isPreview ? undefined : workspaceValidation,
     isOpen: view !== "launcher",
     onboardingVerificationToken,
     verificationToken,
@@ -391,8 +399,10 @@ export function Widget({
 
   // The page's origin is refused, by the origin check or by the session boot: the widget stays
   // hidden and says why once in the console (#469)
-  const blockedOriginReason =
-    originError ?? (bootError?.code === "PERMISSION_DENIED" ? bootError.message : null);
+  // A preview runs in the admin app, whatever the allowed origins.
+  const blockedOriginReason = isPreview
+    ? null
+    : (originError ?? (bootError?.code === "PERMISSION_DENIED" ? bootError.message : null));
   const originWarningShownRef = useRef(false);
   useEffect(() => {
     if (!blockedOriginReason || originWarningShownRef.current) return;
@@ -405,7 +415,8 @@ export function Widget({
 
   const { messengerSettings, effectiveTheme } = useWidgetSettings(
     activeWorkspaceId,
-    isValidIdFormat
+    isValidIdFormat,
+    previewSettings
   );
 
   // Language of the widget's built-in texts (decision of 2026-12-11, #22)
@@ -499,7 +510,7 @@ export function Widget({
     const timer = setTimeout(() => setRealtimeClock(Date.now()), Math.max(delay, 0) + 1000);
     return () => clearTimeout(timer);
   }, [lastOpenConversationActivityAt, realtimeClock]);
-  useRealtimeDemand(view !== "launcher" || hasRecentConversation);
+  useRealtimeDemand(!isPreview && (view !== "launcher" || hasRecentConversation));
 
   const {
     conversationId,
@@ -1139,7 +1150,13 @@ export function Widget({
 
   useEffect(() => {
     async function fetchLocation() {
-      if (locationFetchedRef.current || !GEOLOCATION_URL || !convexUrl || !activeWorkspaceId)
+      if (
+        isPreview ||
+        locationFetchedRef.current ||
+        !GEOLOCATION_URL ||
+        !convexUrl ||
+        !activeWorkspaceId
+      )
         return;
       locationFetchedRef.current = true;
 
@@ -1161,7 +1178,7 @@ export function Widget({
     }
 
     fetchLocation();
-  }, [convexUrl, activeWorkspaceId]);
+  }, [isPreview, convexUrl, activeWorkspaceId]);
 
   // (session lifecycle, heartbeat, token refresh are now in useWidgetSession hook)
   // (article suggestions, email capture, message sending are now in ConversationView component)
