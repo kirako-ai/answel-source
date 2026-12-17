@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "./icons";
+import { Check, X } from "./icons";
 import type { Id } from "@answel/convex/dataModel";
 import { useWidgetMutation, widgetMutationRef } from "./lib/convex/hooks";
 import { useT, useWidgetLanguage, type MessageKey } from "./i18n";
@@ -80,7 +80,9 @@ export function CsatPrompt({
     return (
       <div className="answel-csat-prompt" data-testid="widget-csat-prompt">
         <div className="answel-csat-success" data-testid="widget-csat-success">
-          <div className="answel-csat-success-icon">✓</div>
+          <div className="answel-csat-success-icon">
+            <Check size={24} />
+          </div>
           <p className="answel-csat-success-text" data-testid="widget-csat-success-text">
             {t("csat.thanks")}
           </p>

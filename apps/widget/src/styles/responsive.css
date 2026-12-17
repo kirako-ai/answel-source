@@ -11,15 +11,6 @@
     border-radius: 12px;
   }
 
-  .answel-launcher {
-    width: 58px;
-    height: 58px;
-  }
-
-  .answel-header {
-    padding: 14px 16px;
-  }
-
   .answel-conversation-item {
     padding: 16px;
     min-height: 72px;

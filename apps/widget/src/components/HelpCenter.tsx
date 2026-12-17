@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Id } from "@answel/convex/dataModel";
-import { Search, Book, ChevronLeft } from "../icons";
+import { Search, Book, ChevronLeft, ChevronRight } from "../icons";
 import { toPlainTextExcerpt } from "../utils/parseMarkdown";
 import { useT, useTn, type Translate } from "../i18n";
 
@@ -248,9 +248,7 @@ export function HelpCenter({
                     {tn("help.articleCount", group.articles.length)}
                   </div>
                 </div>
-                <span className="answel-collection-item-chevron" aria-hidden="true">
-                  ›
-                </span>
+                <ChevronRight className="answel-collection-item-chevron" size={18} />
               </button>
             ))}
           </>

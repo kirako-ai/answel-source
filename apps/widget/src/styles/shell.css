@@ -1,11 +1,12 @@
 .answel-chat {
   width: 380px;
   height: 560px;
-  background: var(--answel-bg-surface);
-  border-radius: 16px;
-  box-shadow:
-    0 12px 40px var(--answel-shadow-color),
-    0 0 0 1px var(--answel-border-color);
+  box-sizing: border-box;
+  background: var(--answel-bg);
+  color: var(--answel-text);
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-panel);
+  box-shadow: var(--answel-shadow-panel);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -30,100 +31,58 @@
   }
 }
 
+/* Header (components/ui/Header.tsx): back, client logo, title and status line, actions, close */
 .answel-header {
-  background: var(--answel-background-color);
-  color: var(--answel-text-on-background);
-  padding: 14px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 600;
-  font-size: 15px;
-  min-height: 52px;
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--answel-space-2-5);
+  min-height: 60px;
+  padding: var(--answel-space-3) var(--answel-space-3) var(--answel-space-3) var(--answel-space-3-5);
+  border-bottom: 1px solid var(--answel-border);
+  background: var(--answel-bg);
+  color: var(--answel-text);
+  flex-shrink: 0;
 }
 
-/* Ensure all header icons/buttons use accessible foreground on header background */
-.answel-header button,
-.answel-header a,
-.answel-header svg {
-  color: var(--answel-text-on-background) !important;
+.answel-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.answel-header-title {
+  display: block;
+  font-size: var(--answel-font-size-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--answel-line-height-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.answel-header-status {
+  display: flex;
+  align-items: center;
+  gap: var(--answel-space-1-5);
+  margin-top: 2px;
+  font-size: var(--answel-font-size-sm);
+  line-height: var(--answel-line-height-tight);
+  color: var(--answel-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .answel-header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.answel-header-actions button {
-  background: color-mix(in srgb, var(--answel-text-on-background) 12%, transparent);
-  border: none;
-  color: var(--answel-text-on-background);
-  cursor: pointer;
-  padding: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  transition: background 0.15s ease;
-}
-
-.answel-header-actions button:hover {
-  background: color-mix(in srgb, var(--answel-text-on-background) 20%, transparent);
-}
-
-.answel-header-actions button:active {
-  background: color-mix(in srgb, var(--answel-text-on-background) 28%, transparent);
-}
-
-.answel-header-actions button:focus-visible {
-  outline: 2px solid var(--answel-text-on-background);
-  outline-offset: 2px;
-}
-
-.answel-header-actions button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.answel-header-actions button svg {
-  width: 18px;
-  height: 18px;
+  gap: var(--answel-space-1);
+  flex: none;
 }
 
 @media (max-width: 900px) {
   .answel-article-size-toggle {
     display: none !important;
   }
-}
-
-.answel-close {
-  background: none;
-  border: none;
-  color: var(--answel-text-on-background);
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.85;
-  transition:
-    opacity 0.2s,
-    background 0.2s;
-  border-radius: 6px;
-}
-
-.answel-close:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--answel-text-on-background) 16%, transparent);
-}
-
-.answel-close:active {
-  background: color-mix(in srgb, var(--answel-text-on-background) 24%, transparent);
-}
-
-.answel-close:focus-visible {
-  outline: 2px solid var(--answel-text-on-background);
-  outline-offset: 2px;
 }

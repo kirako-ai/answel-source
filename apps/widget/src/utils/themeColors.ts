@@ -26,6 +26,19 @@ export const WIDGET_DARK_MUTED_BG = "#1f2937";
 
 export const WIDGET_LIGHT_FALLBACK_TEXT = "#1f2937";
 export const WIDGET_DARK_FALLBACK_TEXT = "#f9fafb";
+
+// Copies of the answel neutrals in tokens.css (--answel-bg and --answel-text, light and dark),
+// kept in sync by the same test. The primary fill is checked against them.
+export const WIDGET_LIGHT_BG = "#ffffff";
+export const WIDGET_DARK_BG = "#0a0a0a";
+export const WIDGET_LIGHT_TEXT = "#0a0a0a";
+export const WIDGET_DARK_TEXT = "#ededed";
+
+/**
+ * Below this contrast with the widget background, a filled button in the customer's color no
+ * longer stands out (a graphite in dark theme, a near-white in light theme).
+ */
+export const MIN_PRIMARY_FILL_CONTRAST = 1.6;
 const WCAG_AA_CONTRAST = 4.5;
 const SEARCH_CONTRAST_MARGIN = 0.1;
 
@@ -247,6 +260,20 @@ export function computePrimaryHoverFill(primaryHex: string): string {
   return rgbToHex(hslToRgb({ h, s, l: nextL }));
 }
 
+/**
+ * Color of the filled surfaces (primary buttons, launcher, visitor bubbles, logo square): the
+ * customer's primary color, or the theme's text color when the primary color is too close to the
+ * widget background to be seen, like the app's "inverse" button. Invalid colors are kept as is.
+ */
+export function computePrimaryFill(primaryColor: string, effectiveTheme: "light" | "dark"): string {
+  const background = effectiveTheme === "dark" ? WIDGET_DARK_BG : WIDGET_LIGHT_BG;
+  const contrast = contrastRatioHex(primaryColor, background);
+  if (contrast === null || contrast >= MIN_PRIMARY_FILL_CONTRAST) {
+    return primaryColor;
+  }
+  return effectiveTheme === "dark" ? WIDGET_DARK_TEXT : WIDGET_LIGHT_TEXT;
+}
+
 export function computeWidgetThemeVariables(
   primaryColor: string,
   backgroundColor: string,
@@ -263,6 +290,8 @@ export function computeWidgetThemeVariables(
 
   const primaryHover = computePrimaryHoverFill(primaryColor);
 
+  const primaryFill = computePrimaryFill(primaryColor, effectiveTheme);
+
   return {
     "--answel-primary-color": primaryColor,
     "--answel-background-color": backgroundColor,
@@ -276,5 +305,8 @@ export function computeWidgetThemeVariables(
     "--answel-primary-text-hover":
       effectiveTheme === "dark" ? primaryTextHoverDark : primaryTextHoverLight,
     "--answel-primary-hover": primaryHover,
+    "--answel-primary-fill": primaryFill,
+    "--answel-primary-fill-hover": computePrimaryHoverFill(primaryFill),
+    "--answel-text-on-primary-fill": readableTextOnColor(primaryFill),
   };
 }

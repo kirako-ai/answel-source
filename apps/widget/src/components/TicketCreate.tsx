@@ -5,7 +5,8 @@ import {
   type ErrorFeedbackMessage,
   type StagedSupportAttachment,
 } from "@answel/web-shared";
-import { ChevronLeft, Paperclip, X } from "../icons";
+import { Paperclip, X } from "../icons";
+import { Header } from "./ui";
 import { ErrorFeedbackBanner } from "./ErrorFeedbackBanner";
 import { formatAttachmentSize } from "../utils/visitorFeedback";
 import { useT, useWidgetLanguage, type Translate } from "../i18n";
@@ -83,17 +84,7 @@ export function TicketCreate({
 
   return (
     <div className="answel-chat">
-      <div className="answel-header">
-        <button onClick={onBack} className="answel-back">
-          <ChevronLeft />
-        </button>
-        <span>{t("ticketCreate.header")}</span>
-        <div className="answel-header-actions">
-          <button onClick={onClose} className="answel-close" aria-label={t("header.close")}>
-            <X />
-          </button>
-        </div>
-      </div>
+      <Header title={t("ticketCreate.header")} onBack={onBack} onClose={onClose} />
       <div className="answel-ticket-form">
         <input
           ref={attachmentInputRef}

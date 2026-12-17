@@ -10,6 +10,7 @@ export const en = {
   "launcher.openWithUnread": "Open chat widget, {count} unread messages",
   "header.newConversation": "New conversation",
   "header.close": "Close",
+  "header.back": "Back",
   "shell.sourceCode": "Source code",
   "tab.home.title": "Home",
   "tab.home.label": "Home",

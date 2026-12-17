@@ -1,13 +1,15 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { Id } from "@answel/convex/dataModel";
 import { uploadSupportAttachments, type StagedSupportAttachment } from "@answel/web-shared";
-import { ChevronLeft, X, User } from "../icons";
+import { User } from "../icons";
+import { Header, IconButton, type HeaderStatus } from "./ui";
+import { formatExpectedReplyTime } from "../utils/officeHours";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useConversationViewConvex } from "../hooks/convex/useConversationViewConvex";
 import { parseMarkdown } from "../utils/parseMarkdown";
 import { getDisplayedMessageContent } from "../utils/welcomeMessage";
 import { getVisitorErrorFeedback, validateVisitorAttachments } from "../utils/visitorFeedback";
-import { useT, useWidgetLanguage } from "../i18n";
+import { useT, useTn, useWidgetLanguage } from "../i18n";
 import { MANUAL_HANDOFF_REASON } from "./conversationView/constants";
 import { canTalkToHuman } from "./conversationView/helpers";
 import { ConversationFooter } from "./conversationView/Footer";
@@ -34,11 +36,13 @@ export function ConversationView({
   officeHoursStatus,
   expectedReplyTimeMinutes,
   commonIssueButtons,
+  logo,
   onBack,
   onClose,
   onSelectArticle,
 }: ConversationViewProps) {
   const t = useT();
+  const tn = useTn();
   const language = useWidgetLanguage();
   const [inputValue, setInputValue] = useState("");
   const [isAiTyping, setIsAiTyping] = useState(false);
@@ -109,6 +113,20 @@ export function ConversationView({
     persistedVisitorProfile !== undefined && !persistedVisitorProfile?.externalUserId;
   const visitorAgent = visitorAgentSettings?.enabled && isProspect ? visitorAgentSettings : null;
   const visitorAgentCapturesLeads = Boolean(visitorAgent?.leadCaptureEnabled);
+  // The workspace name is only public when the visitor agent is on
+  const companyName = visitorAgentSettings?.companyName ?? null;
+  // Reply time, or the offline notice, under the title when the customer shows it
+  let headerStatus: HeaderStatus | null = null;
+  if (automationSettings?.showReplyTimeEnabled && officeHoursStatus) {
+    if (!officeHoursStatus.isOpen) {
+      headerStatus = { text: t("officeHours.offline"), tone: "offline" };
+    } else if (expectedReplyTimeMinutes) {
+      headerStatus = {
+        text: formatExpectedReplyTime(expectedReplyTimeMinutes, tn),
+        tone: "online",
+      };
+    }
+  }
   const agentMessageCount =
     messages?.filter((m: { senderType: string }) => m.senderType !== "visitor").length ?? 0;
 
@@ -525,41 +543,26 @@ export function ConversationView({
 
   return (
     <div className="answel-chat">
-      <div className="answel-header">
-        <button
-          onClick={onBack}
-          className="answel-back"
-          data-testid="widget-back-button"
-          type="button"
-          aria-label={t("conversation.back")}
-        >
-          <ChevronLeft />
-        </button>
-        <span>{t("conversation.header")}</span>
-        <div className="answel-header-actions">
-          {canTalkToHuman(aiSettings?.enabled, conversationData?.aiWorkflowState) && (
-            <button
-              onClick={handleTalkToHuman}
+      <Header
+        title={companyName ?? t("conversation.header")}
+        logo={{ url: logo, name: companyName }}
+        status={headerStatus}
+        onBack={onBack}
+        backTestId="widget-back-button"
+        onClose={onClose}
+        closeTestId="widget-close-button"
+        actions={
+          canTalkToHuman(aiSettings?.enabled, conversationData?.aiWorkflowState) && (
+            <IconButton
               className="answel-talk-to-human"
-              title={t("conversation.talkToHuman")}
-              aria-label={t("conversation.talkToHuman")}
+              label={t("conversation.talkToHuman")}
+              icon={<User />}
+              onClick={handleTalkToHuman}
               data-testid="widget-talk-to-human"
-              type="button"
-            >
-              <User />
-            </button>
-          )}
-          <button
-            onClick={onClose}
-            className="answel-close"
-            data-testid="widget-close-button"
-            type="button"
-            aria-label={t("header.close")}
-          >
-            <X />
-          </button>
-        </div>
-      </div>
+            />
+          )
+        }
+      />
 
       <ConversationMessageList
         messages={messages}
@@ -604,7 +607,6 @@ export function ConversationView({
         onEmailSubmit={handleEmailSubmit}
         onEmailDismiss={handleEmailDismiss}
         officeHoursStatus={officeHoursStatus}
-        expectedReplyTimeMinutes={expectedReplyTimeMinutes}
         commonIssueButtons={
           visitorAgent && visitorAgent.quickActions.length > 0 ? undefined : commonIssueButtons
         }

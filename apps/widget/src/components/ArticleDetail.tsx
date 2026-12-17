@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { ChevronLeft, Maximize2, Minimize2, X } from "../icons";
+import { Maximize2, Minimize2 } from "../icons";
+import { Header, IconButton } from "./ui";
 import { parseMarkdown } from "../utils/parseMarkdown";
 import { useT } from "../i18n";
 
@@ -42,26 +43,20 @@ export function ArticleDetail({
     <div
       className={`answel-chat answel-chat-article-detail ${isLargeScreen ? "answel-chat-article-large" : ""} ${isCollapsingLargeScreen ? "answel-chat-article-collapsing" : ""}`}
     >
-      <div className="answel-header">
-        <button onClick={onBack} className="answel-back">
-          <ChevronLeft />
-        </button>
-        <span>{t("article.header")}</span>
-        <div className="answel-header-actions">
-          <button
-            onClick={onToggleLargeScreen}
+      <Header
+        title={t("article.header")}
+        onBack={onBack}
+        onClose={onClose}
+        actions={
+          <IconButton
             className="answel-article-size-toggle"
-            title={sizeToggleLabel}
-            aria-label={sizeToggleLabel}
+            label={sizeToggleLabel}
+            icon={isLargeScreen && !isCollapsingLargeScreen ? <Minimize2 /> : <Maximize2 />}
+            onClick={onToggleLargeScreen}
             disabled={isCollapsingLargeScreen}
-          >
-            {isLargeScreen && !isCollapsingLargeScreen ? <Minimize2 /> : <Maximize2 />}
-          </button>
-          <button onClick={onClose} className="answel-close" aria-label={t("header.close")}>
-            <X />
-          </button>
-        </div>
-      </div>
+          />
+        }
+      />
       <div
         className={`answel-article-detail ${isLargeScreen ? "answel-article-detail-large" : ""}`}
       >

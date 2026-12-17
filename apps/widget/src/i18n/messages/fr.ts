@@ -6,6 +6,7 @@ export const fr: Messages = {
   "launcher.openWithUnread": "Ouvrir la messagerie, {count} messages non lus",
   "header.newConversation": "Nouvelle conversation",
   "header.close": "Fermer",
+  "header.back": "Retour",
   "shell.sourceCode": "Code source",
   "tab.home.title": "Accueil",
   "tab.home.label": "Accueil",

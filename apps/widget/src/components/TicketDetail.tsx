@@ -6,7 +6,8 @@ import {
   type StagedSupportAttachment,
   type SupportAttachmentDescriptor,
 } from "@answel/web-shared";
-import { ChevronLeft, Paperclip, X, Send } from "../icons";
+import { Paperclip, X, Send } from "../icons";
+import { Header } from "./ui";
 import { formatTime } from "../utils/format";
 import { getTicketStatusLabel } from "../utils/ticketStatus";
 import { formatAttachmentSize } from "../utils/visitorFeedback";
@@ -130,17 +131,7 @@ export function TicketDetail({
 
   return (
     <div className="answel-chat">
-      <div className="answel-header">
-        <button onClick={onBack} className="answel-back">
-          <ChevronLeft />
-        </button>
-        <span>{t("ticket.header")}</span>
-        <div className="answel-header-actions">
-          <button onClick={onClose} className="answel-close" aria-label={t("header.close")}>
-            <X />
-          </button>
-        </div>
-      </div>
+      <Header title={t("ticket.header")} onBack={onBack} onClose={onClose} />
       {ticket ? (
         <div className="answel-ticket-detail">
           <input

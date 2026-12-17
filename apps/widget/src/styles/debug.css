@@ -25,7 +25,9 @@
   border: none;
   color: #9ca3af;
   cursor: pointer;
-  font-size: 18px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
 }
 
 .answel-debug-content {

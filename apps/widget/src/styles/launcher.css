@@ -1,96 +1,75 @@
+/* Launcher (components/ui/Launcher.tsx): flat circle in the primary fill, unread count pill */
 .answel-launcher {
+  box-sizing: border-box;
   position: relative;
-  isolation: isolate;
-  width: 62px;
-  height: 62px;
-  border-radius: 999px;
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--answel-primary-color) 90%, white 9%) 0%,
-    color-mix(in srgb, var(--answel-primary-color) 80%, black 10%) 100%
-  );
-  border: 1px solid color-mix(in srgb, var(--answel-primary-color) 55%, white 25%);
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
+  box-shadow: var(--answel-shadow-launcher);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--answel-text-on-primary);
-  box-shadow:
-    0 12px 24px color-mix(in srgb, var(--answel-primary-color) 38%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 32%, transparent);
   transition:
-    transform 0.18s ease,
-    box-shadow 0.22s ease,
-    filter 0.2s ease;
+    background-color 0.15s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.answel-launcher::before {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.35), transparent 50%);
-  z-index: 0;
-}
-
-.answel-launcher > * {
-  position: relative;
-  z-index: var(--answel-z-raised);
-}
-
-.answel-launcher svg {
-  width: 29px;
-  height: 29px;
-  stroke-width: 2.2;
+.answel-launcher svg,
+.answel-launcher-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .answel-launcher-icon {
-  width: 29px;
-  height: 29px;
   object-fit: contain;
 }
 
 .answel-launcher:hover {
-  transform: translateY(-1px) scale(1.03);
-  box-shadow:
-    0 16px 30px color-mix(in srgb, var(--answel-primary-color) 44%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 40%, transparent);
-  filter: saturate(1.06);
+  background: var(--answel-primary-fill-hover);
+  transform: translateY(-1px);
 }
 
 .answel-launcher:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .answel-launcher:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, white 94%, transparent),
-    0 0 0 6px color-mix(in srgb, var(--answel-primary-color) 38%, transparent),
-    0 12px 24px color-mix(in srgb, var(--answel-primary-color) 36%, transparent);
+  outline: 2px solid var(--answel-primary-fill);
+  outline-offset: 3px;
 }
 
-.answel-launcher-has-unread::after {
-  content: "";
+.answel-unread-badge {
+  box-sizing: border-box;
   position: absolute;
-  inset: -5px;
-  border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--answel-primary-color) 30%, transparent);
-  z-index: 0;
-  animation: answel-launcher-pulse 2s ease-out infinite;
+  top: -2px;
+  right: -2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid var(--answel-bg);
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-danger);
+  /* White on the light theme's red, near-black on the dark theme's lighter red: both AA */
+  color: var(--answel-bg);
+  font-family: var(--answel-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
 }
 
-@keyframes answel-launcher-pulse {
-  0% {
-    opacity: 0.72;
-    transform: scale(0.96);
+@media (prefers-reduced-motion: reduce) {
+  .answel-launcher {
+    transition: none;
   }
-  70% {
-    opacity: 0;
-    transform: scale(1.14);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.14);
+
+  .answel-launcher:hover,
+  .answel-launcher:active {
+    transform: none;
   }
 }

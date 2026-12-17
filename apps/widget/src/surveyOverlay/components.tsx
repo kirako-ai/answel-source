@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { SurveyQuestion } from "./types";
 import { useT } from "../i18n";
 import { readableTextOnColor } from "../utils/themeColors";
+import { Check, X } from "../icons";
 
 interface SurveyContainerProps {
   children: React.ReactNode;
@@ -19,7 +20,7 @@ export function SmallFormatContainer({ children, onDismiss, showDismiss }: Surve
           onClick={onDismiss}
           aria-label={t("common.dismiss")}
         >
-          ×
+          <X size={16} />
         </button>
       )}
       {children}
@@ -39,7 +40,7 @@ export function LargeFormatContainer({ children, onDismiss, showDismiss }: Surve
             onClick={onDismiss}
             aria-label={t("common.dismiss")}
           >
-            ×
+            <X size={16} />
           </button>
         )}
         {children}
@@ -422,7 +423,12 @@ function MultipleChoiceQuestion({
               className={`answel-survey-choice-indicator ${allowMultiple ? "answel-survey-choice-checkbox" : "answel-survey-choice-radio"}`}
               style={isSelected ? indicatorSelectedStyle : undefined}
             >
-              {isSelected && (allowMultiple ? "✓" : "●")}
+              {isSelected &&
+                (allowMultiple ? (
+                  <Check size={12} strokeWidth={3} />
+                ) : (
+                  <span className="answel-survey-choice-dot" />
+                ))}
             </span>
             {choice}
           </button>

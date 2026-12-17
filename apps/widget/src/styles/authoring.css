@@ -125,6 +125,9 @@
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   transition: all 0.2s;
 }
 
@@ -287,6 +290,14 @@
   border-radius: 6px;
   font-size: 12px;
   margin-bottom: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.answel-authoring-warning svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .answel-authoring-confirm-actions {

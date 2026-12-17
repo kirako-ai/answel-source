@@ -3,6 +3,7 @@ import { scoreSelectorQuality, type SelectorQualityMetadata } from "@answel/sdk-
 import type { Id } from "@answel/convex/dataModel";
 import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-shared";
 import { ErrorFeedbackBanner } from "./components/ErrorFeedbackBanner";
+import { AlertTriangle } from "./icons";
 import {
   useWidgetMutation,
   useWidgetQuery,
@@ -146,9 +147,7 @@ export function TooltipAuthoringOverlay({
   const sessionData = useWidgetQuery(validateTooltipAuthoringSessionQueryRef, {
     token,
     workspaceId,
-  }) as
-    | TooltipSessionData
-    | undefined;
+  }) as TooltipSessionData | undefined;
   const updateSelectorMutation = useWidgetMutation(updateTooltipSelectorMutationRef);
   const endSessionMutation = useWidgetMutation(endTooltipAuthoringSessionMutationRef);
 
@@ -415,7 +414,8 @@ export function TooltipAuthoringOverlay({
                   className="answel-authoring-warning"
                   data-testid="tooltip-authoring-warning"
                 >
-                  ⚠️ {warning}
+                  <AlertTriangle size={14} />
+                  {warning}
                 </div>
               ))}
             </div>

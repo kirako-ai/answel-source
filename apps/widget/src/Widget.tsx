@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { MessageCircle, Plus } from "./icons";
+import { Plus, X } from "./icons";
+import { Launcher } from "./components/ui";
 import { Home as HomeComponent, useHomeConfig } from "./components/Home";
 import { ConversationList } from "./components/ConversationList";
 import { ConversationView } from "./components/ConversationView";
@@ -1204,9 +1205,13 @@ export function Widget({
   const debugPanel = (
     <div className="answel-debug">
       <div className="answel-debug-header">
-        <span>🔧 Debug Panel</span>
-        <button onClick={() => setShowDebug(false)} className="answel-debug-close">
-          ×
+        <span>Debug Panel</span>
+        <button
+          onClick={() => setShowDebug(false)}
+          className="answel-debug-close"
+          aria-label="Close debug panel"
+        >
+          <X size={16} />
         </button>
       </div>
       <div className="answel-debug-content">
@@ -1230,10 +1235,10 @@ export function Widget({
           <p>
             <strong>Status:</strong>{" "}
             {workspaceError
-              ? `❌ ${workspaceError}`
+              ? `Error: ${workspaceError}`
               : workspaceValidation
-                ? "✅ Valid"
-                : "⏳ Loading..."}
+                ? "Valid"
+                : "Loading..."}
           </p>
           <p>
             <strong>Visitor:</strong> {visitorId || "none"}
@@ -1419,31 +1424,11 @@ export function Widget({
         )}
         {showDebug && debugPanel}
         {view === "launcher" && messengerSettings.showLauncher && (
-          <button
+          <Launcher
             onClick={handleOpenWidget}
-            className={`answel-launcher ${normalizedUnreadCount > 0 ? "answel-launcher-has-unread" : ""}`}
-            data-testid="widget-launcher"
-            aria-label={
-              normalizedUnreadCount > 0
-                ? t("launcher.openWithUnread", { count: normalizedUnreadCount })
-                : t("launcher.open")
-            }
-          >
-            {messengerSettings.launcherIconUrl ? (
-              <img
-                src={messengerSettings.launcherIconUrl}
-                alt=""
-                className="answel-launcher-icon"
-              />
-            ) : (
-              <MessageCircle />
-            )}
-            {normalizedUnreadCount > 0 && (
-              <span className="answel-unread-badge">
-                {normalizedUnreadCount > 99 ? "99+" : normalizedUnreadCount}
-              </span>
-            )}
-          </button>
+            unreadCount={normalizedUnreadCount}
+            iconUrl={messengerSettings.launcherIconUrl}
+          />
         )}
         {view === "conversation-list" && renderMainShell()}
         {view === "conversation" && conversationId && visitorId && activeWorkspaceId && (
@@ -1467,6 +1452,7 @@ export function Widget({
             }
             expectedReplyTimeMinutes={officeHoursStatus?.expectedReplyTimeMinutes ?? undefined}
             commonIssueButtons={commonIssueButtons}
+            logo={messengerSettings.logo}
             onBack={handleBackToList}
             onClose={handleCloseWidget}
             onSelectArticle={openArticleDetail}

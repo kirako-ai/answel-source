@@ -3,6 +3,7 @@ import type { ElementPosition, TooltipPosition, TourStep } from "./types";
 
 import { useT } from "../i18n";
 import { readableTextOnColor } from "../utils/themeColors";
+import { MoreHorizontal, X } from "../icons";
 
 type AsyncHandler = () => void | Promise<void>;
 
@@ -106,7 +107,7 @@ export function TourRecoveryModal({
         className="answel-tour-close"
         aria-label={t("tour.dismiss")}
       >
-        ×
+        <X size={16} />
       </button>
     </div>
   );
@@ -148,7 +149,7 @@ export function TourRouteHintModal({
         className="answel-tour-close"
         aria-label={t("tour.dismiss")}
       >
-        ×
+        <X size={16} />
       </button>
     </div>
   );
@@ -299,7 +300,7 @@ export function TourPointerStepCard({
                 className="answel-tour-btn-more"
                 aria-label={t("tour.moreOptions")}
               >
-                ⋯
+                <MoreHorizontal size={18} />
               </button>
               {showMoreMenu && (
                 <div className="answel-tour-more-menu">
@@ -360,7 +361,7 @@ export function TourPointerStepCard({
         className="answel-tour-close"
         aria-label={t("tour.dismiss")}
       >
-        ×
+        <X size={16} />
       </button>
     </div>
   );
@@ -452,7 +453,7 @@ export function TourPostStepCard({
                 className="answel-tour-btn-more"
                 aria-label={t("tour.moreOptions")}
               >
-                ⋯
+                <MoreHorizontal size={18} />
               </button>
               {showMoreMenu && (
                 <div className="answel-tour-more-menu">
@@ -504,7 +505,7 @@ export function TourPostStepCard({
         className="answel-tour-close"
         aria-label={t("tour.dismiss")}
       >
-        ×
+        <X size={16} />
       </button>
     </div>
   );

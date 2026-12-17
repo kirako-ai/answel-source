@@ -23,7 +23,6 @@ describe("ConversationFooter", () => {
         onEmailSubmit={vi.fn()}
         onEmailDismiss={vi.fn()}
         officeHoursStatus={undefined}
-        expectedReplyTimeMinutes={undefined}
         commonIssueButtons={[]}
         hasMessages
         onSelectArticle={vi.fn()}
@@ -98,7 +97,6 @@ describe("ConversationFooter", () => {
         onEmailSubmit={vi.fn()}
         onEmailDismiss={vi.fn()}
         officeHoursStatus={undefined}
-        expectedReplyTimeMinutes={undefined}
         commonIssueButtons={[]}
         hasMessages
         onSelectArticle={vi.fn()}

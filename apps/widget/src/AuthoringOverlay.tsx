@@ -3,6 +3,7 @@ import type { Id } from "@answel/convex/dataModel";
 import { normalizeUnknownError, type ErrorFeedbackMessage } from "@answel/web-shared";
 import { scoreSelectorQuality } from "@answel/sdk-core";
 import { ErrorFeedbackBanner } from "./components/ErrorFeedbackBanner";
+import { AlertTriangle, ArrowLeft, ArrowRight } from "./icons";
 import { readableTextOnColor } from "./utils/themeColors";
 import {
   useWidgetMutation,
@@ -430,7 +431,8 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
             disabled={currentStepIndex === 0}
             className="answel-authoring-nav-btn"
           >
-            ← Previous
+            <ArrowLeft size={14} />
+            Previous
           </button>
           <span className="answel-authoring-step-indicator">
             Step {currentStepIndex + 1} of {steps.length}
@@ -440,7 +442,8 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
             disabled={currentStepIndex >= steps.length - 1}
             className="answel-authoring-nav-btn"
           >
-            Next →
+            Next
+            <ArrowRight size={14} />
           </button>
         </div>
         <div className="answel-authoring-toolbar-right">
@@ -521,7 +524,8 @@ export function AuthoringOverlay({ token, onExit }: AuthoringOverlayProps) {
             <div className="answel-authoring-warnings">
               {selectorWarnings.map((warning, i) => (
                 <div key={i} className="answel-authoring-warning">
-                  ⚠️ {warning}
+                  <AlertTriangle size={14} />
+                  {warning}
                 </div>
               ))}
             </div>

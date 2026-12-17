@@ -189,34 +189,6 @@
   font-style: italic;
 }
 
-.answel-talk-to-human {
-  background: color-mix(in srgb, var(--answel-text-on-background) 15%, transparent);
-  border: none;
-  color: var(--answel-text-on-background);
-  cursor: pointer;
-  padding: 6px 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  opacity: 0.9;
-  transition:
-    opacity 0.2s,
-    background 0.2s;
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.answel-talk-to-human:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--answel-text-on-background) 24%, transparent);
-}
-
-.answel-talk-to-human:focus-visible {
-  outline: 2px solid var(--answel-text-on-background);
-  outline-offset: 2px;
-}
-
 .answel-typing {
   animation: pulse 1.5s ease-in-out infinite;
 }

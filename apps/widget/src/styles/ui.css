@@ -1,0 +1,450 @@
+/*
+ * Base components (components/ui): buttons, icon buttons, fields, badges, cards and rows,
+ * avatars, labels. Tokens only (tokens.css); see docs/design/widget-maquette-v1.html.
+ * No global box-sizing in the widget: each component sets its own.
+ */
+
+/* Mono caps label: timestamps, section titles, counts */
+.answel-label {
+  font-family: var(--answel-font-mono);
+  font-size: var(--answel-font-size-2xs);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--answel-muted);
+}
+
+/* Button */
+.answel-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--answel-space-2);
+  height: 40px;
+  padding: 0 var(--answel-space-4);
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--answel-radius-pill);
+  font-family: inherit;
+  font-size: var(--answel-font-size-base);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.answel-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.answel-btn-sm {
+  height: 32px;
+  padding: 0 var(--answel-space-3);
+  font-size: var(--answel-font-size-sm);
+}
+
+.answel-btn-block {
+  width: 100%;
+}
+
+.answel-btn-primary {
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
+}
+
+.answel-btn-primary:hover:not(:disabled) {
+  background: var(--answel-primary-fill-hover);
+}
+
+.answel-btn-outline {
+  background: transparent;
+  color: var(--answel-text);
+  border-color: var(--answel-border-strong);
+}
+
+.answel-btn-outline:hover:not(:disabled) {
+  background: var(--answel-surface-2);
+}
+
+.answel-btn-ghost {
+  background: transparent;
+  color: var(--answel-text);
+}
+
+.answel-btn-ghost:hover:not(:disabled) {
+  background: var(--answel-surface-2);
+}
+
+.answel-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.answel-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.answel-btn:focus-visible,
+.answel-icon-btn:focus-visible {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 2px;
+}
+
+/* Icon button: 32 px square, radius 8 */
+.answel-icon-btn {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--answel-radius-control);
+  background: transparent;
+  color: var(--answel-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.answel-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.answel-icon-btn:hover:not(:disabled) {
+  background: var(--answel-surface-2);
+  color: var(--answel-text);
+}
+
+.answel-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Text field (with an optional leading icon) and textarea */
+.answel-field {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--answel-space-2);
+  height: 40px;
+  padding: 0 var(--answel-space-3);
+  border: 1px solid var(--answel-border-strong);
+  border-radius: var(--answel-radius-input);
+  background: var(--answel-bg);
+  color: var(--answel-muted);
+}
+
+.answel-field:focus-within,
+.answel-textarea:focus {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 1px;
+}
+
+.answel-field > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.answel-field-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--answel-text);
+  font-family: inherit;
+  font-size: var(--answel-font-size-md);
+}
+
+.answel-field-input::placeholder,
+.answel-textarea::placeholder {
+  color: var(--answel-muted);
+  opacity: 1;
+}
+
+.answel-textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px var(--answel-space-3);
+  margin: 0;
+  border: 1px solid var(--answel-border-strong);
+  border-radius: var(--answel-radius-input);
+  background: var(--answel-bg);
+  color: var(--answel-text);
+  font-family: inherit;
+  font-size: var(--answel-font-size-md);
+  line-height: var(--answel-line-height);
+  resize: none;
+  overflow-y: auto;
+}
+
+/* Badge: mono caps, radius 6 */
+.answel-badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--answel-space-1-5);
+  padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, var(--answel-badge-color) 35%, transparent);
+  border-radius: var(--answel-radius-badge);
+  background: color-mix(in srgb, var(--answel-badge-color) 8%, transparent);
+  color: var(--answel-badge-color);
+  font-family: var(--answel-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  --answel-badge-color: var(--answel-muted);
+}
+
+.answel-badge-ai {
+  --answel-badge-color: var(--answel-primary-text);
+}
+
+.answel-badge-ok {
+  --answel-badge-color: var(--answel-ok);
+}
+
+.answel-badge-warn {
+  --answel-badge-color: var(--answel-warn);
+}
+
+.answel-badge-danger {
+  --answel-badge-color: var(--answel-danger);
+}
+
+.answel-badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--answel-radius-pill);
+  background: currentColor;
+  flex: none;
+}
+
+/* Status dot (header, reply time) */
+.answel-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-ok);
+  flex: none;
+}
+
+.answel-status-dot-offline {
+  background: var(--answel-muted);
+}
+
+/* Card and list row */
+.answel-card {
+  box-sizing: border-box;
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-card);
+  background: var(--answel-surface);
+  color: var(--answel-text);
+  overflow: hidden;
+}
+
+.answel-card-padded {
+  padding: var(--answel-space-3-5);
+}
+
+.answel-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--answel-space-2-5);
+  width: 100%;
+  padding: 11px var(--answel-space-3);
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--answel-text);
+  font-family: inherit;
+  font-size: var(--answel-font-size-md);
+  text-align: start;
+}
+
+.answel-row + .answel-row {
+  border-top: 1px solid var(--answel-border);
+}
+
+button.answel-row,
+a.answel-row {
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+button.answel-row:hover,
+a.answel-row:hover {
+  background: var(--answel-surface-2);
+}
+
+button.answel-row:focus-visible,
+a.answel-row:focus-visible {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: -2px;
+}
+
+.answel-row-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.answel-row-title {
+  display: block;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.answel-row-description {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--answel-font-size-sm);
+  color: var(--answel-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.answel-row-description.answel-label {
+  margin-top: var(--answel-space-1);
+}
+
+.answel-row-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--answel-muted);
+  flex: none;
+}
+
+/* Square holding an icon, at the start of a row */
+.answel-tile {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--answel-border);
+  border-radius: var(--answel-radius-control);
+  background: var(--answel-surface-2);
+  color: var(--answel-muted);
+}
+
+.answel-tile svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Avatar: initials in mono, or a photo */
+.answel-avatar {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--answel-radius-pill);
+  background: var(--answel-surface-2);
+  color: var(--answel-muted);
+  font-family: var(--answel-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.answel-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.answel-avatar-sm {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+
+.answel-avatar-lg {
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+
+.answel-avatar-stack {
+  display: flex;
+}
+
+.answel-avatar-stack .answel-avatar {
+  border: 2px solid var(--answel-bg);
+}
+
+.answel-avatar-stack .answel-avatar + .answel-avatar {
+  margin-left: -6px;
+}
+
+/* Client logo: image, or the first letter of the name on the primary fill */
+.answel-logo {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--answel-radius-control);
+  background: var(--answel-primary-fill);
+  color: var(--answel-text-on-primary-fill);
+  font-size: var(--answel-font-size-base);
+  font-weight: 600;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.answel-logo-image {
+  background: transparent;
+}
+
+.answel-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answel-btn,
+  .answel-icon-btn,
+  .answel-row {
+    transition: none;
+  }
+
+  .answel-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

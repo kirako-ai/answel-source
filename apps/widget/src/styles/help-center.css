@@ -103,9 +103,8 @@
 }
 
 .answel-collection-item-chevron {
-  font-size: 22px;
-  line-height: 1;
-  color: var(--answel-primary-text);
+  flex: none;
+  color: var(--answel-muted);
 }
 
 .answel-collection-back {

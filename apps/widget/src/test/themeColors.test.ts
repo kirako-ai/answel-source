@@ -2,14 +2,20 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  MIN_PRIMARY_FILL_CONTRAST,
+  WIDGET_DARK_BG,
   WIDGET_DARK_FALLBACK_TEXT,
   WIDGET_DARK_MUTED_BG,
   WIDGET_DARK_SURFACE_BG,
+  WIDGET_DARK_TEXT,
+  WIDGET_LIGHT_BG,
   WIDGET_LIGHT_FALLBACK_TEXT,
   WIDGET_LIGHT_MUTED_BG,
   WIDGET_LIGHT_SURFACE_BG,
+  WIDGET_LIGHT_TEXT,
   accessibleAccentOnBackground,
   computeHoverAccent,
+  computePrimaryFill,
   computePrimaryHoverFill,
   computeWidgetThemeVariables,
   contrastRatioHex,
@@ -152,6 +158,51 @@ describe("widget theme color derivation", () => {
     expect(computePrimaryHoverFill("#5ce1e6")).not.toBe("#5ce1e6");
   });
 
+  it.each(PALETTE_CASES)(
+    "keeps the primary fill visible on the widget background and its text readable for $name ($primary)",
+    ({ primary }) => {
+      for (const [theme, background] of [
+        ["light", WIDGET_LIGHT_BG],
+        ["dark", WIDGET_DARK_BG],
+      ] as const) {
+        const vars = computeWidgetThemeVariables(primary, primary, theme);
+        const fill = vars["--answel-primary-fill"];
+        expect(contrastRatioHex(fill, background)).toBeGreaterThanOrEqual(
+          MIN_PRIMARY_FILL_CONTRAST
+        );
+        const onFill = normalizeTextHex(vars["--answel-text-on-primary-fill"]);
+        expect(contrastRatioHex(onFill, fill)).toBeGreaterThanOrEqual(4.5);
+        expect(vars["--answel-primary-fill-hover"]).not.toBe(fill);
+      }
+    }
+  );
+
+  it("keeps the customer's color as the fill when it stands out from the background", () => {
+    expect(computePrimaryFill("#2563eb", "light")).toBe("#2563eb");
+    expect(computePrimaryFill("#2563eb", "dark")).toBe("#2563eb");
+    expect(computePrimaryFill("#111317", "light")).toBe("#111317");
+    expect(computePrimaryFill("#facc15", "dark")).toBe("#facc15");
+  });
+
+  it("falls back to the theme's text color when the customer's color is too close to the background", () => {
+    // Graphite in dark theme, like the app's inverse button
+    expect(computePrimaryFill("#111317", "dark")).toBe(WIDGET_DARK_TEXT);
+    expect(computePrimaryFill("#0a0a0a", "dark")).toBe(WIDGET_DARK_TEXT);
+    // Near-white in light theme
+    expect(computePrimaryFill("#ffffff", "light")).toBe(WIDGET_LIGHT_TEXT);
+    expect(computePrimaryFill("#fafafa", "light")).toBe(WIDGET_LIGHT_TEXT);
+
+    const vars = computeWidgetThemeVariables("#111317", "#111317", "dark");
+    expect(vars["--answel-primary-fill"]).toBe(WIDGET_DARK_TEXT);
+    expect(vars["--answel-text-on-primary-fill"]).toBe("#0a0a0a");
+    // The raw customer color stays available
+    expect(vars["--answel-primary-color"]).toBe("#111317");
+  });
+
+  it("keeps an invalid color as the fill", () => {
+    expect(computePrimaryFill("not-a-color", "dark")).toBe("not-a-color");
+  });
+
   it("keeps the contrast reference surfaces in sync with the widget's tokens", () => {
     const css = readWidgetStyles();
     // :root becomes :host; .answel-theme-dark sits below it and inherits what it doesn't set
@@ -165,6 +216,10 @@ describe("widget theme color derivation", () => {
     expect(dark.get("--answel-bg-surface")).toBe(WIDGET_DARK_SURFACE_BG);
     expect(dark.get("--answel-bg-muted")).toBe(WIDGET_DARK_MUTED_BG);
     expect(dark.get("--answel-text-color")).toBe(WIDGET_DARK_FALLBACK_TEXT);
+    expect(light.get("--answel-bg")).toBe(WIDGET_LIGHT_BG);
+    expect(light.get("--answel-text")).toBe(WIDGET_LIGHT_TEXT);
+    expect(dark.get("--answel-bg")).toBe(WIDGET_DARK_BG);
+    expect(dark.get("--answel-text")).toBe(WIDGET_DARK_TEXT);
   });
 
   it("removes hard-coded violet AI badge and browser-blue link colors from widget styles", () => {

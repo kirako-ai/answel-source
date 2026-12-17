@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { MessageCircle, X, Plus, Search, Map, CheckSquare, Ticket, Home } from "../icons";
+import { MessageSquare, Plus, HelpCircle, Map, CheckSquare, Ticket, Home } from "../icons";
+import { Header, IconButton, TabBar, type TabBarItem } from "../components/ui";
 import type { MainTab } from "../hooks/useWidgetTabVisibility";
 import { sourceCodeUrl } from "../lib/sourceLink";
 import { useT } from "../i18n";
@@ -30,28 +31,55 @@ export function WidgetMainShell({
   children,
 }: WidgetMainShellProps) {
   const t = useT();
+  const tabs: Array<TabBarItem<MainTab>> = [
+    { id: "home", label: t("tab.home.label"), title: t("tab.home.title"), icon: <Home /> },
+    {
+      id: "messages",
+      label: t("tab.messages.label"),
+      title: t("tab.messages.title"),
+      icon: <MessageSquare />,
+      count: normalizedUnreadCount,
+    },
+    { id: "help", label: t("tab.help.label"), title: t("tab.help.title"), icon: <HelpCircle /> },
+    {
+      id: "tours",
+      label: t("tab.tours.label"),
+      title: t("tab.tours.title"),
+      icon: <Map />,
+      count: availableTourCount,
+    },
+    {
+      id: "tasks",
+      label: t("tab.tasks.label"),
+      title: t("tab.tasks.title"),
+      icon: <CheckSquare />,
+    },
+    {
+      id: "tickets",
+      label: t("tab.tickets.label"),
+      title: t("tab.tickets.title"),
+      icon: <Ticket />,
+    },
+  ];
+
   return (
     <div className="answel-chat">
-      <div className="answel-header">
-        <span>{title}</span>
-        <div className="answel-header-actions">
-          {showNewConversationAction && (
-            <button
+      <Header
+        title={title}
+        onClose={onCloseWidget}
+        actions={
+          showNewConversationAction && (
+            <IconButton
+              className="answel-new-conv"
+              label={t("header.newConversation")}
+              icon={<Plus />}
               onClick={() => {
                 void onNewConversation();
               }}
-              className="answel-new-conv"
-              title={t("header.newConversation")}
-              aria-label={t("header.newConversation")}
-            >
-              <Plus />
-            </button>
-          )}
-          <button onClick={onCloseWidget} className="answel-close" aria-label={t("header.close")}>
-            <X />
-          </button>
-        </div>
-      </div>
+            />
+          )
+        }
+      />
 
       <div className="answel-tab-content">{children}</div>
 
@@ -64,81 +92,11 @@ export function WidgetMainShell({
         {t("shell.sourceCode")}
       </a>
 
-      <div className="answel-bottom-nav">
-        {isTabVisible("home") && (
-          <button
-            onClick={() => onTabChange("home")}
-            className={`answel-nav-item ${resolvedActiveTab === "home" ? "answel-nav-item-active" : ""}`}
-            title={t("tab.home.title")}
-          >
-            <Home />
-            <span>{t("tab.home.label")}</span>
-          </button>
-        )}
-
-        {isTabVisible("messages") && (
-          <button
-            onClick={() => onTabChange("messages")}
-            className={`answel-nav-item ${resolvedActiveTab === "messages" ? "answel-nav-item-active" : ""}`}
-            title={t("tab.messages.title")}
-          >
-            <MessageCircle />
-            <span>{t("tab.messages.label")}</span>
-            {normalizedUnreadCount > 0 && (
-              <span className="answel-nav-badge answel-nav-badge-alert">
-                {normalizedUnreadCount > 99 ? "99+" : normalizedUnreadCount}
-              </span>
-            )}
-          </button>
-        )}
-
-        {isTabVisible("help") && (
-          <button
-            onClick={() => onTabChange("help")}
-            className={`answel-nav-item ${resolvedActiveTab === "help" ? "answel-nav-item-active" : ""}`}
-            title={t("tab.help.title")}
-          >
-            <Search />
-            <span>{t("tab.help.label")}</span>
-          </button>
-        )}
-
-        {isTabVisible("tours") && (
-          <button
-            onClick={() => onTabChange("tours")}
-            className={`answel-nav-item ${resolvedActiveTab === "tours" ? "answel-nav-item-active" : ""}`}
-            title={t("tab.tours.title")}
-          >
-            <Map />
-            <span>{t("tab.tours.label")}</span>
-            {availableTourCount > 0 && (
-              <span className="answel-nav-badge">{availableTourCount}</span>
-            )}
-          </button>
-        )}
-
-        {isTabVisible("tasks") && (
-          <button
-            onClick={() => onTabChange("tasks")}
-            className={`answel-nav-item ${resolvedActiveTab === "tasks" ? "answel-nav-item-active" : ""}`}
-            title={t("tab.tasks.title")}
-          >
-            <CheckSquare />
-            <span>{t("tab.tasks.label")}</span>
-          </button>
-        )}
-
-        {isTabVisible("tickets") && (
-          <button
-            onClick={() => onTabChange("tickets")}
-            className={`answel-nav-item ${resolvedActiveTab === "tickets" ? "answel-nav-item-active" : ""}`}
-            title={t("tab.tickets.title")}
-          >
-            <Ticket />
-            <span>{t("tab.tickets.label")}</span>
-          </button>
-        )}
-      </div>
+      <TabBar
+        items={tabs.filter((tab) => isTabVisible(tab.id))}
+        activeId={resolvedActiveTab}
+        onChange={onTabChange}
+      />
     </div>
   );
 }

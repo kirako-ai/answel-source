@@ -47,6 +47,8 @@
 
   /* Radii */
   --answel-radius-badge: 6px;
+  /* Icon buttons, logo square, tiles */
+  --answel-radius-control: 8px;
   --answel-radius-input: 10px;
   --answel-radius-card: 12px;
   --answel-radius-panel: 16px;
@@ -100,6 +102,15 @@
   --answel-primary-text-hover: var(--answel-primary-text-hover-light);
   /* computePrimaryHoverFill() of the default primary color; replaced at runtime */
   --answel-primary-hover: #1e1e1e;
+  /*
+   * Filled surfaces (buttons, launcher, logo square, count pills): the primary color, or the text
+   * color when the primary color is too close to the background (computePrimaryFill()). Set at
+   * runtime for the effective theme; never redeclare them in .answel-theme-dark, which would hide
+   * the runtime values inherited from the host.
+   */
+  --answel-primary-fill: #0a0a0a;
+  --answel-primary-fill-hover: #1e1e1e;
+  --answel-text-on-primary-fill: white;
   --answel-text-color: #1f2937;
   --answel-text-muted: #5b6472;
   --answel-bg-surface: var(--answel-bg);

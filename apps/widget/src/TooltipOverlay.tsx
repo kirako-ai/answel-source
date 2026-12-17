@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { getPortalTarget } from "./portal";
 import type { Id } from "@answel/convex/dataModel";
 import { useT } from "./i18n";
+import { X } from "./icons";
 
 type TriggerType = "hover" | "click" | "auto";
 
@@ -300,7 +301,7 @@ export function TooltipOverlay({ tooltips }: TooltipOverlayProps) {
               onClick={() => hideTooltip(tooltip._id)}
               aria-label={t("tooltip.close")}
             >
-              ×
+              <X size={14} />
             </button>
           )}
         </div>

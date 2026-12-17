@@ -29,6 +29,8 @@ export interface ConversationViewProps {
         conversationStarter?: string;
       }>
     | undefined;
+  /** Client logo (`logo` of the messenger settings), shown in the header. */
+  logo?: string | null;
   onBack: () => void;
   onClose: () => void;
   onSelectArticle: (id: Id<"articles">) => void;

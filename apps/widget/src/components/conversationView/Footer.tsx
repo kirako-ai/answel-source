@@ -3,9 +3,9 @@ import type { Id } from "@answel/convex/dataModel";
 import { SUPPORT_ATTACHMENT_ACCEPT, type StagedSupportAttachment } from "@answel/web-shared";
 import { Book, Paperclip, Send, X } from "../../icons";
 import { CsatPrompt } from "../../CsatPrompt";
-import { useT, useTn, useWidgetLanguage } from "../../i18n";
+import { useT, useWidgetLanguage } from "../../i18n";
 import { formatAttachmentSize } from "../../utils/visitorFeedback";
-import { formatExpectedReplyTime, getDisplayedOfflineMessage } from "../../utils/officeHours";
+import { getDisplayedOfflineMessage } from "../../utils/officeHours";
 import type { ArticleSuggestion, ConversationViewProps, CsatEligibility } from "./types";
 
 interface ConversationFooterProps {
@@ -25,7 +25,6 @@ interface ConversationFooterProps {
   onEmailSubmit: () => void | Promise<void>;
   onEmailDismiss: () => void;
   officeHoursStatus: ConversationViewProps["officeHoursStatus"];
-  expectedReplyTimeMinutes: number | undefined;
   commonIssueButtons: ConversationViewProps["commonIssueButtons"];
   hasMessages: boolean;
   onSelectArticle: (id: Id<"articles">) => void;
@@ -61,7 +60,6 @@ export function ConversationFooter({
   onEmailSubmit,
   // onEmailDismiss,
   officeHoursStatus,
-  expectedReplyTimeMinutes,
   commonIssueButtons,
   hasMessages,
   onSelectArticle,
@@ -80,7 +78,6 @@ export function ConversationFooter({
   onRemovePendingAttachment,
 }: ConversationFooterProps) {
   const t = useT();
-  const tn = useTn();
   const language = useWidgetLanguage();
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const canSendMessage = inputValue.trim().length > 0 || pendingAttachments.length > 0;
@@ -149,17 +146,14 @@ export function ConversationFooter({
             </div>
           )}
 
-          {automationSettings?.showReplyTimeEnabled && officeHoursStatus && (
-            <div className="answel-reply-time">
-              {officeHoursStatus.isOpen ? (
-                expectedReplyTimeMinutes ? (
-                  <span>{formatExpectedReplyTime(expectedReplyTimeMinutes, tn)}</span>
-                ) : null
-              ) : (
+          {/* The reply time is in the header; the offline message, which can be long, stays here */}
+          {automationSettings?.showReplyTimeEnabled &&
+            officeHoursStatus &&
+            !officeHoursStatus.isOpen && (
+              <div className="answel-reply-time">
                 <span>{getDisplayedOfflineMessage(officeHoursStatus.offlineMessage, t)}</span>
-              )}
-            </div>
-          )}
+              </div>
+            )}
 
           {commonIssueButtons && commonIssueButtons.length > 0 && !hasMessages && (
             <div className="answel-common-issues">

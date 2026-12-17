@@ -6,6 +6,7 @@ export const es: Messages = {
   "launcher.openWithUnread": "Abrir el chat, {count} mensajes sin leer",
   "header.newConversation": "Nueva conversación",
   "header.close": "Cerrar",
+  "header.back": "Volver",
   "shell.sourceCode": "Código fuente",
   "tab.home.title": "Inicio",
   "tab.home.label": "Inicio",
