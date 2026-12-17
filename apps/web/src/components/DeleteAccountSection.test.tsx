@@ -76,7 +76,27 @@ describe("DeleteAccountSection (#468)", () => {
   it("shows what happens to each workspace", () => {
     openSection();
     expect(screen.getByText(/You are its only member/)).toBeTruthy();
-    expect(screen.getByText(/Its 2 other members keep it/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "You leave this workspace. Its 2 other members keep it, with the messages you wrote."
+      )
+    ).toBeTruthy();
+  });
+
+  it("uses singular grammar when leaving a workspace with one other member", () => {
+    vi.mocked(useWebQuery).mockImplementation(((_ref: unknown, args: unknown) =>
+      args === "skip"
+        ? undefined
+        : {
+            ...plan,
+            workspaces: [{ ...plan.workspaces[1], otherMemberCount: 1 }],
+          }) as never);
+    openSection();
+    expect(
+      screen.getByText(
+        "You leave this workspace. Its other member keeps it, with the messages you wrote."
+      )
+    ).toBeTruthy();
   });
 
   it("keeps the button disabled until the account's email is typed", () => {

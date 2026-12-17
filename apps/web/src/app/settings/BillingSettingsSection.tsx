@@ -376,6 +376,8 @@ export function BillingSettingsSection({
   );
 
   const statusBadge = billing?.enforced ? STATUS_BADGES[billing.status] : undefined;
+  const showCheckoutPendingBanner =
+    checkoutResult === "success" && billing?.status !== "active";
 
   return (
     <SettingGroup
@@ -391,7 +393,7 @@ export function BillingSettingsSection({
       }
       data-testid="billing-settings"
     >
-      {checkoutResult === "success" && (
+      {showCheckoutPendingBanner && (
         <div className="px-5 py-4">
           <Alert variant="success" role="status">
             <CheckCircle2 />

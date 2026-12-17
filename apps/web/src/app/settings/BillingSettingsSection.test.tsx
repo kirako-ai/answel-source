@@ -4,29 +4,32 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { Id } from "@answel/convex/dataModel";
 import type { BillingStatus } from "./hooks/useSettingsSectionsConvex";
 
-const { billingStatusRef, aiUsageRef, createCheckoutSessionMock } = vi.hoisted(() => ({
-  // Never resolves: the test does not follow the redirect to Stripe
-  createCheckoutSessionMock: vi.fn(() => new Promise<{ url: string }>(() => {})),
-  billingStatusRef: { current: undefined as BillingStatus | undefined },
-  aiUsageRef: {
-    current: undefined as
-      | {
-          periodStart: number;
-          periodEnd: number;
-          responses: number;
-          included: number;
-          overage: number;
-          packCredits: number;
-          packCreditsExpireAt: number | null;
-          available: number | null;
-          quotaReached: boolean;
-        }
-      | undefined,
-  },
-}));
+const { billingStatusRef, aiUsageRef, createCheckoutSessionMock, searchParamsRef } = vi.hoisted(
+  () => ({
+    // Never resolves: the test does not follow the redirect to Stripe
+    createCheckoutSessionMock: vi.fn(() => new Promise<{ url: string }>(() => {})),
+    billingStatusRef: { current: undefined as BillingStatus | undefined },
+    searchParamsRef: { current: new URLSearchParams() },
+    aiUsageRef: {
+      current: undefined as
+        | {
+            periodStart: number;
+            periodEnd: number;
+            responses: number;
+            included: number;
+            overage: number;
+            packCredits: number;
+            packCreditsExpireAt: number | null;
+            available: number | null;
+            quotaReached: boolean;
+          }
+        | undefined,
+    },
+  })
+);
 
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => searchParamsRef.current,
 }));
 
 vi.mock("./hooks/useSettingsSectionsConvex", () => ({
@@ -76,6 +79,7 @@ function makeBilling(overrides: Partial<BillingStatus> = {}): BillingStatus {
 
 describe("BillingSettingsSection", () => {
   beforeEach(() => {
+    searchParamsRef.current = new URLSearchParams();
     billingStatusRef.current = makeBilling();
     aiUsageRef.current = {
       periodStart: Date.UTC(2026, 11, 1, 0, 0, 0),
@@ -169,5 +173,18 @@ describe("BillingSettingsSection", () => {
         withPromotionCode: true,
       })
     );
+  });
+
+  it("keeps the checkout confirmation banner until the subscription is active", () => {
+    searchParamsRef.current = new URLSearchParams("checkout=success");
+    // The free trial is "trialing" before the Stripe webhook confirms the subscription.
+    billingStatusRef.current = makeBilling({ status: "trialing" });
+
+    const { rerender } = render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+    expect(screen.getByText(/Your payment is being confirmed/)).toBeInTheDocument();
+
+    billingStatusRef.current = makeBilling({ status: "active" });
+    rerender(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+    expect(screen.queryByText(/Your payment is being confirmed/)).not.toBeInTheDocument();
   });
 });

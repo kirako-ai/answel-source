@@ -19,7 +19,9 @@ function describeWorkspaceOutcome(workspace: DeletionPlanWorkspace): string {
     case "delete_workspace":
       return "You are its only member: the workspace, its conversations, contacts and content are deleted with your account. An active subscription is canceled without refund.";
     case "leave":
-      return `You leave this workspace. Its ${workspace.otherMemberCount} other member${workspace.otherMemberCount === 1 ? "" : "s"} keep it, with the messages you wrote.`;
+      return workspace.otherMemberCount === 1
+        ? "You leave this workspace. Its other member keeps it, with the messages you wrote."
+        : `You leave this workspace. Its ${workspace.otherMemberCount} other members keep it, with the messages you wrote.`;
     case "transfer_ownership":
       return "You own this workspace and other members use it. Make one of them the owner first, in Settings > Team of this workspace.";
     case "promote_admin":
