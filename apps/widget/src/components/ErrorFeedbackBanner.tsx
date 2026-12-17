@@ -6,7 +6,7 @@ interface ErrorFeedbackBannerProps {
 
 export function ErrorFeedbackBanner({ feedback }: ErrorFeedbackBannerProps): React.JSX.Element {
   return (
-    <div className="answel-error-feedback" role="alert">
+    <div className="answel-error-feedback" role="alert" aria-live="polite">
       <p className="answel-error-feedback-message">{feedback.message}</p>
       {feedback.nextAction && (
         <p className="answel-error-feedback-next-action">{feedback.nextAction}</p>

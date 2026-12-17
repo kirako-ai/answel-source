@@ -392,16 +392,3 @@
   padding-top: var(--answel-space-2-5);
   border-top: 1px solid var(--answel-border);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .answel-authoring-spinner {
-    animation-duration: 3s;
-  }
-
-  .answel-authoring-hover-highlight,
-  .answel-authoring-nav-btn,
-  .answel-authoring-exit-btn,
-  .answel-authoring-btn {
-    transition: none;
-  }
-}

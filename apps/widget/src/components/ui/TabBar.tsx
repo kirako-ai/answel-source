@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useT } from "../../i18n";
 import { classNames } from "./classNames";
 
 export interface TabBarItem<T extends string> {
@@ -24,8 +25,9 @@ export interface TabBarProps<T extends string> {
  * answel-nav-item-label, answel-nav-badge.
  */
 export function TabBar<T extends string>({ items, activeId, onChange }: TabBarProps<T>) {
+  const t = useT();
   return (
-    <div className="answel-bottom-nav">
+    <nav className="answel-bottom-nav" aria-label={t("tab.navLabel")}>
       {items.map((item) => {
         const isActive = item.id === activeId;
         return (
@@ -45,6 +47,6 @@ export function TabBar<T extends string>({ items, activeId, onChange }: TabBarPr
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }

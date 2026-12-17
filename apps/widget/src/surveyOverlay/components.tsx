@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { SurveyQuestion } from "./types";
 import { useT, type MessageKey } from "../i18n";
 import { ClientLogo, IconButton, TextField, Textarea, classNames } from "../components/ui";
 import { Angry, Check, ChevronDown, Frown, Laugh, Meh, Smile, Star, X } from "../icons";
+import { useModalDialog } from "../hooks/useModalDialog";
 
 interface SurveyContainerProps {
   children: ReactNode;
@@ -65,10 +66,24 @@ export function LargeFormatContainer({
   label,
   logoUrl,
 }: SurveyContainerProps) {
+  // Modal over the page: focus moves in, Tab stays inside, Escape dismisses when allowed
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalDialog(dialogRef, {
+    active: true,
+    onEscape: showDismiss ? onDismiss : undefined,
+    trapFocus: true,
+  });
   return (
     <div className="answel-survey-overlay">
       <div className="answel-survey-backdrop" onClick={showDismiss ? onDismiss : undefined} />
-      <div className="answel-survey-large" role="dialog" aria-modal="true" aria-label={label}>
+      <div
+        ref={dialogRef}
+        className="answel-survey-large"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+      >
         <SurveyHeader
           label={label}
           logoUrl={logoUrl}
@@ -181,8 +196,7 @@ function NumberScale({
           className={classNames(
             "answel-survey-scale-button",
             buttonClassName,
-            value === n && "answel-survey-scale-button-selected",
-            value === n && `${buttonClassName}-selected`
+            value === n && "answel-survey-scale-button-selected"
           )}
           aria-pressed={value === n}
           onClick={() => onChange(n)}
@@ -203,7 +217,7 @@ function NPSQuestion({
 }) {
   const t = useT();
   return (
-    <div className="answel-survey-nps">
+    <div>
       <NumberScale
         values={Array.from({ length: 11 }, (_, i) => i)}
         value={value}
@@ -229,7 +243,7 @@ function NumericScaleQuestion({
   const range = Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => start + i);
 
   return (
-    <div className="answel-survey-numeric">
+    <div>
       <NumberScale
         values={range}
         value={value}
@@ -255,7 +269,7 @@ function StarRatingQuestion({
   const shown = hovered ?? value ?? 0;
 
   return (
-    <div className="answel-survey-stars">
+    <div>
       <div className="answel-survey-rating">
         {[1, 2, 3, 4, 5].map((star) => (
           <button
@@ -308,7 +322,7 @@ function FaceRatingQuestion({
   const faces = options?.emojiCount === 3 ? FACES_3 : FACES_5;
 
   return (
-    <div className="answel-survey-faces">
+    <div>
       <div className="answel-survey-rating">
         {faces.map(({ Icon, label }, index) => {
           const step = index + 1;
@@ -318,7 +332,6 @@ function FaceRatingQuestion({
               type="button"
               className={classNames(
                 "answel-survey-rating-button",
-                "answel-survey-face",
                 value === step && "answel-survey-rating-button-selected"
               )}
               aria-label={t(label)}
@@ -380,10 +393,9 @@ function TextQuestion({
 }) {
   const t = useT();
   return (
-    <div className="answel-survey-text">
+    <div>
       {multiline ? (
         <Textarea
-          className="answel-survey-textarea"
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
           maxLength={maxLength}
@@ -393,7 +405,6 @@ function TextQuestion({
         />
       ) : (
         <TextField
-          className="answel-survey-input"
           value={value || ""}
           onChange={(e) => onChange(e.target.value)}
           maxLength={maxLength}
@@ -439,7 +450,10 @@ function MultipleChoiceQuestion({
           <button
             key={choice}
             type="button"
-            className={classNames("answel-survey-choice", isSelected && "answel-survey-choice-selected")}
+            className={classNames(
+              "answel-survey-choice",
+              isSelected && "answel-survey-choice-selected"
+            )}
             aria-pressed={isSelected}
             onClick={() => handleSelect(choice)}
           >

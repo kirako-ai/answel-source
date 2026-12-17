@@ -87,6 +87,8 @@ describe("ConversationFooter", () => {
     );
 
     const status = screen.getByTestId("widget-conversation-status");
+    expect(status).toHaveAttribute("role", "status");
+    expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveTextContent("Resolved");
     expect(status.querySelector(".answel-conversation-status-body")).toBeNull();
     expect(status).not.toHaveTextContent(/disabled/i);
@@ -165,6 +167,42 @@ describe("ConversationFooter", () => {
     expect(input).toHaveValue("Line one\nLine two");
     fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
     expect(onInputKeyDown).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Back on Monday.")).toBeInTheDocument();
+    const offlineNotice = screen.getByText("Back on Monday.").closest("[role='status']");
+    expect(offlineNotice).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("announces composer errors politely (#533)", () => {
+    render(
+      <ConversationFooter
+        isConversationResolved={false}
+        automationSettings={undefined}
+        showEmailCapture={false}
+        emailInput=""
+        onEmailInputChange={vi.fn()}
+        onEmailSubmit={vi.fn()}
+        onEmailDismiss={vi.fn()}
+        officeHoursStatus={undefined}
+        commonIssueButtons={[]}
+        hasMessages
+        onSelectArticle={vi.fn()}
+        onApplyConversationStarter={vi.fn()}
+        showArticleSuggestions={false}
+        articleSuggestions={[]}
+        onSelectSuggestionArticle={vi.fn()}
+        inputValue=""
+        composerError="Failed to send message."
+        pendingAttachments={[]}
+        isUploadingAttachments={false}
+        onInputChange={vi.fn()}
+        onInputKeyDown={vi.fn()}
+        onSendMessage={vi.fn()}
+        onUploadAttachments={vi.fn()}
+        onRemovePendingAttachment={vi.fn()}
+      />
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Failed to send message.");
+    expect(alert).toHaveAttribute("aria-live", "polite");
   });
 });

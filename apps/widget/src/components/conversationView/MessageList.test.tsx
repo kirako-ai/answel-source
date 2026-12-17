@@ -75,7 +75,10 @@ describe("ConversationMessageList AI answers and handoff messages (#304)", () =>
   }
 
   it("asks whether an answer of the AI helped, under its sources", () => {
-    renderAiMessage({ handedOff: false, sources: [{ type: "article", id: "a1", title: "Orders" }] });
+    renderAiMessage({
+      handedOff: false,
+      sources: [{ type: "article", id: "a1", title: "Orders" }],
+    });
 
     expect(screen.getByText("Was this helpful?")).toBeInTheDocument();
     expect(screen.getByText("Orders")).toBeInTheDocument();
@@ -87,5 +90,38 @@ describe("ConversationMessageList AI answers and handoff messages (#304)", () =>
     expect(screen.getByText("Hello")).toBeInTheDocument();
     expect(screen.queryByText("Was this helpful?")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Helpful")).not.toBeInTheDocument();
+  });
+});
+
+describe("ConversationMessageList live announcements (#533)", () => {
+  it("announces incoming messages, typing indicator and waiting status politely", () => {
+    render(
+      <ConversationMessageList
+        messages={[]}
+        aiSettingsEnabled={false}
+        isAiMessage={() => false}
+        getAiResponseData={() => undefined}
+        aiResponseFeedback={{}}
+        onAiFeedback={vi.fn()}
+        onSelectArticle={vi.fn()}
+        showWaitingForHumanSupport
+        isAiTyping
+        renderedMessages={new Map()}
+        messagesEndRef={createRef<HTMLDivElement>()}
+      />
+    );
+
+    const list = screen.getByTestId("widget-message-list");
+    expect(list).toHaveAttribute("role", "log");
+    expect(list).toHaveAttribute("aria-live", "polite");
+    expect(list).toHaveAttribute("aria-relevant", "additions");
+
+    const waitingDivider = screen.getByTestId("widget-waiting-human-divider");
+    expect(waitingDivider).toHaveAttribute("role", "status");
+    expect(waitingDivider).toHaveAttribute("aria-live", "polite");
+
+    const typingStatus = screen.getByText("Typing...").closest("[role='status']");
+    expect(typingStatus).toHaveAttribute("aria-live", "polite");
+    expect(typingStatus).toHaveAttribute("aria-atomic", "true");
   });
 });

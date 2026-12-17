@@ -100,9 +100,13 @@ export function ArticleDetail({
             </div>
           </>
         ) : isLoading ? (
-          <div className="answel-article-loading">{t("article.loading")}</div>
+          <div className="answel-article-loading" role="status" aria-live="polite">
+            {t("article.loading")}
+          </div>
         ) : (
-          <div className="answel-article-loading">{t("article.unavailable")}</div>
+          <div className="answel-article-loading" role="status" aria-live="polite">
+            {t("article.unavailable")}
+          </div>
         )}
       </div>
     </div>

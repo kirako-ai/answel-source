@@ -98,7 +98,9 @@ describe("TourOverlay", () => {
       expect(screen.getByTestId("tour-overlay")).toBeVisible();
     });
 
-    expect(screen.queryByTestId("tour-recovery-hint") ?? screen.getByTestId("tour-overlay")).toBeTruthy();
+    expect(
+      screen.queryByTestId("tour-recovery-hint") ?? screen.getByTestId("tour-overlay")
+    ).toBeTruthy();
 
     const emergencyClose = screen.getByTestId("tour-emergency-close");
     expect(emergencyClose).toBeVisible();
@@ -108,6 +110,35 @@ describe("TourOverlay", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("tour-overlay")).not.toBeInTheDocument();
     });
+  });
+
+  it("dismisses the tour with Escape, before the widget window can react (#516)", async () => {
+    const dismissMock = vi.fn().mockResolvedValue(undefined);
+    (useMutation as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (mutationRef: unknown) =>
+        matchesFunctionPath(mutationRef, "tourProgress:dismiss")
+          ? dismissMock
+          : vi.fn().mockResolvedValue(undefined)
+    );
+    const onTourDismiss = vi.fn();
+
+    render(
+      <TourOverlay
+        workspaceId={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as Id<"workspaces">}
+        visitorId={"visitor_1" as Id<"visitors">}
+        sessionToken="wst_test"
+        availableTours={[buildMockTour()]}
+        onTourDismiss={onTourDismiss}
+      />
+    );
+    await waitFor(() => expect(screen.getByTestId("tour-overlay")).toBeVisible());
+
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.dispatchEvent(escape);
+
+    expect(escape.defaultPrevented).toBe(true);
+    await waitFor(() => expect(screen.queryByTestId("tour-overlay")).not.toBeInTheDocument());
+    expect(dismissMock).toHaveBeenCalled();
   });
 
   it("defers tooltip reposition during smooth scroll until settle and keeps controls usable", async () => {

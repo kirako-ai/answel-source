@@ -95,10 +95,3 @@
     box-shadow: 0 0 0 6px color-mix(in srgb, var(--answel-primary-fill) 0%, transparent);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .answel-tooltip,
-  .answel-beacon-dot {
-    animation: none;
-  }
-}

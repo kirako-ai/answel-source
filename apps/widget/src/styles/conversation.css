@@ -204,6 +204,7 @@
 
 /* Typing indicator: three dots */
 .answel-typing {
+  position: relative;
   display: flex;
   padding: var(--answel-space-3);
 }
@@ -241,13 +242,9 @@
   }
 }
 
+/* Reduced motion: animations go in a11y.css; keep the static dots visible */
 @media (prefers-reduced-motion: reduce) {
-  .answel-message-animated {
-    animation: none;
-  }
-
   .answel-typing-dots span {
-    animation: none;
     opacity: 0.6;
   }
 }
@@ -497,25 +494,4 @@ a.answel-message-attachment:hover {
 .answel-message-attachment-disabled {
   cursor: default;
   opacity: 0.84;
-}
-
-.answel-error {
-  background: var(--answel-error-bg);
-  border: 1px solid var(--answel-error-border);
-  color: var(--answel-error-text);
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 12px;
-  max-width: 280px;
-}
-
-.answel-error button {
-  margin-top: 8px;
-  background: var(--answel-error-text);
-  color: var(--answel-bg-surface);
-  border: none;
-  padding: 4px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 11px;
 }

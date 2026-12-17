@@ -63,11 +63,8 @@
   text-align: center;
 }
 
+/* Reduced motion: transitions go in a11y.css; the launcher doesn't move either */
 @media (prefers-reduced-motion: reduce) {
-  .answel-launcher {
-    transition: none;
-  }
-
   .answel-launcher:hover,
   .answel-launcher:active {
     transform: none;

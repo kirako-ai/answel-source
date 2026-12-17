@@ -10,30 +10,11 @@
     max-height: 600px;
     border-radius: 12px;
   }
-
-  /* 16 px fields: iOS zooms into smaller ones */
-  .answel-composer-row .answel-input,
-  .answel-composer-row .answel-input:focus {
-    font-size: 16px;
-  }
-
-  .answel-email-input {
-    font-size: 16px;
-  }
 }
 
 @media (min-width: 481px) and (max-width: 900px) {
   .answel-chat {
     width: min(460px, calc(100vw - 40px));
     height: min(75vh, 640px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .answel-widget-article-backdrop,
-  .answel-chat,
-  .answel-widget-article-large .answel-chat-article-detail.answel-chat-article-large {
-    animation: none !important;
-    transition: none !important;
   }
 }

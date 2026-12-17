@@ -30,7 +30,12 @@ export function ConversationResolvedStatus({
   const t = useT();
   return (
     <>
-      <div className="answel-conversation-status" data-testid="widget-conversation-status">
+      <div
+        className="answel-conversation-status"
+        data-testid="widget-conversation-status"
+        role="status"
+        aria-live="polite"
+      >
         <Badge variant="ok" dot className="answel-conversation-status-title">
           {t("conversation.resolved")}
         </Badge>

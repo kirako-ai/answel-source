@@ -376,17 +376,3 @@
   border-radius: var(--answel-radius-pill);
   background: currentColor;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .answel-survey-small,
-  .answel-survey-large {
-    animation: none;
-  }
-
-  .answel-survey-progress-bar,
-  .answel-survey-scale-button,
-  .answel-survey-rating-button,
-  .answel-survey-choice {
-    transition: none;
-  }
-}

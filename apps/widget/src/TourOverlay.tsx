@@ -151,6 +151,26 @@ export function TourOverlay({
     scrollForceRecomputeTimerRef,
   });
 
+  // Escape closes the "more" menu when it is open, otherwise dismisses the tour, like its close
+  // button. Caught in the capture phase and marked handled, so the widget window stays open.
+  const isTourShown = Boolean(activeTour && currentStep);
+  const escapeStateRef = useRef({ showMoreMenu, handleDismiss });
+  escapeStateRef.current = { showMoreMenu, handleDismiss };
+  useEffect(() => {
+    if (!isTourShown) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      if (escapeStateRef.current.showMoreMenu) {
+        setShowMoreMenu(false);
+      } else {
+        void escapeStateRef.current.handleDismiss();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, true);
+  }, [isTourShown]);
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {

@@ -356,9 +356,3 @@
   line-height: var(--answel-line-height);
   color: var(--answel-danger);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .answel-ticket-form-option {
-    transition: none;
-  }
-}

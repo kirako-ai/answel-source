@@ -13,10 +13,9 @@ type OriginValidationResult = {
   reason?: string;
 } | null;
 
-const workspaceGetQueryRef = widgetQueryRef<
-  { id: Id<"workspaces"> },
-  WorkspaceRecord
->("workspaces:get");
+const workspaceGetQueryRef = widgetQueryRef<{ id: Id<"workspaces"> }, WorkspaceRecord>(
+  "workspaces:get"
+);
 
 const workspaceValidateOriginQueryRef = widgetQueryRef<
   { workspaceId: Id<"workspaces">; origin: string },

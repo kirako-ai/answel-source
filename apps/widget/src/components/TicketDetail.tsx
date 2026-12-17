@@ -134,6 +134,8 @@ export function TicketDetail({
               multiple
               accept={SUPPORT_ATTACHMENT_ACCEPT}
               className="answel-visually-hidden"
+              tabIndex={-1}
+              aria-hidden="true"
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);
                 if (files.length > 0) {
@@ -217,7 +219,11 @@ export function TicketDetail({
 
           {canReply && (
             <div className="answel-ticket-reply">
-              {errorFeedback && <div className="answel-ticket-error">{errorFeedback.message}</div>}
+              {errorFeedback && (
+                <div className="answel-ticket-error" role="alert" aria-live="polite">
+                  {errorFeedback.message}
+                </div>
+              )}
               {pendingAttachments.length > 0 && (
                 <div className="answel-pending-attachments">
                   {pendingAttachments.map((attachment) => (
@@ -282,7 +288,9 @@ export function TicketDetail({
           )}
         </>
       ) : (
-        <div className="answel-ticket-loading">{t("ticket.loading")}</div>
+        <div className="answel-ticket-loading" role="status" aria-live="polite">
+          {t("ticket.loading")}
+        </div>
       )}
     </div>
   );

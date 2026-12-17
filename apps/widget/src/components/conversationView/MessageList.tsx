@@ -117,7 +117,13 @@ export function ConversationMessageList({
   );
 
   return (
-    <div className="answel-messages" data-testid="widget-message-list">
+    <div
+      className="answel-messages"
+      data-testid="widget-message-list"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+    >
       {!messages || messages.length === 0 ? (
         <div className="answel-message-group answel-message-group-agent">
           {aiSettingsEnabled && <div className="answel-message-meta">{aiBadge}</div>}
@@ -286,6 +292,8 @@ export function ConversationMessageList({
         <div
           className="answel-status-divider answel-label"
           data-testid="widget-waiting-human-divider"
+          role="status"
+          aria-live="polite"
         >
           {t("messages.waitingForHuman")}
         </div>
@@ -295,8 +303,10 @@ export function ConversationMessageList({
           <div
             className="answel-message answel-message-agent answel-typing"
             role="status"
-            aria-label={t("messages.typing")}
+            aria-live="polite"
+            aria-atomic="true"
           >
+            <span className="answel-visually-hidden">{t("messages.typing")}</span>
             <span className="answel-typing-dots" aria-hidden="true">
               <span />
               <span />

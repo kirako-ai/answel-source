@@ -157,11 +157,3 @@
   flex: none;
   color: var(--answel-muted);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .answel-checklist-header,
-  .answel-checklist-chevron,
-  .answel-progress-fill {
-    transition: none;
-  }
-}

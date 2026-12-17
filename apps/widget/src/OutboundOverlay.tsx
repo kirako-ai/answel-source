@@ -4,8 +4,9 @@ import { Avatar, Button, IconButton } from "./components/ui";
 import type { Id } from "@answel/convex/dataModel";
 import type { EligibleOutboundMessage, OutboundClickAction } from "@answel/types";
 import { safeOpenUrl } from "./utils/safeOpenUrl";
-import { useT } from "./i18n";
+import { useT, type MessageKey, type Translate } from "./i18n";
 import { useReserveBodySpace } from "./hooks/useReserveBodySpace";
+import { useModalDialog } from "./hooks/useModalDialog";
 import {
   useWidgetMutation,
   useWidgetQuery,
@@ -49,6 +50,18 @@ interface VisibleMessages {
   banner: OutboundMessage | null;
   post: OutboundMessage | null;
   chat: OutboundMessage | null;
+}
+
+// Button labels the admin app fills in by default (apps/web outbound editor). Left as they are,
+// they show in the visitor's language instead of English (#481).
+const DEFAULT_BUTTON_LABELS: Record<string, MessageKey> = {
+  "learn more": "outbound.learnMore",
+  dismiss: "common.dismiss",
+};
+
+export function localizeButtonText(text: string, t: Translate): string {
+  const key = DEFAULT_BUTTON_LABELS[text.trim().toLowerCase()];
+  return key ? t(key) : text;
 }
 
 // Stagger delay between showing different message types (in ms)
@@ -373,6 +386,14 @@ export function OutboundOverlay({
   const { banner, post, chat } = visibleMessages;
   const hasAnyVisible = banner || post || chat;
 
+  // The post is modal: focus goes to it, Escape dismisses it, Tab stays inside
+  const postRef = useRef<HTMLDivElement>(null);
+  useModalDialog(postRef, {
+    active: Boolean(post),
+    onEscape: post ? () => handleDismiss(post) : undefined,
+    trapFocus: true,
+  });
+
   if (!hasAnyVisible) return null;
 
   return (
@@ -404,7 +425,7 @@ export function OutboundOverlay({
                         onClick={(event) => handleButtonClick(event, banner, btn, i)}
                         className="answel-outbound-banner-btn"
                       >
-                        {btn.text}
+                        {localizeButtonText(btn.text, t)}
                       </button>
                     ))}
                   </div>
@@ -429,9 +450,11 @@ export function OutboundOverlay({
       {post && (
         <div className="answel-outbound-post-overlay">
           <div
+            ref={postRef}
             className="answel-outbound-post"
             role="dialog"
             aria-modal="true"
+            tabIndex={-1}
             aria-label={post.content.title || undefined}
           >
             <IconButton
@@ -473,7 +496,7 @@ export function OutboundOverlay({
                       onClick={(event) => handleButtonClick(event, post, btn, i)}
                       className={`answel-outbound-post-btn ${i === 0 ? "primary" : "secondary"}`}
                     >
-                      {btn.text}
+                      {localizeButtonText(btn.text, t)}
                     </Button>
                   ))}
                 </div>
@@ -495,9 +518,7 @@ export function OutboundOverlay({
             />
             <div className="answel-outbound-chat-content">
               {chat.sender?.name && (
-                <span className="answel-label answel-outbound-chat-sender">
-                  {chat.sender.name}
-                </span>
+                <span className="answel-label answel-outbound-chat-sender">{chat.sender.name}</span>
               )}
               <button
                 type="button"
@@ -516,7 +537,7 @@ export function OutboundOverlay({
                       onClick={(event) => handleButtonClick(event, chat, btn, i)}
                       className="answel-outbound-chat-btn"
                     >
-                      {btn.text}
+                      {localizeButtonText(btn.text, t)}
                     </Button>
                   ))}
                 </div>

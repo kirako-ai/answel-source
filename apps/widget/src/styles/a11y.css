@@ -1,0 +1,43 @@
+/*
+ * Accessibility rules that apply to the whole widget and its portals (#516). Last in the cascade.
+ */
+
+/* The window and modal dialogs take the focus themselves when they open: no ring around them */
+.answel-window:focus,
+[role="dialog"][tabindex="-1"]:focus {
+  outline: none;
+}
+
+/*
+ * Visible focus for keyboard users. Components draw their own ring (2 px in the accent color:
+ * .answel-field:focus-within, .answel-textarea:focus, .answel-composer-row:focus-within,
+ * .answel-ticket-composer:focus-within, buttons, rows); this zero-specificity rule is the floor
+ * for any control that doesn't, without adding a second ring inside composite fields.
+ */
+:where(
+  a[href]:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible
+) {
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: 2px;
+}
+
+/*
+ * Reduced motion: no animation or transition anywhere in the widget and its portals (window
+ * opening, messages, typing dots, launcher, beacons, tour highlight, confetti). The widget's
+ * styles live in its shadow root, so this never reaches the host page.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

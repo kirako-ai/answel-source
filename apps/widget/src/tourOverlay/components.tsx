@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode, type RefObject } from "react";
+import { useMemo, useRef, type ReactNode, type RefObject } from "react";
 import type { ElementPosition, TooltipPosition, TourStep } from "./types";
 
 import { useT } from "../i18n";
 import { Button, IconButton } from "../components/ui";
 import { MoreHorizontal, X } from "../icons";
+import { useModalDialog } from "../hooks/useModalDialog";
 
 type AsyncHandler = () => void | Promise<void>;
 
@@ -40,7 +41,7 @@ function TourStepCounter({
   testId?: string;
 }) {
   return (
-    <span className="answel-label answel-tour-progress" data-testid={testId}>
+    <span className="answel-label" data-testid={testId}>
       {currentStepIndex + 1}/{totalSteps}
     </span>
   );
@@ -87,7 +88,6 @@ function TourMoreMenu({
   return (
     <div className="answel-tour-more-container" ref={moreMenuRef}>
       <IconButton
-        className="answel-tour-btn-more"
         label={t("tour.moreOptions")}
         icon={<MoreHorizontal size={16} />}
         aria-expanded={showMoreMenu}
@@ -155,19 +155,18 @@ export function TourRecoveryModal({
         <TourStepCounter currentStepIndex={currentStepIndex} totalSteps={totalSteps} />
         <TourCloseButton onDismiss={onDismiss} />
       </div>
-      <div className="answel-tour-body">
+      <div>
         <h3 className="answel-tour-title">{t("tour.pausedTitle")}</h3>
         <div className="answel-tour-content">{failureHint ?? t("tour.renderFailed")}</div>
       </div>
       <div className="answel-tour-footer">
         <div className="answel-tour-actions">
-          <Button variant="ghost" size="sm" className="answel-tour-btn-secondary" onClick={onRetry}>
+          <Button variant="ghost" size="sm" onClick={onRetry}>
             {t("tour.retry")}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="answel-tour-btn-secondary"
             onClick={() => {
               void onSkipStep();
             }}
@@ -209,7 +208,7 @@ export function TourRouteHintModal({
         <TourStepCounter currentStepIndex={currentStepIndex} totalSteps={totalSteps} />
         <TourCloseButton onDismiss={onDismiss} />
       </div>
-      <div className="answel-tour-body">
+      <div>
         <h3 className="answel-tour-title">{t("tour.continueTitle")}</h3>
         <div className="answel-tour-content">{routeHint}</div>
       </div>
@@ -319,7 +318,7 @@ function TourStepCardBody({
         />
         <TourCloseButton onDismiss={onDismiss} />
       </div>
-      <div className="answel-tour-body">
+      <div>
         {currentStep.title && (
           <h3 className="answel-tour-title" data-testid="tour-step-title">
             {currentStep.title}
@@ -328,7 +327,7 @@ function TourStepCardBody({
         {media}
         <div className="answel-tour-content">{currentStep.content}</div>
         {advanceHint && (
-          <div className="answel-tour-hint" data-testid="tour-advance-guidance">
+          <div className="answel-tour-hint" data-testid="tour-advance-guidance" role="status">
             {advanceHint}
           </div>
         )}
@@ -379,9 +378,7 @@ export function TourPointerStepCard({ tooltipPosition, ...props }: PointerStepCa
   const { currentStep } = props;
   return (
     <div
-      className={`answel-tour-tooltip answel-tour-tooltip-${currentStep.size || "small"} ${
-        tooltipPosition.layout === "fallback" ? "answel-tour-tooltip-fallback" : ""
-      }`}
+      className={`answel-tour-tooltip answel-tour-tooltip-${currentStep.size || "small"}`}
       style={{
         top: tooltipPosition.top,
         left: tooltipPosition.left,
@@ -412,8 +409,19 @@ export function TourPointerStepCard({ tooltipPosition, ...props }: PointerStepCa
 
 export function TourPostStepCard(props: StepCardProps) {
   const { currentStep } = props;
+  // Modal step: focus moves to the card and Tab stays inside; Escape is the tour's (TourOverlay)
+  const cardRef = useRef<HTMLDivElement>(null);
+  useModalDialog(cardRef, { active: true, trapFocus: true });
   return (
-    <div className="answel-tour-modal" role="dialog" aria-modal="true" data-testid="tour-step-card">
+    <div
+      ref={cardRef}
+      className="answel-tour-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label={currentStep.title || undefined}
+      tabIndex={-1}
+      data-testid="tour-step-card"
+    >
       <TourStepCardBody
         {...props}
         media={

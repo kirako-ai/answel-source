@@ -219,7 +219,11 @@ export function VisitorAgentPanel({
             </>
           )}
         </p>
-        {error && <p className="answel-ticket-error">{error}</p>}
+        {error && (
+          <p className="answel-ticket-error" role="alert" aria-live="polite">
+            {error}
+          </p>
+        )}
         <div className="answel-lead-actions">
           <Button type="submit" size="sm" className="answel-email-submit" disabled={isSubmitting}>
             {t("visitorAgent.form.submit")}

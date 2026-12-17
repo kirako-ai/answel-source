@@ -187,11 +187,7 @@ export function SurveyOverlay({
             <p className="answel-survey-description">{survey.thankYouStep.description}</p>
           )}
           <div className="answel-survey-actions">
-            <Button
-              size="sm"
-              className="answel-survey-button answel-survey-button-primary"
-              onClick={onComplete}
-            >
+            <Button size="sm" className="answel-survey-button-primary" onClick={onComplete}>
               {survey.thankYouStep.buttonText || t("survey.done")}
             </Button>
           </div>
@@ -206,9 +202,7 @@ export function SurveyOverlay({
     <Container
       onDismiss={handleDismiss}
       showDismiss={survey.showDismissButton}
-      label={
-        isQuestionStep ? `${surveyLabel} · ${currentStep + 1}/${totalSteps}` : surveyLabel
-      }
+      label={isQuestionStep ? `${surveyLabel} · ${currentStep + 1}/${totalSteps}` : surveyLabel}
       logoUrl={logoUrl}
     >
       {isIntroStep && survey.introStep && (
@@ -218,11 +212,7 @@ export function SurveyOverlay({
             <p className="answel-survey-description">{survey.introStep.description}</p>
           )}
           <div className="answel-survey-actions">
-            <Button
-              size="sm"
-              className="answel-survey-button answel-survey-button-primary"
-              onClick={handleNext}
-            >
+            <Button size="sm" className="answel-survey-button-primary" onClick={handleNext}>
               {survey.introStep.buttonText || t("survey.start")}
             </Button>
           </div>
@@ -231,19 +221,17 @@ export function SurveyOverlay({
 
       {isQuestionStep && currentQuestion && (
         <div className="answel-survey-question">
-          <div className="answel-survey-question-header">
-            <h3 className="answel-survey-question-title">
-              {currentQuestion.title}
-              {currentQuestion.required && (
-                <span className="answel-survey-required" aria-hidden="true">
-                  *
-                </span>
-              )}
-            </h3>
-            {currentQuestion.description && (
-              <p className="answel-survey-question-description">{currentQuestion.description}</p>
+          <h3 className="answel-survey-question-title">
+            {currentQuestion.title}
+            {currentQuestion.required && (
+              <span className="answel-survey-required" aria-hidden="true">
+                *
+              </span>
             )}
-          </div>
+          </h3>
+          {currentQuestion.description && (
+            <p className="answel-survey-question-description">{currentQuestion.description}</p>
+          )}
 
           <div className="answel-survey-question-content">
             <SurveyQuestionRenderer
@@ -271,18 +259,13 @@ export function SurveyOverlay({
               <span className="answel-survey-actions-spacer" />
             )}
             {currentStep > 0 && (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="answel-survey-button answel-survey-button-secondary"
-                onClick={handleBack}
-              >
+              <Button size="sm" variant="ghost" onClick={handleBack}>
                 {t("survey.back")}
               </Button>
             )}
             <Button
               size="sm"
-              className="answel-survey-button answel-survey-button-primary"
+              className="answel-survey-button-primary"
               onClick={handleNext}
               disabled={!canProceed || isSubmitting}
             >

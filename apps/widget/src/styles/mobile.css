@@ -1,0 +1,47 @@
+/*
+ * Small screens (#516). Below 480 px the open widget covers the screen: no rounded corners, the
+ * height of the visible area (100dvh, 100vh where dvh is unknown) and padding for the notch and
+ * the home bar (safe areas, when the host page uses viewport-fit=cover). The launcher is not
+ * rendered while the widget is open, and the page under it stops scrolling (useBodyScrollLock).
+ * Overrides the windowed sizes of responsive.css.
+ */
+@media (max-width: 480px) {
+  .answel-widget.answel-widget-open {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+
+  .answel-widget-open .answel-window,
+  .answel-widget-open .answel-chat {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .answel-widget-open .answel-chat {
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    transform-origin: bottom center;
+  }
+}
+
+/*
+ * iOS zooms into a field whose text is smaller than 16 px when it gets the focus: on phones and
+ * touch screens, every field of the widget and its overlays is 16 px.
+ */
+@media (max-width: 480px), (pointer: coarse) {
+  :is(.answel-widget, #answel-portal)
+    :is(
+      input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]),
+      textarea,
+      select
+    ) {
+    font-size: 16px !important;
+  }
+}

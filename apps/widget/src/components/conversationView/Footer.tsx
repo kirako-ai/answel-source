@@ -131,7 +131,7 @@ export function ConversationFooter({
 
         {/* The offline notice, which the customer writes and can be long, only here: not in the header */}
         {isOffline && officeHoursStatus && (
-          <div className="answel-reply-time">
+          <div className="answel-reply-time" role="status" aria-live="polite">
             <span className="answel-status-dot answel-status-dot-offline" aria-hidden="true" />
             <span>{getDisplayedOfflineMessage(officeHoursStatus.offlineMessage, t)}</span>
           </div>
@@ -191,7 +191,11 @@ export function ConversationFooter({
       </div>
 
       <div className="answel-input-container" data-testid="widget-chat-controls">
-        {composerError && <div className="answel-ticket-error">{composerError}</div>}
+        {composerError && (
+          <div className="answel-ticket-error" role="alert" aria-live="polite">
+            {composerError}
+          </div>
+        )}
         <input
           ref={attachmentInputRef}
           type="file"

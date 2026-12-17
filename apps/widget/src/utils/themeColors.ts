@@ -13,24 +13,19 @@ interface HslColor {
 export const WHITE_HEX = "#ffffff";
 export const DARK_TEXT_HEX = "#0a0a0a";
 
-// Copies of the widget's surface and text tokens in apps/widget/src/styles/tokens.css
-// (--answel-bg-surface, --answel-bg-muted and --answel-text-color, light and dark), which the
-// contrast computations need as values. test/themeColors.test.ts fails when they drift apart.
-// Muted surfaces are closer to mid-luminance than primary surfaces (#ffffff / #111827), so any
-// foreground achieving WCAG AA (>= 4.5:1) against the muted bubble surface also achieves AA
-// against the main widget surface.
-export const WIDGET_LIGHT_SURFACE_BG = "#ffffff";
-export const WIDGET_LIGHT_MUTED_BG = "#f3f4f6";
-export const WIDGET_DARK_SURFACE_BG = "#111827";
-export const WIDGET_DARK_MUTED_BG = "#1f2937";
-
-export const WIDGET_LIGHT_FALLBACK_TEXT = "#1f2937";
-export const WIDGET_DARK_FALLBACK_TEXT = "#f9fafb";
-
-// Copies of the answel neutrals in tokens.css (--answel-bg and --answel-text, light and dark),
-// kept in sync by the same test. The primary fill is checked against them.
+// Copies of the answel neutrals in apps/widget/src/styles/tokens.css, which the contrast
+// computations need as values (test/themeColors.test.ts fails when they drift apart):
+// --answel-bg, the window and cards, and --answel-surface-2, the agent's bubbles, hovered rows and
+// chips, light and dark. Accents (links, AI badge, stars) sit on both; --answel-surface-2 is
+// closer to mid-luminance, so an accent that reaches WCAG AA (>= 4.5:1) on it reaches it on
+// --answel-bg as well.
 export const WIDGET_LIGHT_BG = "#ffffff";
+export const WIDGET_LIGHT_MUTED_BG = "#f4f4f5";
 export const WIDGET_DARK_BG = "#0a0a0a";
+export const WIDGET_DARK_MUTED_BG = "#171717";
+
+// --answel-text, light and dark: the fill and accent when the client's color is too close to the
+// background, and the fallback for an invalid color.
 export const WIDGET_LIGHT_TEXT = "#0a0a0a";
 export const WIDGET_DARK_TEXT = "#ededed";
 
@@ -174,7 +169,7 @@ export function accessibleAccentOnBackground(
   const bgLum = relativeLuminance(bgRgb);
   const rgb = parseHexColor(color);
   if (!rgb) {
-    return bgLum > 0.5 ? WIDGET_LIGHT_FALLBACK_TEXT : WIDGET_DARK_FALLBACK_TEXT;
+    return bgLum > 0.5 ? WIDGET_LIGHT_TEXT : WIDGET_DARK_TEXT;
   }
 
   if (contrastRatio(rgb, bgRgb) >= minContrast) {
@@ -282,10 +277,18 @@ export function computeWidgetThemeVariables(
   const textOnPrimary = readableTextOnColor(primaryColor);
   const textOnBackground = readableTextOnColor(backgroundColor);
 
-  const primaryTextLight = accessibleAccentOnBackground(primaryColor, WIDGET_LIGHT_MUTED_BG);
+  // Accents start from each theme's fill, like the mockup: a graphite in dark theme, replaced by
+  // the text color as a fill, gives text-colored links and badges, not a lightened grey.
+  const primaryTextLight = accessibleAccentOnBackground(
+    computePrimaryFill(primaryColor, "light"),
+    WIDGET_LIGHT_MUTED_BG
+  );
   const primaryTextHoverLight = computeHoverAccent(primaryTextLight, WIDGET_LIGHT_MUTED_BG);
 
-  const primaryTextDark = accessibleAccentOnBackground(primaryColor, WIDGET_DARK_MUTED_BG);
+  const primaryTextDark = accessibleAccentOnBackground(
+    computePrimaryFill(primaryColor, "dark"),
+    WIDGET_DARK_MUTED_BG
+  );
   const primaryTextHoverDark = computeHoverAccent(primaryTextDark, WIDGET_DARK_MUTED_BG);
 
   const primaryHover = computePrimaryHoverFill(primaryColor);

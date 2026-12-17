@@ -208,7 +208,9 @@ export function HelpCenter({
       <div className="answel-article-results">
         {articleSearchQuery.length >= 2 ? (
           articleSearchResults === undefined ? (
-            <div className="answel-article-loading">{t("help.searching")}</div>
+            <div className="answel-article-loading" role="status" aria-live="polite">
+              {t("help.searching")}
+            </div>
           ) : articleSearchResults.length === 0 ? (
             renderEmpty(t("help.noResults"), t("help.noResultsHint"))
           ) : (
@@ -235,7 +237,9 @@ export function HelpCenter({
             <Card>{selectedGroup.articles.map((article) => renderArticleRow(article))}</Card>
           </>
         ) : publishedArticles === undefined ? (
-          <div className="answel-article-loading">{t("help.loadingArticles")}</div>
+          <div className="answel-article-loading" role="status" aria-live="polite">
+            {t("help.loadingArticles")}
+          </div>
         ) : groupedArticles.length > 0 ? (
           <>
             <h3 className="answel-label answel-collection-list-title">

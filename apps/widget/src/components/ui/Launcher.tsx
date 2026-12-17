@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { MessageCircle } from "../../icons";
 import { useT } from "../../i18n";
 
@@ -7,20 +8,36 @@ export interface LauncherProps {
   unreadCount: number;
   /** Custom launcher icon (`launcherIconUrl` of the messenger settings). */
   iconUrl?: string | null;
+  /** Whether the window it opens is shown (aria-expanded). */
+  expanded?: boolean;
+  /** id of the window it opens (aria-controls). */
+  controls?: string;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /**
  * Flat 56 px circle in the primary fill, no gradient or halo. Classes: answel-launcher,
  * answel-launcher-icon, answel-unread-badge; data-testid widget-launcher.
  */
-export function Launcher({ onClick, unreadCount, iconUrl }: LauncherProps) {
+export function Launcher({
+  onClick,
+  unreadCount,
+  iconUrl,
+  expanded = false,
+  controls,
+  ref,
+}: LauncherProps) {
   const t = useT();
   const count = Math.max(0, unreadCount);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       className="answel-launcher"
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
+      aria-controls={controls}
       data-testid="widget-launcher"
       aria-label={count > 0 ? t("launcher.openWithUnread", { count }) : t("launcher.open")}
     >

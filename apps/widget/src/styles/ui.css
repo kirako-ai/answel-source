@@ -446,13 +446,8 @@ a.answel-row:focus-visible {
   object-fit: contain;
 }
 
+/* Reduced motion: transitions go in a11y.css; the pressed button doesn't shrink either */
 @media (prefers-reduced-motion: reduce) {
-  .answel-btn,
-  .answel-icon-btn,
-  .answel-row {
-    transition: none;
-  }
-
   .answel-btn:active:not(:disabled) {
     transform: none;
   }

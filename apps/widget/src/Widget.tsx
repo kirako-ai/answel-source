@@ -1,4 +1,11 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { Plus, X } from "./icons";
 import { Button, Launcher } from "./components/ui";
 import { Home as HomeComponent, useHomeConfig } from "./components/Home";
@@ -46,6 +53,9 @@ import { usePreviewSettings } from "./lib/previewSettings";
 import { resolveWidgetLanguage } from "@answel/types";
 import { WidgetLanguageProvider, createTranslator, getBrowserLanguages } from "./i18n";
 import { useVisitorLanguageSync } from "./hooks/useVisitorLanguageSync";
+import { useMediaQuery } from "./hooks/useMediaQuery";
+import { useBodyScrollLock } from "./hooks/useBodyScrollLock";
+import { isFocusLost, trapTabKey } from "./utils/focus";
 import {
   useArticleFeedback,
   useRecordArticleSearch,
@@ -55,6 +65,32 @@ import {
 // A conversation with a message in the last 30 minutes keeps the real-time connection open
 // while the messenger is closed, so that a reply shows up without reloading the page (#43)
 const RECENT_CONVERSATION_MS = 30 * 60 * 1000;
+
+// The open window: target of the launcher's aria-controls
+const WINDOW_ID = "answel-widget-window";
+
+// Below this width the open widget covers the screen (styles/mobile.css)
+const FULLSCREEN_MEDIA_QUERY = "(max-width: 480px)";
+
+/**
+ * Where focus goes when the window opens or a screen replaces the focused one: the composer in a
+ * conversation (not on touch screens, where it would pop the keyboard up), otherwise the window,
+ * whose name screen readers announce.
+ */
+function focusWindowStart(windowElement: HTMLElement | null, view: WidgetView): void {
+  if (!windowElement) return;
+  const isTouchScreen = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+  if (view === "conversation" && !isTouchScreen) {
+    const composer = windowElement.querySelector<HTMLElement>(
+      "[data-testid='widget-message-input']:not(:disabled)"
+    );
+    if (composer) {
+      composer.focus();
+      return;
+    }
+  }
+  windowElement.focus({ preventScroll: true });
+}
 
 // Visitor location, computed by Cloudflare in the geolocation Worker (workers/geolocation).
 // No IP address is sent to a third party. Set VITE_GEOLOCATION_URL to "" to turn it off.
@@ -1279,6 +1315,50 @@ export function Widget({
     setView("launcher");
   };
 
+  // ── Window semantics, focus and keyboard (#516) ─────────────────────
+  const isOpen = view !== "launcher";
+  const isSmallScreen = useMediaQuery(FULLSCREEN_MEDIA_QUERY);
+  // On a small screen the open widget covers the page: a modal dialog, and the page stops scrolling
+  const isFullscreen = isOpen && isSmallScreen;
+  useBodyScrollLock(isFullscreen);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const previousViewRef = useRef(view);
+  useEffect(() => {
+    const previousView = previousViewRef.current;
+    previousViewRef.current = view;
+    if (view === "launcher") {
+      // Closed from inside the window: focus goes back to the launcher
+      if (previousView !== "launcher" && isFocusLost()) {
+        launcherRef.current?.focus();
+      }
+      return;
+    }
+    // The settings preview sits next to the admin app's form: it never takes the focus
+    if (isPreview) return;
+    // Opened, or the focused control went away with the screen it was on
+    if (previousView === "launcher" || isFocusLost()) {
+      focusWindowStart(windowRef.current, view);
+    }
+  }, [view, conversationId, isPreview]);
+
+  const handleWindowKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      // A dialog on top of the window (outbound post, survey, tour) already closed itself
+      if (event.nativeEvent.defaultPrevented) return;
+      event.preventDefault();
+      if (isLargeArticleView) {
+        handleToggleArticleLargeScreen();
+      } else {
+        handleCloseWidget();
+      }
+      return;
+    }
+    if (isFullscreen && windowRef.current) {
+      trapTabKey(event, windowRef.current);
+    }
+  };
+
   const handleStartConversationFromArticle = async () => {
     if (!selectedArticle) {
       return;
@@ -1443,7 +1523,7 @@ export function Widget({
     <WidgetLanguageProvider language={widgetLanguage}>
       <div
         lang={widgetLanguage}
-        className={`answel-widget ${effectiveTheme === "dark" ? "answel-theme-dark" : ""} ${isLargeArticleView ? "answel-widget-article-large" : ""}`}
+        className={`answel-widget ${effectiveTheme === "dark" ? "answel-theme-dark" : ""} ${isLargeArticleView ? "answel-widget-article-large" : ""} ${isOpen ? "answel-widget-open" : ""}`}
       >
         {isLargeArticleView && (
           <div className="answel-widget-article-backdrop" aria-hidden="true" />
@@ -1451,80 +1531,96 @@ export function Widget({
         {debugEnabled && showDebug && debugPanel}
         {view === "launcher" && messengerSettings.showLauncher && (
           <Launcher
+            ref={launcherRef}
+            expanded={isOpen}
+            controls={WINDOW_ID}
             onClick={handleOpenWidget}
             unreadCount={normalizedUnreadCount}
             iconUrl={messengerSettings.launcherIconUrl}
           />
         )}
-        {view === "conversation-list" && renderMainShell()}
-        {view === "conversation" && conversationId && visitorId && activeWorkspaceId && (
-          <ConversationView
-            conversationId={conversationId}
-            visitorId={visitorId}
-            conversationStatus={selectedConversation?.status ?? "open"}
-            activeWorkspaceId={activeWorkspaceId}
-            sessionId={sessionId}
-            sessionTokenRef={sessionTokenRef}
-            sessionToken={sessionToken}
-            userInfo={userInfo}
-            automationSettings={automationSettings}
-            officeHoursStatus={
-              officeHoursStatus
-                ? {
-                    isOpen: officeHoursStatus.isOpen,
-                    offlineMessage: officeHoursStatus.offlineMessage ?? undefined,
-                  }
-                : undefined
-            }
-            expectedReplyTimeMinutes={officeHoursStatus?.expectedReplyTimeMinutes ?? undefined}
-            commonIssueButtons={commonIssueButtons}
-            logo={messengerSettings.logo}
-            onBack={handleBackToList}
-            onClose={handleCloseWidget}
-            onSelectArticle={openArticleDetail}
-            onNewConversation={handleNewConversation}
-          />
-        )}
-        {view === "article-detail" && (
-          <ArticleDetail
-            article={selectedArticle}
-            isLoading={isSelectedArticleLoading}
-            isLargeScreen={isLargeArticleView}
-            isCollapsingLargeScreen={isCollapsingLargeArticle}
-            onToggleLargeScreen={handleToggleArticleLargeScreen}
-            onBack={handleBackFromArticle}
-            onClose={handleCloseWidget}
-            onStartConversation={handleStartConversationFromArticle}
-            vote={articleFeedback.vote}
-            onVote={articleFeedback.canVote ? articleFeedback.castVote : undefined}
-          />
-        )}
-        {view === "ticket-create" && (
-          <TicketCreate
-            ticketForm={ticketForm ?? undefined}
-            onBack={handleBackFromTickets}
-            onClose={handleCloseWidget}
-            onSubmit={handleSubmitTicket}
-            isSubmitting={isSubmittingTicket}
-            isUploadingAttachments={isUploadingAttachments}
-            pendingAttachments={createTicketAttachments}
-            onUploadAttachments={uploadCreateTicketAttachments}
-            onRemoveAttachment={removeCreateTicketAttachment}
-            errorFeedback={ticketErrorFeedback}
-          />
-        )}
-        {view === "ticket-detail" && (
-          <TicketDetail
-            ticket={selectedTicket ?? undefined}
-            onBack={handleBackFromTickets}
-            onClose={handleCloseWidget}
-            onAddComment={handleAddTicketComment}
-            onUploadAttachments={uploadCommentAttachments}
-            onRemoveAttachment={removeCommentAttachment}
-            pendingAttachments={commentAttachments}
-            isUploadingAttachments={isUploadingAttachments}
-            errorFeedback={ticketErrorFeedback}
-          />
+        {isOpen && (
+          <div
+            ref={windowRef}
+            id={WINDOW_ID}
+            className="answel-window"
+            role="dialog"
+            aria-modal={isFullscreen || undefined}
+            aria-label={workspaceValidation?.name || t("window.label")}
+            tabIndex={-1}
+            onKeyDown={handleWindowKeyDown}
+          >
+            {view === "conversation-list" && renderMainShell()}
+            {view === "conversation" && conversationId && visitorId && activeWorkspaceId && (
+              <ConversationView
+                conversationId={conversationId}
+                visitorId={visitorId}
+                conversationStatus={selectedConversation?.status ?? "open"}
+                activeWorkspaceId={activeWorkspaceId}
+                sessionId={sessionId}
+                sessionTokenRef={sessionTokenRef}
+                sessionToken={sessionToken}
+                userInfo={userInfo}
+                automationSettings={automationSettings}
+                officeHoursStatus={
+                  officeHoursStatus
+                    ? {
+                        isOpen: officeHoursStatus.isOpen,
+                        offlineMessage: officeHoursStatus.offlineMessage ?? undefined,
+                      }
+                    : undefined
+                }
+                expectedReplyTimeMinutes={officeHoursStatus?.expectedReplyTimeMinutes ?? undefined}
+                commonIssueButtons={commonIssueButtons}
+                logo={messengerSettings.logo}
+                onBack={handleBackToList}
+                onClose={handleCloseWidget}
+                onSelectArticle={openArticleDetail}
+                onNewConversation={handleNewConversation}
+              />
+            )}
+            {view === "article-detail" && (
+              <ArticleDetail
+                article={selectedArticle}
+                isLoading={isSelectedArticleLoading}
+                isLargeScreen={isLargeArticleView}
+                isCollapsingLargeScreen={isCollapsingLargeArticle}
+                onToggleLargeScreen={handleToggleArticleLargeScreen}
+                onBack={handleBackFromArticle}
+                onClose={handleCloseWidget}
+                onStartConversation={handleStartConversationFromArticle}
+                vote={articleFeedback.vote}
+                onVote={articleFeedback.canVote ? articleFeedback.castVote : undefined}
+              />
+            )}
+            {view === "ticket-create" && (
+              <TicketCreate
+                ticketForm={ticketForm ?? undefined}
+                onBack={handleBackFromTickets}
+                onClose={handleCloseWidget}
+                onSubmit={handleSubmitTicket}
+                isSubmitting={isSubmittingTicket}
+                isUploadingAttachments={isUploadingAttachments}
+                pendingAttachments={createTicketAttachments}
+                onUploadAttachments={uploadCreateTicketAttachments}
+                onRemoveAttachment={removeCreateTicketAttachment}
+                errorFeedback={ticketErrorFeedback}
+              />
+            )}
+            {view === "ticket-detail" && (
+              <TicketDetail
+                ticket={selectedTicket ?? undefined}
+                onBack={handleBackFromTickets}
+                onClose={handleCloseWidget}
+                onAddComment={handleAddTicketComment}
+                onUploadAttachments={uploadCommentAttachments}
+                onRemoveAttachment={removeCommentAttachment}
+                pendingAttachments={commentAttachments}
+                isUploadingAttachments={isUploadingAttachments}
+                errorFeedback={ticketErrorFeedback}
+              />
+            )}
+          </div>
         )}
 
         {/* Tour Overlay */}

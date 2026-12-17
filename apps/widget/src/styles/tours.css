@@ -244,10 +244,14 @@
   cursor: pointer;
 }
 
-.answel-tour-more-menu button:hover,
+.answel-tour-more-menu button:hover {
+  background: var(--answel-surface-2);
+}
+
 .answel-tour-more-menu button:focus-visible {
   background: var(--answel-surface-2);
-  outline: none;
+  outline: 2px solid var(--answel-primary-text);
+  outline-offset: -2px;
 }
 
 /* Completion confetti: primary fill and neutrals */
@@ -294,13 +298,8 @@
   }
 }
 
+/* Reduced motion: animations go in a11y.css; no confetti either */
 @media (prefers-reduced-motion: reduce) {
-  .answel-tour-highlight,
-  .answel-tour-tooltip,
-  .answel-tour-modal {
-    animation: none;
-  }
-
   .answel-tour-confetti {
     display: none;
   }

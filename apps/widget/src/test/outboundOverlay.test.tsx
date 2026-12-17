@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMutation, useQuery } from "convex/react";
 import type { Id } from "@answel/convex/dataModel";
 import { OutboundOverlay } from "../OutboundOverlay";
+import { WidgetLanguageProvider } from "../i18n";
 
 vi.mock("convex/react", () => ({
   useQuery: vi.fn(),
@@ -183,6 +184,76 @@ describe("OutboundOverlay", () => {
     await waitFor(() => {
       expect(screen.queryByText("Dismiss update")).not.toBeInTheDocument();
     });
+  });
+
+  function postMessage(buttons: Array<{ text: string; action: string }>) {
+    return {
+      _id: "post_a11y" as Id<"outboundMessages">,
+      type: "post",
+      name: "post-a11y",
+      content: { title: "What's new", body: "A new feature", buttons },
+      triggers: { type: "immediate" },
+    };
+  }
+
+  it("focuses the post, keeps Tab inside it and dismisses it with Escape (#516)", async () => {
+    const { trackImpressionMock } = setupEligibleMessages([
+      postMessage([{ text: "Got it", action: "dismiss" }]),
+    ]);
+    render(
+      <>
+        <button type="button">Page button</button>
+        <OutboundOverlay
+          workspaceId={workspaceId}
+          visitorId={visitorId}
+          sessionToken="wst_test"
+          sessionId="session_1"
+          currentUrl="http://localhost:4000/"
+        />
+      </>
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "What's new" });
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    // Tab from the last control comes back to the first one
+    const gotIt = screen.getByRole("button", { name: "Got it" });
+    gotIt.focus();
+    fireEvent.keyDown(gotIt, { key: "Tab" });
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveFocus();
+
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.dispatchEvent(escape);
+    // Handled: the widget window under the post stays open
+    expect(escape.defaultPrevented).toBe(true);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trackImpressionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "dismissed" })
+    );
+  });
+
+  it("shows the default button labels in the visitor's language (#481)", async () => {
+    setupEligibleMessages([
+      postMessage([
+        { text: "Learn More", action: "open_new_conversation" },
+        { text: "Dismiss", action: "dismiss" },
+      ]),
+    ]);
+    render(
+      <WidgetLanguageProvider language="fr">
+        <OutboundOverlay
+          workspaceId={workspaceId}
+          visitorId={visitorId}
+          sessionToken="wst_test"
+          sessionId="session_1"
+          currentUrl="http://localhost:4000/"
+        />
+      </WidgetLanguageProvider>
+    );
+
+    expect(await screen.findByText("En savoir plus")).toBeVisible();
+    expect(screen.getByText("Fermer")).toBeVisible();
+    expect(screen.queryByText("Learn More")).not.toBeInTheDocument();
   });
 
   it("defers blocking post until the scheduler allows it", async () => {

@@ -62,7 +62,9 @@ describe("SurveyOverlay dismiss", () => {
   it("closes even when the dismissed impression fails", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     mutationMock.mockImplementation(({ action }) =>
-      action === "dismissed" ? Promise.reject(new Error("backend down")) : Promise.resolve(undefined)
+      action === "dismissed"
+        ? Promise.reject(new Error("backend down"))
+        : Promise.resolve(undefined)
     );
     const onDismiss = vi.fn();
 
@@ -71,5 +73,43 @@ describe("SurveyOverlay dismiss", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
     consoleError.mockRestore();
+  });
+
+  it("dismisses a large survey with Escape and moves the focus into it (#516)", () => {
+    mutationMock.mockResolvedValue(undefined);
+    const onDismiss = vi.fn();
+    render(
+      <SurveyOverlay
+        survey={{ ...survey, format: "large" }}
+        visitorId={visitorId}
+        sessionToken="wst_1"
+        onComplete={vi.fn()}
+        onDismiss={onDismiss}
+      />
+    );
+    expect(screen.getByRole("dialog")).toHaveFocus();
+
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.dispatchEvent(escape);
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves Escape alone when the survey has no dismiss button", () => {
+    const onDismiss = vi.fn();
+    render(
+      <SurveyOverlay
+        survey={{ ...survey, format: "large", showDismissButton: false }}
+        visitorId={visitorId}
+        sessionToken="wst_1"
+        onComplete={vi.fn()}
+        onDismiss={onDismiss}
+      />
+    );
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 });

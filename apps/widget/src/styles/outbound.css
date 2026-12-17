@@ -320,16 +320,3 @@
 .answel-outbound-chat-close.answel-icon-btn {
   margin-top: calc(-1 * var(--answel-space-1));
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .answel-outbound-banner,
-  .answel-outbound-post-overlay,
-  .answel-outbound-post,
-  .answel-outbound-chat {
-    animation: none;
-  }
-
-  .answel-outbound-banner-btn {
-    transition: none;
-  }
-}

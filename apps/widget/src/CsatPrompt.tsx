@@ -80,7 +80,12 @@ export function CsatPrompt({
   if (submitted) {
     return (
       <Card padded className="answel-csat-prompt" data-testid="widget-csat-prompt">
-        <div className="answel-csat-success" data-testid="widget-csat-success" role="status">
+        <div
+          className="answel-csat-success"
+          data-testid="widget-csat-success"
+          role="status"
+          aria-live="polite"
+        >
           <span className="answel-csat-success-icon" aria-hidden="true">
             <Check size={16} />
           </span>
@@ -142,7 +147,12 @@ export function CsatPrompt({
       )}
 
       {error && (
-        <p className="answel-csat-error" data-testid="widget-csat-error" role="alert">
+        <p
+          className="answel-csat-error"
+          data-testid="widget-csat-error"
+          role="alert"
+          aria-live="polite"
+        >
           {error}
         </p>
       )}

@@ -4,14 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   MIN_PRIMARY_FILL_CONTRAST,
   WIDGET_DARK_BG,
-  WIDGET_DARK_FALLBACK_TEXT,
   WIDGET_DARK_MUTED_BG,
-  WIDGET_DARK_SURFACE_BG,
   WIDGET_DARK_TEXT,
   WIDGET_LIGHT_BG,
-  WIDGET_LIGHT_FALLBACK_TEXT,
   WIDGET_LIGHT_MUTED_BG,
-  WIDGET_LIGHT_SURFACE_BG,
   WIDGET_LIGHT_TEXT,
   accessibleAccentOnBackground,
   computeHoverAccent,
@@ -86,22 +82,22 @@ describe("widget theme color derivation", () => {
       const onPrimaryHex = normalizeTextHex(lightVars["--answel-text-on-primary"]);
       expect(contrastRatioHex(onPrimaryHex, primary)).toBeGreaterThanOrEqual(4.5);
 
-      // Light surfaces: muted AI bubble (#f3f4f6) and main surface / source chip (#ffffff)
+      // Light surfaces: agent bubble and chips (--answel-surface-2) and window (--answel-bg)
       const lightAccent = lightVars["--answel-primary-text-light"];
       const lightHover = lightVars["--answel-primary-text-hover-light"];
       expect(contrastRatioHex(lightAccent, WIDGET_LIGHT_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatioHex(lightAccent, WIDGET_LIGHT_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(lightAccent, WIDGET_LIGHT_BG)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatioHex(lightHover, WIDGET_LIGHT_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatioHex(lightHover, WIDGET_LIGHT_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(lightHover, WIDGET_LIGHT_BG)).toBeGreaterThanOrEqual(4.5);
       expect(lightHover).not.toBe(lightAccent);
 
-      // Dark surfaces: muted AI bubble (#1f2937) and main surface / source chip (#111827)
+      // Dark surfaces: agent bubble and chips (--answel-surface-2) and window (--answel-bg)
       const darkAccent = darkVars["--answel-primary-text-dark"];
       const darkHover = darkVars["--answel-primary-text-hover-dark"];
       expect(contrastRatioHex(darkAccent, WIDGET_DARK_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatioHex(darkAccent, WIDGET_DARK_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(darkAccent, WIDGET_DARK_BG)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatioHex(darkHover, WIDGET_DARK_MUTED_BG)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatioHex(darkHover, WIDGET_DARK_SURFACE_BG)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatioHex(darkHover, WIDGET_DARK_BG)).toBeGreaterThanOrEqual(4.5);
       expect(darkHover).not.toBe(darkAccent);
 
       // Active theme tokens switch cleanly between light and dark
@@ -146,9 +142,13 @@ describe("widget theme color derivation", () => {
 
   it("falls back safely for invalid color strings", () => {
     expect(readableTextOnColor("not-a-color")).toBe("white");
-    expect(accessibleAccentOnBackground("not-a-color", WIDGET_LIGHT_MUTED_BG)).toBe("#1f2937");
-    expect(accessibleAccentOnBackground("not-a-color", WIDGET_DARK_MUTED_BG)).toBe("#f9fafb");
-    expect(computeHoverAccent("not-a-color", WIDGET_LIGHT_MUTED_BG)).toBe("#1f2937");
+    expect(accessibleAccentOnBackground("not-a-color", WIDGET_LIGHT_MUTED_BG)).toBe(
+      WIDGET_LIGHT_TEXT
+    );
+    expect(accessibleAccentOnBackground("not-a-color", WIDGET_DARK_MUTED_BG)).toBe(
+      WIDGET_DARK_TEXT
+    );
+    expect(computeHoverAccent("not-a-color", WIDGET_LIGHT_MUTED_BG)).toBe(WIDGET_LIGHT_TEXT);
     expect(computePrimaryHoverFill("not-a-color")).toBe("not-a-color");
   });
 
@@ -199,6 +199,19 @@ describe("widget theme color derivation", () => {
     expect(vars["--answel-primary-color"]).toBe("#111317");
   });
 
+  it("gives text-colored accents to a graphite in dark theme, like the mockup", () => {
+    const dark = computeWidgetThemeVariables("#111317", "#111317", "dark");
+    expect(dark["--answel-primary-text"]).toBe(WIDGET_DARK_TEXT);
+    expect(dark["--answel-primary-text-dark"]).toBe(WIDGET_DARK_TEXT);
+    // In light theme the graphite already reads well: links and badges keep it
+    const light = computeWidgetThemeVariables("#111317", "#111317", "light");
+    expect(light["--answel-primary-text"]).toBe("#111317");
+    // Same for a near-white in light theme: the accent is the text color
+    expect(
+      computeWidgetThemeVariables("#fafafa", "#fafafa", "light")["--answel-primary-text"]
+    ).toBe(WIDGET_LIGHT_TEXT);
+  });
+
   it("keeps an invalid color as the fill", () => {
     expect(computePrimaryFill("not-a-color", "dark")).toBe("not-a-color");
   });
@@ -210,15 +223,11 @@ describe("widget theme color derivation", () => {
     const dark = resolveAliases(
       new Map([...light, ...declaredProperties(css, ".answel-theme-dark")])
     );
-    expect(light.get("--answel-bg-surface")).toBe(WIDGET_LIGHT_SURFACE_BG);
-    expect(light.get("--answel-bg-muted")).toBe(WIDGET_LIGHT_MUTED_BG);
-    expect(light.get("--answel-text-color")).toBe(WIDGET_LIGHT_FALLBACK_TEXT);
-    expect(dark.get("--answel-bg-surface")).toBe(WIDGET_DARK_SURFACE_BG);
-    expect(dark.get("--answel-bg-muted")).toBe(WIDGET_DARK_MUTED_BG);
-    expect(dark.get("--answel-text-color")).toBe(WIDGET_DARK_FALLBACK_TEXT);
     expect(light.get("--answel-bg")).toBe(WIDGET_LIGHT_BG);
+    expect(light.get("--answel-surface-2")).toBe(WIDGET_LIGHT_MUTED_BG);
     expect(light.get("--answel-text")).toBe(WIDGET_LIGHT_TEXT);
     expect(dark.get("--answel-bg")).toBe(WIDGET_DARK_BG);
+    expect(dark.get("--answel-surface-2")).toBe(WIDGET_DARK_MUTED_BG);
     expect(dark.get("--answel-text")).toBe(WIDGET_DARK_TEXT);
   });
 

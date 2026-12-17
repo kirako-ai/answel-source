@@ -92,6 +92,8 @@ export function TicketCreate({
           multiple
           accept={SUPPORT_ATTACHMENT_ACCEPT}
           className="answel-visually-hidden"
+          tabIndex={-1}
+          aria-hidden="true"
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
             if (files.length > 0) {
