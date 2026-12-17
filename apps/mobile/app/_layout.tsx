@@ -40,6 +40,8 @@ function AuthNavigationGuard({ children }: { children: React.ReactNode }) {
     const currentAppRoute = segments.at(1) ?? "";
     const onWorkspaceRoute = inAppGroup && currentAppRoute === "workspace";
     const onInvitationsRoute = inAppGroup && currentAppRoute === "invitations";
+    // An account in no workspace can still delete itself (#486)
+    const onDeleteAccountRoute = inAppGroup && currentAppRoute === "delete-account";
     const onOnboardingRoute = inAppGroup && currentAppRoute === "onboarding";
     const onHomeEntryRoute = inAppGroup && (onAppRoot || (currentAppRoute as string) === "index");
 
@@ -55,7 +57,12 @@ function AuthNavigationGuard({ children }: { children: React.ReactNode }) {
     if (isAuthenticated && inAuthGroup && !onBackendScreen) {
       // User is authenticated but on login/signup screen - redirect to home.
       router.replace(homeRoute as never);
-    } else if (isAuthenticated && defaultHomePath === "/invitations" && !onInvitationsRoute) {
+    } else if (
+      isAuthenticated &&
+      defaultHomePath === "/invitations" &&
+      !onInvitationsRoute &&
+      !onDeleteAccountRoute
+    ) {
       // An account in no workspace yet (invited, #380) accepts its invitation first.
       router.replace("/invitations" as never);
     } else if (isAuthenticated && defaultHomePath !== "/invitations" && onInvitationsRoute) {

@@ -161,6 +161,27 @@ describe("DeleteAccountSection (#468)", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  // #486: an invited account before it accepts, or whose invitation was revoked
+  it("deletes an account that belongs to no workspace", async () => {
+    vi.mocked(useWebQuery).mockImplementation(((_ref: unknown, args: unknown) =>
+      args === "skip" ? undefined : { ...plan, workspaces: [] }) as never);
+    openSection();
+    expect(screen.queryByTestId("delete-account-workspaces")).toBeNull();
+    fireEvent.change(screen.getByTestId("delete-account-confirm-email"), {
+      target: { value: "jane@example.com" },
+    });
+    fireEvent.click(screen.getByTestId("delete-account-submit"));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+    expect(appConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Your account will be deleted. This cannot be undone." })
+    );
+    expect(deleteMyAccount).toHaveBeenCalledWith({
+      confirmEmail: "jane@example.com",
+      deleteWorkspaceIds: [],
+    });
+  });
+
   it("asks to hand over a shared workspace first", () => {
     vi.mocked(useWebQuery).mockImplementation(((_ref: unknown, args: unknown) =>
       args === "skip"

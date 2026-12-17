@@ -109,7 +109,8 @@ export default function DeleteAccountScreen() {
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.intro}>
         Deleting your account removes your profile, sign-in methods, devices and notification
-        settings. It cannot be undone. Workspaces are handled as follows.
+        settings. It cannot be undone.
+        {plan.workspaces.length > 0 ? " Workspaces are handled as follows." : ""}
       </Text>
 
       {plan.workspaces.map((workspace) => (

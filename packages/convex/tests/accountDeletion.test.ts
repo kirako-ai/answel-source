@@ -394,6 +394,116 @@ describe("deleteMyAccount (#36)", () => {
   });
 });
 
+describe("deleting an account in no workspace (#486)", () => {
+  // An invited account before it accepts, or whose invitation was revoked: no active workspace,
+  // no role, no membership
+  async function seedInvitedAccount(email: string) {
+    const workspaceId = await seedWorkspace("Inviting");
+    const owner = await seedMember(workspaceId, "inviter@example.com", "owner");
+    const userId = await t.run(async (ctx) => {
+      const now = Date.now();
+      const id = await ctx.db.insert("users", {
+        email,
+        name: "Invited",
+        createdAt: now,
+        emailVerificationTime: now,
+      });
+      await ctx.db.insert("workspaceInvitations", {
+        workspaceId,
+        email,
+        role: "agent",
+        invitedBy: owner.userId,
+        status: "pending",
+        createdAt: now,
+      });
+      return id;
+    });
+    await seedAccountData(userId, workspaceId, email);
+    return { workspaceId, owner, userId };
+  }
+
+  it("reads an empty plan and deletes the account and everything it holds", async () => {
+    const email = "invited@example.com";
+    const { workspaceId, owner, userId } = await seedInvitedAccount(email);
+    const member = signIn(userId);
+
+    const plan = await member.query(api.accountDeletion.getDeletionPlan, {});
+    expect(plan).toEqual({ email, workspaces: [], canDelete: true });
+
+    await expect(
+      member.mutation(api.accountDeletion.deleteMyAccount, {
+        confirmEmail: "someone@example.com",
+        deleteWorkspaceIds: [],
+      })
+    ).rejects.toThrow(/does not match/);
+    // A workspace the account does not belong to cannot be slipped into the deletion
+    await expect(
+      member.mutation(api.accountDeletion.deleteMyAccount, {
+        confirmEmail: email,
+        deleteWorkspaceIds: [workspaceId],
+      })
+    ).rejects.toThrow(/changed since/);
+
+    await member.mutation(api.accountDeletion.deleteMyAccount, {
+      confirmEmail: ` ${email.toUpperCase()} `,
+      deleteWorkspaceIds: [],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const gone = await accountRows(userId, email);
+    expect(gone.user).toBeNull();
+    expect(gone.memberships).toEqual([]);
+    expect(gone.accounts).toEqual([]);
+    expect(gone.rateLimits).toEqual([]);
+    expect(gone.sessions).toEqual([]);
+    expect(gone.pushTokens).toEqual([]);
+    expect(gone.preferences).toEqual([]);
+    expect(gone.recent).toEqual([]);
+
+    const after = await t.run(async (ctx) => ({
+      invitations: await ctx.db
+        .query("workspaceInvitations")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .collect(),
+      workspace: await ctx.db.get(workspaceId),
+      ownerMembership: await ctx.db.get(owner.membershipId),
+    }));
+    expect(after.invitations).toEqual([]);
+    expect(after.workspace).not.toBeNull();
+    expect(after.ownerMembership).not.toBeNull();
+
+    await expect(member.query(api.accountDeletion.getDeletionPlan, {})).rejects.toThrow(
+      /Authentication required/
+    );
+  });
+
+  it("still refuses the account every function that needs a workspace", async () => {
+    const { userId } = await seedInvitedAccount("waiting@example.com");
+    await expect(signIn(userId).mutation(api.workspaces.getOrCreateDefault, {})).rejects.toThrow(
+      /Not authenticated/
+    );
+    const memberships = await t.run(async (ctx) =>
+      ctx.db
+        .query("workspaceMembers")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect()
+    );
+    expect(memberships).toEqual([]);
+  });
+
+  it("refuses a caller who is not signed in", async () => {
+    await expect(t.query(api.accountDeletion.getDeletionPlan, {})).rejects.toThrow(
+      /Authentication required/
+    );
+    await expect(
+      t.mutation(api.accountDeletion.deleteMyAccount, {
+        confirmEmail: "anyone@example.com",
+        deleteWorkspaceIds: [],
+      })
+    ).rejects.toThrow(/Authentication required/);
+  });
+});
+
 describe("deleteAccountByEmail (operators)", () => {
   it("deletes the account and its own workspace, and leaves a shared one", async () => {
     const own = await seedWorkspace("Own");
@@ -529,7 +639,7 @@ describe("deleting an account signed up with an e-mail code (#36)", () => {
       members: [],
     });
     await expect(member.query(api.accountDeletion.getDeletionPlan, {})).rejects.toThrow(
-      /Not authenticated/
+      /Authentication required/
     );
 
     const second = await signUp(email);

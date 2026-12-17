@@ -4,20 +4,28 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 // #380: the invitation page names the inviting workspace from the link's secret only, and an
 // account that belongs to no workspace is never left on a dead end.
 
-const { useAuthOptionalMock, routerPushMock, useWebQueryMock, mutationMocks, searchParamsRef } =
-  vi.hoisted(() => ({
-    useAuthOptionalMock: vi.fn(),
-    routerPushMock: vi.fn(),
-    useWebQueryMock: vi.fn(),
-    mutationMocks: {
-      "workspaceMembers:acceptInvitation": vi.fn(),
-      "auth:createFirstWorkspace": vi.fn(),
-    } as Record<string, ReturnType<typeof vi.fn>>,
-    searchParamsRef: { current: new URLSearchParams() },
-  }));
+const {
+  useAuthOptionalMock,
+  routerPushMock,
+  routerReplaceMock,
+  useWebQueryMock,
+  mutationMocks,
+  searchParamsRef,
+} = vi.hoisted(() => ({
+  useAuthOptionalMock: vi.fn(),
+  routerPushMock: vi.fn(),
+  routerReplaceMock: vi.fn(),
+  useWebQueryMock: vi.fn(),
+  mutationMocks: {
+    "workspaceMembers:acceptInvitation": vi.fn(),
+    "auth:createFirstWorkspace": vi.fn(),
+    "accountDeletion:deleteMyAccount": vi.fn(),
+  } as Record<string, ReturnType<typeof vi.fn>>,
+  searchParamsRef: { current: new URLSearchParams() },
+}));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: routerPushMock }),
+  useRouter: () => ({ push: routerPushMock, replace: routerReplaceMock }),
   useSearchParams: () => searchParamsRef.current,
 }));
 
@@ -54,6 +62,9 @@ function setQueries(results: { preview?: unknown; pending?: unknown }) {
     }
     if (ref === "workspaceMembers:getPendingInvitations") {
       return results.pending;
+    }
+    if (ref === "accountDeletion:getDeletionPlan") {
+      return { email: "revoked@example.com", workspaces: [], canDelete: true };
     }
     return undefined;
   });
@@ -118,6 +129,35 @@ describe("invitation page", () => {
     });
   });
 
+  // #486: the app sends an account in no workspace here, away from its profile dialog
+  it("lets an account in no workspace delete itself", async () => {
+    useAuthOptionalMock.mockReturnValue({
+      user: { email: "revoked@example.com" },
+      isLoading: false,
+      workspaces: [],
+      logout: vi.fn().mockResolvedValue(undefined),
+    });
+    setQueries({ pending: [] });
+    mutationMocks["accountDeletion:deleteMyAccount"].mockResolvedValue({
+      deletedWorkspaceCount: 0,
+    });
+
+    render(<InviteAcceptPage />);
+    fireEvent.click(screen.getByTestId("delete-account-start"));
+    expect(screen.queryByTestId("delete-account-workspaces")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("delete-account-confirm-email"), {
+      target: { value: "revoked@example.com" },
+    });
+    fireEvent.click(screen.getByTestId("delete-account-submit"));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+
+    await waitFor(() => expect(routerReplaceMock).toHaveBeenCalledWith("/login"));
+    expect(mutationMocks["accountDeletion:deleteMyAccount"]).toHaveBeenCalledWith({
+      confirmEmail: "revoked@example.com",
+      deleteWorkspaceIds: [],
+    });
+  });
+
   it("sends a member of a workspace back to it when no invitation waits", () => {
     useAuthOptionalMock.mockReturnValue({
       user: { email: "member@example.com" },
@@ -132,6 +172,8 @@ describe("invitation page", () => {
     expect(
       screen.queryByRole("button", { name: /create my own workspace/i })
     ).not.toBeInTheDocument();
+    // A member deletes the account from its profile dialog
+    expect(screen.queryByTestId("delete-account-section")).not.toBeInTheDocument();
   });
 });
 
@@ -157,7 +199,9 @@ describe("invitation page post-accept redirect", () => {
     ["admin", "/"],
   ])("sends an invited %s to %s after accepting", async (role, path) => {
     setQueries({
-      pending: [{ _id: "inv_1", workspaceId: "ws_1", role, workspaceName: "Acme", inviterName: "Alice" }],
+      pending: [
+        { _id: "inv_1", workspaceId: "ws_1", role, workspaceName: "Acme", inviterName: "Alice" },
+      ],
     });
 
     render(<InviteAcceptPage />);

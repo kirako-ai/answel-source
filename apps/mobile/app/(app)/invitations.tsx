@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, TouchableOpacity, View } from "react-native";
+import { router } from "expo-router";
 import { Text } from "../../src/components/Themed";
 import { createUseStyles, useTheme } from "../../src/theme";
 import type { Id } from "@answel/convex/dataModel";
@@ -111,6 +112,15 @@ export default function InvitationsScreen() {
       >
         <Text style={styles.secondaryButtonText}>Sign out</Text>
       </TouchableOpacity>
+
+      {/* Required by the App Store and Google Play, even before joining a workspace (#486) */}
+      <TouchableOpacity
+        style={styles.deleteAccountButton}
+        onPress={() => router.push("/(app)/delete-account" as never)}
+        accessibilityRole="button"
+      >
+        <Text style={styles.deleteAccountText}>Delete account</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -192,5 +202,13 @@ const useStyles = createUseStyles((t) => ({
   },
   buttonDisabled: {
     opacity: 0.7,
+  },
+  deleteAccountButton: {
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  deleteAccountText: {
+    fontSize: 15,
+    color: t.colors.statusError,
   },
 }));

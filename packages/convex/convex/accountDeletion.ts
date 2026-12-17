@@ -3,17 +3,19 @@ import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
   internalMutation,
+  mutation,
+  query,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { makeFunctionReference } from "convex/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { revokeAppleRefreshToken } from "./lib/appleSignIn";
-import { authMutation, authQuery } from "./lib/authWrappers";
 import { logAudit } from "./auditLogs";
 import { revokeMemberGrants } from "./oauth";
 import { scheduleSeatSync } from "./billing/seats";
 import { startAccountDataDeletion, startDataDeletion } from "./dataDeletion";
-import { createError } from "./utils/errors";
+import { createError, throwNotAuthenticated } from "./utils/errors";
 
 /**
  * Deletion of a member's own account (#36). Apple and Google require an app with accounts to
@@ -100,11 +102,34 @@ async function planAccountDeletion(
   return plan;
 }
 
+/**
+ * The signed-in account, whether or not it belongs to a workspace (#486). The usual auth
+ * wrappers (`authQuery`, `authMutation`) refuse an account without an active workspace, such as
+ * an invited user who has not accepted yet or whose invitation was revoked: that account must
+ * still be able to delete itself. Used only by the two account deletion functions below, which
+ * act on the account's own rows and never on a workspace it does not belong to. Do not reuse it
+ * for anything else.
+ */
+async function requireSignedInAccount(
+  ctx: QueryCtx | MutationCtx
+): Promise<Pick<Doc<"users">, "_id" | "email">> {
+  const userId = await getAuthUserId(ctx);
+  if (!userId) {
+    throwNotAuthenticated();
+  }
+  const user = await ctx.db.get(userId);
+  if (!user) {
+    throwNotAuthenticated();
+  }
+  return { _id: user._id, email: user.email };
+}
+
 /** What deleting the signed-in account would do, workspace by workspace, for the app to show. */
-export const getDeletionPlan = authQuery({
+export const getDeletionPlan = query({
   args: {},
   handler: async (ctx) => {
-    const plan = await planAccountDeletion(ctx, ctx.user._id);
+    const account = await requireSignedInAccount(ctx);
+    const plan = await planAccountDeletion(ctx, account._id);
     const workspaces = [];
     for (const item of plan) {
       if (!item.workspace) continue;
@@ -134,7 +159,7 @@ export const getDeletionPlan = authQuery({
       });
     }
     return {
-      email: ctx.user.email ?? null,
+      email: account.email ?? null,
       workspaces,
       canDelete: workspaces.every(
         (workspace) => workspace.outcome === "delete_workspace" || workspace.outcome === "leave"
@@ -148,13 +173,13 @@ export const getDeletionPlan = authQuery({
  * user. `deleteWorkspaceIds` lists the workspaces the app showed as deleted with the account:
  * the deletion is refused if the plan changed since (a member joined or left).
  */
-export const deleteMyAccount = authMutation({
+export const deleteMyAccount = mutation({
   args: {
     confirmEmail: v.string(),
     deleteWorkspaceIds: v.array(v.id("workspaces")),
   },
   handler: async (ctx, args) => {
-    const user = ctx.user;
+    const user = await requireSignedInAccount(ctx);
     const email = user.email?.trim().toLowerCase();
     if (!email || args.confirmEmail.trim().toLowerCase() !== email) {
       throw createError("INVALID_INPUT", "The email address does not match your account");

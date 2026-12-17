@@ -18,6 +18,7 @@ import {
 } from "@answel/ui";
 import { AlertCircle, ArrowRight, CheckCircle2, Mail } from "lucide-react";
 import { AnswelLogo } from "@/components/AnswelLogo";
+import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { useWebMutation, useWebQuery, webMutationRef, webQueryRef } from "@/lib/convex/hooks";
 import { readInvitationToken, useInvitationPreview } from "../useInvitationPreview";
@@ -306,10 +307,15 @@ export default function InviteAcceptPage(): React.JSX.Element {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : signedInUser ? (
-            <PendingInvitations
-              email={signedInUser.email}
-              hasWorkspace={(auth?.workspaces.length ?? 0) > 0}
-            />
+            <>
+              <PendingInvitations
+                email={signedInUser.email}
+                hasWorkspace={(auth?.workspaces.length ?? 0) > 0}
+              />
+              {/* The app sends an account in no workspace here, away from its profile dialog:
+                  it must still be able to delete itself (#486) */}
+              {(auth?.workspaces.length ?? 0) === 0 && <DeleteAccountSection />}
+            </>
           ) : (
             <>
               <p className="text-sm text-muted-foreground text-center">
