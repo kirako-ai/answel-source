@@ -1,9 +1,12 @@
 import React from "react";
-import { View, Text, TouchableOpacity, ScrollView } from "react-native";
+import { View, ScrollView } from "react-native";
 import { SurveyIntroStepView, SurveyQuestionStepView, SurveyThankYouStepView } from "./survey/SurveyStepViews";
 import { surveyStyles } from "./survey/styles";
 import type { AnswelSurveyProps, Survey, SurveyQuestion } from "./survey/types";
 import { useSurveyController } from "./survey/useSurveyController";
+import { useMessengerSettings } from "../hooks/useMessengerSettings";
+import { withPrimaryColor } from "../theme/theme";
+import { IconButton } from "./ui";
 
 export type { Survey, SurveyQuestion };
 
@@ -12,24 +15,26 @@ export function AnswelSurvey({
   onDismiss,
   onComplete,
   style,
-  primaryColor = "#0a0a0a",
+  primaryColor,
 }: AnswelSurveyProps) {
+  const { theme: baseTheme } = useMessengerSettings();
+  const theme = withPrimaryColor(baseTheme, primaryColor);
   const controller = useSurveyController({
     survey,
     onDismiss,
     onComplete,
     style,
-    primaryColor,
+    primaryColor: theme.primaryColor,
   });
 
   if (controller.showThankYou && survey.thankYouStep) {
     return (
-      <View style={[surveyStyles.container, style]}>
+      <View style={[surveyStyles.container, { backgroundColor: theme.surfaceColor }, style]}>
         <SurveyThankYouStepView
           title={survey.thankYouStep.title}
           description={survey.thankYouStep.description}
           buttonText={survey.thankYouStep.buttonText}
-          primaryColor={primaryColor}
+          theme={theme}
           onComplete={onComplete}
         />
       </View>
@@ -37,21 +42,26 @@ export function AnswelSurvey({
   }
 
   return (
-    <View style={[surveyStyles.container, style]}>
+    <View style={[surveyStyles.container, { backgroundColor: theme.surfaceColor }, style]}>
       {survey.showDismissButton !== false && (
-        <TouchableOpacity style={surveyStyles.dismissButton} onPress={controller.handleDismiss}>
-          <Text style={surveyStyles.dismissText}>✕</Text>
-        </TouchableOpacity>
+        <View style={surveyStyles.dismissButton}>
+          <IconButton
+            icon="x"
+            theme={theme}
+            onPress={controller.handleDismiss}
+            accessibilityLabel="Dismiss"
+          />
+        </View>
       )}
 
       {survey.showProgressBar && controller.isQuestionStep && (
-        <View style={surveyStyles.progressContainer}>
+        <View style={[surveyStyles.progressContainer, { backgroundColor: theme.borderColor }]}>
           <View
             style={[
               surveyStyles.progressBar,
               {
                 width: `${((controller.currentIndex + 1) / controller.totalSteps) * 100}%`,
-                backgroundColor: primaryColor,
+                backgroundColor: theme.primaryColor,
               },
             ]}
           />
@@ -68,7 +78,7 @@ export function AnswelSurvey({
             title={survey.introStep.title}
             description={survey.introStep.description}
             buttonText={survey.introStep.buttonText}
-            primaryColor={primaryColor}
+            theme={theme}
             onStart={controller.handleNext}
           />
         )}
@@ -81,7 +91,7 @@ export function AnswelSurvey({
             totalSteps={controller.totalSteps}
             canProceed={controller.canProceed}
             isSubmitting={controller.isSubmitting}
-            primaryColor={primaryColor}
+            theme={theme}
             onAnswer={controller.answerQuestion}
             onBack={controller.handleBack}
             onNext={controller.handleNext}

@@ -1,5 +1,7 @@
 import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text } from "react-native";
+import type { AnswelTheme } from "../../theme/theme";
+import { PillButton } from "../ui";
 import { SurveyQuestionRenderer } from "./SurveyQuestionRenderer";
 import type { SurveyQuestion } from "./types";
 import { surveyStyles } from "./styles";
@@ -8,7 +10,7 @@ interface SurveyIntroStepViewProps {
   title: string;
   description?: string;
   buttonText?: string;
-  primaryColor: string;
+  theme: AnswelTheme;
   onStart: () => Promise<void>;
 }
 
@@ -16,19 +18,16 @@ export function SurveyIntroStepView({
   title,
   description,
   buttonText,
-  primaryColor,
+  theme,
   onStart,
 }: SurveyIntroStepViewProps) {
   return (
     <View style={surveyStyles.stepContainer}>
-      <Text style={surveyStyles.title}>{title}</Text>
-      {description && <Text style={surveyStyles.description}>{description}</Text>}
-      <TouchableOpacity
-        style={[surveyStyles.primaryButton, { backgroundColor: primaryColor }]}
-        onPress={onStart}
-      >
-        <Text style={surveyStyles.primaryButtonText}>{buttonText || "Start"}</Text>
-      </TouchableOpacity>
+      <Text style={[surveyStyles.title, { color: theme.textColor }]}>{title}</Text>
+      {description && (
+        <Text style={[surveyStyles.description, { color: theme.textMuted }]}>{description}</Text>
+      )}
+      <PillButton title={buttonText || "Start"} theme={theme} onPress={onStart} block />
     </View>
   );
 }
@@ -40,7 +39,7 @@ interface SurveyQuestionStepViewProps {
   totalSteps: number;
   canProceed: boolean;
   isSubmitting: boolean;
-  primaryColor: string;
+  theme: AnswelTheme;
   onAnswer: (value: unknown) => void;
   onBack: () => void;
   onNext: () => Promise<void>;
@@ -53,7 +52,7 @@ export function SurveyQuestionStepView({
   totalSteps,
   canProceed,
   isSubmitting,
-  primaryColor,
+  theme,
   onAnswer,
   onBack,
   onNext,
@@ -61,41 +60,39 @@ export function SurveyQuestionStepView({
   return (
     <View style={surveyStyles.stepContainer}>
       <View style={surveyStyles.questionHeader}>
-        <Text style={surveyStyles.questionTitle}>
+        <Text style={[surveyStyles.questionTitle, { color: theme.textColor }]}>
           {question.title}
-          {question.required && <Text style={surveyStyles.required}> *</Text>}
+          {question.required && <Text style={{ color: theme.statusErrorColor }}> *</Text>}
         </Text>
-        {question.description && <Text style={surveyStyles.questionDescription}>{question.description}</Text>}
+        {question.description && (
+          <Text style={[surveyStyles.questionDescription, { color: theme.textMuted }]}>
+            {question.description}
+          </Text>
+        )}
       </View>
 
       <View style={surveyStyles.questionContent}>
-        <SurveyQuestionRenderer
-          question={question}
-          value={value}
-          onChange={onAnswer}
-          primaryColor={primaryColor}
-        />
+        <SurveyQuestionRenderer question={question} value={value} onChange={onAnswer} theme={theme} />
       </View>
 
       <View style={surveyStyles.actions}>
         {currentIndex > 0 && (
-          <TouchableOpacity style={surveyStyles.secondaryButton} onPress={onBack}>
-            <Text style={[surveyStyles.secondaryButtonText, { color: primaryColor }]}>Back</Text>
-          </TouchableOpacity>
+          <PillButton
+            title="Back"
+            theme={theme}
+            variant="ghost"
+            onPress={onBack}
+            style={surveyStyles.actionButton}
+          />
         )}
-        <TouchableOpacity
-          style={[
-            surveyStyles.primaryButton,
-            { backgroundColor: canProceed ? primaryColor : "#9CA3AF" },
-            currentIndex === 0 && surveyStyles.fullWidthButton,
-          ]}
+        <PillButton
+          title={currentIndex === totalSteps - 1 ? "Submit" : "Next"}
+          theme={theme}
           onPress={onNext}
-          disabled={!canProceed || isSubmitting}
-        >
-          <Text style={surveyStyles.primaryButtonText}>
-            {isSubmitting ? "..." : currentIndex === totalSteps - 1 ? "Submit" : "Next"}
-          </Text>
-        </TouchableOpacity>
+          disabled={!canProceed}
+          loading={isSubmitting}
+          style={surveyStyles.actionButton}
+        />
       </View>
     </View>
   );
@@ -105,7 +102,7 @@ interface SurveyThankYouStepViewProps {
   title: string;
   description?: string;
   buttonText?: string;
-  primaryColor: string;
+  theme: AnswelTheme;
   onComplete?: () => void;
 }
 
@@ -113,19 +110,16 @@ export function SurveyThankYouStepView({
   title,
   description,
   buttonText,
-  primaryColor,
+  theme,
   onComplete,
 }: SurveyThankYouStepViewProps) {
   return (
     <View style={surveyStyles.thankYouContainer}>
-      <Text style={surveyStyles.title}>{title}</Text>
-      {description && <Text style={surveyStyles.description}>{description}</Text>}
-      <TouchableOpacity
-        style={[surveyStyles.primaryButton, { backgroundColor: primaryColor }]}
-        onPress={onComplete}
-      >
-        <Text style={surveyStyles.primaryButtonText}>{buttonText || "Done"}</Text>
-      </TouchableOpacity>
+      <Text style={[surveyStyles.title, { color: theme.textColor }]}>{title}</Text>
+      {description && (
+        <Text style={[surveyStyles.description, { color: theme.textMuted }]}>{description}</Text>
+      )}
+      <PillButton title={buttonText || "Done"} theme={theme} onPress={onComplete} block />
     </View>
   );
 }

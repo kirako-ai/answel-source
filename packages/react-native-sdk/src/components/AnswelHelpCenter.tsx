@@ -11,6 +11,10 @@ import {
 } from "react-native";
 import { useArticles, useArticleSearch, useArticle } from "../hooks/useArticles";
 import { useMessengerSettings, type AnswelTheme } from "../hooks/useMessengerSettings";
+import { withPrimaryColor } from "../theme/theme";
+import { FONT_SIZES, RADII, SPACING } from "../theme/tokens";
+import { Icon } from "./icons";
+import { EmptyState, Label, PillButton } from "./ui";
 import type { Id } from "@answel/convex/dataModel";
 
 type HelpCenterView = "search" | "article";
@@ -30,11 +34,10 @@ export function AnswelHelpCenter({
   onViewChange,
   controlledView,
 }: AnswelHelpCenterProps) {
-  const { theme } = useMessengerSettings();
+  const { theme: baseTheme } = useMessengerSettings();
+  const theme = withPrimaryColor(baseTheme, primaryColor);
   const [view, setView] = useState<HelpCenterView>("search");
   const [selectedArticleId, setSelectedArticleId] = useState<Id<"articles"> | null>(null);
-
-  const effectivePrimaryColor = primaryColor ?? theme.primaryColor;
 
   // Sync with parent-controlled view when it changes
   useEffect(() => {
@@ -58,14 +61,12 @@ export function AnswelHelpCenter({
         <ArticleSearch
           onSelectArticle={handleSelectArticle}
           onStartConversation={onStartConversation}
-          primaryColor={effectivePrimaryColor}
           theme={theme}
         />
       ) : (
         <ArticleDetail
           articleId={selectedArticleId!}
           onStartConversation={onStartConversation}
-          primaryColor={effectivePrimaryColor}
           theme={theme}
         />
       )}
@@ -76,14 +77,12 @@ export function AnswelHelpCenter({
 interface ArticleSearchProps {
   onSelectArticle: (id: Id<"articles">) => void;
   onStartConversation?: () => void;
-  primaryColor: string;
   theme: AnswelTheme;
 }
 
 function ArticleSearch({
   onSelectArticle,
   onStartConversation,
-  primaryColor,
   theme,
 }: ArticleSearchProps) {
   const [query, setQuery] = useState("");
@@ -93,15 +92,17 @@ function ArticleSearch({
   const displayArticles = query.length >= 2 ? results : articles;
   const isLoading = query.length >= 2 ? isSearching : isLoadingArticles;
 
+  const lastIndex = displayArticles.length - 1;
+
   return (
     <View style={[styles.searchContainer, { backgroundColor: theme.surfaceColor }]}>
       <View
         style={[
           styles.searchInputContainer,
-          { backgroundColor: theme.mutedColor, borderColor: theme.borderColor },
+          { backgroundColor: theme.surfaceColor, borderColor: theme.borderStrongColor },
         ]}
       >
-        <Text style={styles.searchIcon}>🔍</Text>
+        <Icon name="search" color={theme.textMuted} size={16} />
         <TextInput
           style={[styles.searchInput, { color: theme.textColor }]}
           value={query}
@@ -118,52 +119,55 @@ function ArticleSearch({
           </Text>
         </View>
       ) : displayArticles.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          {query.length >= 2 ? (
-            <>
-              <Text style={[styles.emptyTitle, { color: theme.textColor }]}>No articles found</Text>
-              <Text style={[styles.emptyText, { color: theme.textMuted }]}>
-                Try different keywords or start a conversation
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={[styles.emptyTitle, { color: theme.textColor }]}>Help Center</Text>
-              <Text style={[styles.emptyText, { color: theme.textMuted }]}>
-                Search for articles or browse below
-              </Text>
-            </>
-          )}
+        <EmptyState
+          theme={theme}
+          icon={query.length >= 2 ? "search" : "help"}
+          title={query.length >= 2 ? "No articles found" : "Help Center"}
+          description={
+            query.length >= 2
+              ? "Try different keywords or start a conversation"
+              : "Search for articles or browse below"
+          }
+        >
           {onStartConversation && (
-            <TouchableOpacity
+            <PillButton
+              title="Start a conversation"
+              theme={theme}
               onPress={onStartConversation}
-              style={[styles.startButton, { backgroundColor: primaryColor }]}
-            >
-              <Text style={[styles.startButtonText, { color: theme.textOnPrimary }]}>
-                Start a conversation
-              </Text>
-            </TouchableOpacity>
+              style={{ marginTop: SPACING.md }}
+            />
           )}
-        </View>
+        </EmptyState>
       ) : (
         <FlatList
           data={displayArticles}
           keyExtractor={(item) => item._id}
-          renderItem={({ item }) => (
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <Label theme={theme} style={styles.sectionLabel}>
+              {query.length >= 2 ? "Results" : "Articles"}
+            </Label>
+          }
+          renderItem={({ item, index }) => (
             <TouchableOpacity
               style={[
                 styles.articleItem,
-                { backgroundColor: theme.surfaceColor, borderBottomColor: theme.borderColor },
+                { backgroundColor: theme.cardColor, borderColor: theme.borderColor },
+                index === 0 && styles.articleItemFirst,
+                index === lastIndex && styles.articleItemLast,
               ]}
               onPress={() => onSelectArticle(item._id)}
             >
-              <Text style={styles.articleIcon}>📄</Text>
+              <Icon name="file" color={theme.textMuted} size={16} />
               <View style={styles.articleContent}>
-                <Text style={[styles.articleTitle, { color: theme.textColor }]}>{item.title}</Text>
+                <Text style={[styles.articleTitle, { color: theme.textColor }]} numberOfLines={1}>
+                  {item.title}
+                </Text>
                 <Text style={[styles.articleExcerpt, { color: theme.textMuted }]} numberOfLines={2}>
                   {item.content.slice(0, 100)}...
                 </Text>
               </View>
+              <Icon name="chevron-right" color={theme.textMuted} size={16} />
             </TouchableOpacity>
           )}
         />
@@ -175,14 +179,12 @@ function ArticleSearch({
 interface ArticleDetailProps {
   articleId: Id<"articles">;
   onStartConversation?: () => void;
-  primaryColor: string;
   theme: AnswelTheme;
 }
 
 function ArticleDetail({
   articleId,
   onStartConversation,
-  primaryColor,
   theme,
 }: ArticleDetailProps) {
   const { article, isLoading } = useArticle(articleId);
@@ -203,18 +205,21 @@ function ArticleDetail({
           </Text>
 
           {onStartConversation && (
-            <View style={[styles.articleActions, { backgroundColor: theme.mutedColor }]}>
+            <View
+              style={[
+                styles.articleActions,
+                { backgroundColor: theme.cardColor, borderColor: theme.borderColor },
+              ]}
+            >
               <Text style={[styles.articleActionsTitle, { color: theme.textColor }]}>
                 Still need help?
               </Text>
-              <TouchableOpacity
+              <PillButton
+                title="Start a conversation"
+                theme={theme}
                 onPress={onStartConversation}
-                style={[styles.startButton, { backgroundColor: primaryColor }]}
-              >
-                <Text style={[styles.startButtonText, { color: theme.textOnPrimary }]}>
-                  Start a conversation
-                </Text>
-              </TouchableOpacity>
+                icon="arrow-right"
+              />
             </View>
           )}
         </ScrollView>
@@ -228,140 +233,104 @@ function ArticleDetail({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
   searchContainer: {
     flex: 1,
   },
   detailContainer: {
     flex: 1,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#E5E5E5",
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#000000",
-    flex: 1,
-    textAlign: "center",
-  },
-  headerButton: {
-    padding: 4,
-  },
-  closeButton: {
-    fontSize: 20,
-    color: "#666666",
-  },
-  backButton: {
-    padding: 4,
-  },
-  backButtonText: {
-    fontSize: 28,
-    color: "#000000",
-  },
   searchInputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    margin: 16,
-    paddingHorizontal: 12,
-    backgroundColor: "#F5F5F5",
-    borderRadius: 10,
-  },
-  searchIcon: {
-    fontSize: 16,
-    marginRight: 8,
+    gap: SPACING.md,
+    height: 40,
+    marginHorizontal: SPACING.xl,
+    marginTop: SPACING.xxl,
+    marginBottom: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    borderWidth: 1,
+    borderRadius: RADII.input,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
+    fontSize: 13.5,
+    padding: 0,
   },
   emptyContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 24,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#000000",
-    marginBottom: 8,
+    padding: SPACING.xxxl,
   },
   emptyText: {
-    fontSize: 14,
-    color: "#666666",
+    fontSize: FONT_SIZES.small,
     textAlign: "center",
-    marginBottom: 16,
   },
-  startButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
+  listContent: {
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.xxl,
   },
-  startButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
+  sectionLabel: {
+    marginBottom: SPACING.md,
   },
   articleItem: {
     flexDirection: "row",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
+    alignItems: "center",
+    gap: SPACING.ml,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 11,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderTopWidth: 1,
   },
-  articleIcon: {
-    fontSize: 20,
-    marginRight: 12,
+  articleItemFirst: {
+    borderTopLeftRadius: RADII.card,
+    borderTopRightRadius: RADII.card,
+  },
+  articleItemLast: {
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: RADII.card,
+    borderBottomRightRadius: RADII.card,
   },
   articleContent: {
     flex: 1,
+    minWidth: 0,
   },
   articleTitle: {
-    fontSize: 16,
+    fontSize: 13.5,
     fontWeight: "500",
-    color: "#000000",
-    marginBottom: 4,
+    marginBottom: SPACING.xxs,
   },
   articleExcerpt: {
-    fontSize: 14,
-    color: "#666666",
+    fontSize: FONT_SIZES.small,
+    lineHeight: 18,
   },
   articleDetailContent: {
     flex: 1,
-    padding: 16,
+    padding: SPACING.xxl,
   },
   articleDetailTitle: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#000000",
-    marginBottom: 16,
+    fontSize: FONT_SIZES.display,
+    fontWeight: "600",
+    letterSpacing: -0.5,
+    marginBottom: SPACING.lg,
   },
   articleDetailBody: {
-    fontSize: 16,
-    lineHeight: 24,
-    color: "#333333",
+    fontSize: FONT_SIZES.bodyLarge,
+    lineHeight: 23,
   },
   articleActions: {
-    marginTop: 32,
-    paddingTop: 24,
-    borderTopWidth: 1,
-    borderTopColor: "#E5E5E5",
-    alignItems: "center",
+    marginTop: SPACING.xxxl,
+    marginBottom: SPACING.xxxl,
+    padding: SPACING.xl,
+    borderWidth: 1,
+    borderRadius: RADII.card,
+    alignItems: "flex-start",
+    gap: SPACING.lg,
   },
   articleActionsTitle: {
-    fontSize: 16,
-    color: "#666666",
-    marginBottom: 12,
+    fontSize: FONT_SIZES.body,
+    fontWeight: "600",
   },
 });

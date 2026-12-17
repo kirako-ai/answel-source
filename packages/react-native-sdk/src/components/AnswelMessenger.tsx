@@ -9,6 +9,7 @@ import {
 import type { Id } from "@answel/convex/dataModel";
 import { useAnswelContext } from "./AnswelProvider";
 import { useMessengerSettings } from "../hooks/useMessengerSettings";
+import { withPrimaryColor } from "../theme/theme";
 import type { MessengerCompositionControlProps } from "./messengerCompositionTypes";
 import { ConversationListView } from "./messenger/ConversationListView";
 import { ConversationDetailView } from "./messenger/ConversationDetailView";
@@ -32,10 +33,11 @@ export function AnswelMessenger({
   activeConversationId: controlledConversationId,
   onConversationChange,
 }: AnswelMessengerProps) {
-  const { theme } = useMessengerSettings();
+  const { theme: baseTheme } = useMessengerSettings();
   const { workspaceId } = useAnswelContext();
 
-  const effectivePrimaryColor = primaryColor ?? theme.primaryColor;
+  const theme = withPrimaryColor(baseTheme, primaryColor);
+  const effectivePrimaryColor = theme.primaryColor;
 
   const { view, activeConversationId, handleSelectConversation, handleNewConversation } =
     useMessengerShellController({
@@ -58,7 +60,7 @@ export function AnswelMessenger({
   const showConversation = view === "conversation" && activeConversationId !== null;
 
   return (
-    <SafeAreaView style={[messengerStyles.container, style]}>
+    <SafeAreaView style={[messengerStyles.container, { backgroundColor: theme.surfaceColor }, style]}>
       <KeyboardAvoidingView
         style={messengerStyles.keyboardView}
         behavior={Platform.OS === "ios" ? "padding" : undefined}

@@ -14,6 +14,9 @@ import {
   type OutboundMessageData,
   type ClickAction,
 } from "../hooks/useOutboundMessages";
+import { useMessengerSettings } from "../hooks/useMessengerSettings";
+import { FONT_SIZES, RADII, SCRIM, SPACING } from "../theme/tokens";
+import { IconButton, PillButton } from "./ui";
 
 interface AnswelOutboundProps {
   currentUrl?: string;
@@ -51,6 +54,7 @@ export function AnswelOutbound({
   launcherBottomOffset = 16,
 }: AnswelOutboundProps) {
   const { messages, markAsSeen, trackClick, trackDismiss } = useOutboundMessages(currentUrl);
+  const { theme } = useMessengerSettings();
   const [visibleMessages, setVisibleMessages] = useState<VisibleMessages>({
     banner: null,
     post: null,
@@ -193,31 +197,40 @@ export function AnswelOutbound({
     <>
       {/* Banner - positioned at top */}
       {banner && (
-        <View style={styles.bannerContainer}>
+        <View
+          style={[
+            styles.bannerContainer,
+            { backgroundColor: theme.cardColor, borderBottomColor: theme.borderColor },
+          ]}
+        >
           <TouchableOpacity
             style={styles.bannerContent}
             onPress={() => handleClickAction(banner)}
             activeOpacity={0.8}
           >
-            <Text style={styles.bannerText} numberOfLines={2}>
+            <Text style={[styles.bannerText, { color: theme.textColor }]} numberOfLines={2}>
               {banner.content.text || banner.content.body}
             </Text>
             {banner.content.dismissible !== false && (
-              <TouchableOpacity onPress={() => handleDismiss(banner)} style={styles.bannerClose}>
-                <Text style={styles.bannerCloseText}>✕</Text>
-              </TouchableOpacity>
+              <IconButton
+                icon="x"
+                theme={theme}
+                onPress={() => handleDismiss(banner)}
+                accessibilityLabel="Dismiss"
+              />
             )}
           </TouchableOpacity>
           {banner.content.buttons && banner.content.buttons.length > 0 && (
             <View style={styles.bannerButtons}>
               {banner.content.buttons.map((button, index) => (
-                <TouchableOpacity
+                <PillButton
                   key={index}
-                  style={styles.bannerButton}
+                  title={button.text}
+                  theme={theme}
+                  variant={index === 0 ? "primary" : "ghost"}
+                  height={32}
                   onPress={() => handleButtonPress(banner, index)}
-                >
-                  <Text style={styles.bannerButtonText}>{button.text}</Text>
-                </TouchableOpacity>
+                />
               ))}
             </View>
           )}
@@ -233,13 +246,12 @@ export function AnswelOutbound({
           onRequestClose={() => handleDismiss(post)}
         >
           <View style={styles.modalOverlay}>
-            <View style={styles.postContainer}>
-              {post.content.dismissible !== false && (
-                <TouchableOpacity style={styles.postClose} onPress={() => handleDismiss(post)}>
-                  <Text style={styles.postCloseText}>✕</Text>
-                </TouchableOpacity>
-              )}
-
+            <View
+              style={[
+                styles.postContainer,
+                { backgroundColor: theme.surfaceColor, borderColor: theme.borderColor },
+              ]}
+            >
               {post.content.imageUrl && (
                 <Image
                   source={{ uri: post.content.imageUrl }}
@@ -248,29 +260,50 @@ export function AnswelOutbound({
                 />
               )}
 
+              {post.content.dismissible !== false && (
+                <View
+                  style={[
+                    styles.postClose,
+                    { backgroundColor: theme.surfaceColor, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <IconButton
+                    icon="x"
+                    theme={theme}
+                    onPress={() => handleDismiss(post)}
+                    accessibilityLabel="Dismiss"
+                  />
+                </View>
+              )}
+
               <TouchableOpacity
                 style={styles.postContent}
                 onPress={() => handleClickAction(post)}
                 activeOpacity={0.8}
               >
-                {post.content.title && <Text style={styles.postTitle}>{post.content.title}</Text>}
-                {post.content.body && <Text style={styles.postBody}>{post.content.body}</Text>}
+                {post.content.title && (
+                  <Text style={[styles.postTitle, { color: theme.textColor }]}>
+                    {post.content.title}
+                  </Text>
+                )}
+                {post.content.body && (
+                  <Text style={[styles.postBody, { color: theme.textMuted }]}>
+                    {post.content.body}
+                  </Text>
+                )}
               </TouchableOpacity>
 
               {post.content.buttons && post.content.buttons.length > 0 && (
                 <View style={styles.postButtons}>
                   {post.content.buttons.map((button, index) => (
-                    <TouchableOpacity
+                    <PillButton
                       key={index}
-                      style={[styles.postButton, index === 0 && styles.postButtonPrimary]}
+                      title={button.text}
+                      theme={theme}
+                      variant={index === 0 ? "primary" : "ghost"}
+                      block
                       onPress={() => handleButtonPress(post, index)}
-                    >
-                      <Text
-                        style={[styles.postButtonText, index === 0 && styles.postButtonTextPrimary]}
-                      >
-                        {button.text}
-                      </Text>
-                    </TouchableOpacity>
+                    />
                   ))}
                 </View>
               )}
@@ -289,33 +322,40 @@ export function AnswelOutbound({
           testID="outbound-message"
         >
           <TouchableOpacity
-            style={styles.chatBubble}
+            style={[
+              styles.chatBubble,
+              { backgroundColor: theme.surfaceColor, borderColor: theme.borderColor },
+            ]}
             onPress={() => handleClickAction(chat)}
             activeOpacity={0.9}
             testID="outbound-message-bubble"
           >
-            <Text style={styles.chatText}>{chat.content.text}</Text>
+            <Text style={[styles.chatText, { color: theme.textColor }]}>{chat.content.text}</Text>
             {chat.content.dismissible !== false && (
-              <TouchableOpacity
-                onPress={() => handleDismiss(chat)}
-                style={styles.chatClose}
-                testID="outbound-dismiss-button"
-              >
-                <Text style={styles.chatCloseText}>✕</Text>
-              </TouchableOpacity>
+              <View style={styles.chatClose}>
+                <IconButton
+                  icon="x"
+                  theme={theme}
+                  onPress={() => handleDismiss(chat)}
+                  accessibilityLabel="Dismiss"
+                  testID="outbound-dismiss-button"
+                />
+              </View>
             )}
           </TouchableOpacity>
           {chat.content.buttons && chat.content.buttons.length > 0 && (
             <View style={styles.chatButtons}>
               {chat.content.buttons.map((button, index) => (
-                <TouchableOpacity
+                <PillButton
                   key={index}
-                  style={styles.chatButton}
+                  title={button.text}
+                  theme={theme}
+                  variant={index === 0 ? "primary" : "ghost"}
+                  block
+                  height={36}
                   onPress={() => handleButtonPress(chat, index)}
                   testID={`outbound-button-${index}`}
-                >
-                  <Text style={styles.chatButtonText}>{button.text}</Text>
-                </TouchableOpacity>
+                />
               ))}
             </View>
           )}
@@ -332,119 +372,77 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#0a0a0a",
     paddingTop: 48,
-    paddingBottom: 12,
-    paddingHorizontal: 16,
+    paddingBottom: SPACING.lg,
+    paddingLeft: SPACING.xxl,
+    paddingRight: SPACING.md,
+    borderBottomWidth: 1,
     zIndex: 1000,
   },
   bannerContent: {
     flexDirection: "row",
     alignItems: "center",
+    gap: SPACING.md,
   },
   bannerText: {
     flex: 1,
-    color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: FONT_SIZES.body,
     fontWeight: "500",
-  },
-  bannerClose: {
-    padding: 4,
-    marginLeft: 8,
-  },
-  bannerCloseText: {
-    color: "#FFFFFF",
-    fontSize: 16,
   },
   bannerButtons: {
     flexDirection: "row",
-    marginTop: 8,
-    gap: 8,
-  },
-  bannerButton: {
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  bannerButtonText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "600",
+    flexWrap: "wrap",
+    marginTop: SPACING.md,
+    gap: SPACING.md,
   },
 
   // Modal overlay
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: SCRIM,
     justifyContent: "center",
     alignItems: "center",
-    padding: 24,
+    padding: SPACING.xxxl,
   },
 
   // Post styles
   postContainer: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+    borderRadius: RADII.panel,
+    borderWidth: 1,
     width: SCREEN_WIDTH - 48,
     maxWidth: 400,
     overflow: "hidden",
   },
   postClose: {
     position: "absolute",
-    top: 12,
-    right: 12,
+    top: SPACING.lg,
+    right: SPACING.lg,
     zIndex: 10,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    borderRadius: 12,
-    width: 24,
-    height: 24,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  postCloseText: {
-    color: "#FFFFFF",
-    fontSize: 12,
+    borderWidth: 1,
+    borderRadius: RADII.control,
   },
   postImage: {
     width: "100%",
     height: 180,
   },
   postContent: {
-    padding: 20,
+    padding: SPACING.xxl,
+    paddingRight: 52,
+    gap: SPACING.md,
   },
   postTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 8,
+    fontSize: FONT_SIZES.title,
+    fontWeight: "600",
+    letterSpacing: -0.2,
   },
   postBody: {
-    fontSize: 15,
-    color: "#4B5563",
-    lineHeight: 22,
+    fontSize: FONT_SIZES.body,
+    lineHeight: 21,
   },
   postButtons: {
-    padding: 16,
+    padding: SPACING.xxl,
     paddingTop: 0,
-    gap: 8,
-  },
-  postButton: {
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: "#F3F4F6",
-  },
-  postButtonPrimary: {
-    backgroundColor: "#0a0a0a",
-  },
-  postButtonText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#374151",
-    textAlign: "center",
-  },
-  postButtonTextPrimary: {
-    color: "#FFFFFF",
+    gap: SPACING.md,
   },
 
   // Chat styles - positioned to not block the launcher
@@ -460,46 +458,25 @@ const styles = StyleSheet.create({
     right: 0,
     maxWidth: "100%",
   },
-  chatFloating: {},
   chatBubble: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
+    borderRadius: RADII.bubble,
+    borderBottomRightRadius: RADII.bubbleTail,
+    borderWidth: 1,
+    paddingVertical: SPACING.lg,
+    paddingLeft: SPACING.xl,
+    paddingRight: 40,
   },
   chatText: {
-    fontSize: 15,
-    color: "#111827",
-    lineHeight: 22,
-    paddingRight: 20,
+    fontSize: FONT_SIZES.body,
+    lineHeight: 21,
   },
   chatClose: {
     position: "absolute",
-    top: 8,
-    right: 8,
-  },
-  chatCloseText: {
-    color: "#9CA3AF",
-    fontSize: 14,
+    top: SPACING.xs,
+    right: SPACING.xs,
   },
   chatButtons: {
-    marginTop: 8,
-    gap: 6,
-  },
-  chatButton: {
-    backgroundColor: "#0a0a0a",
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-  },
-  chatButtonText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "600",
-    textAlign: "center",
+    marginTop: SPACING.md,
+    gap: SPACING.sm,
   },
 });

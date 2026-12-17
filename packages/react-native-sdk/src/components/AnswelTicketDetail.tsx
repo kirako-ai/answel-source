@@ -19,19 +19,15 @@ import {
 } from "../hooks/useTickets";
 import { useMessengerSettings } from "../hooks/useMessengerSettings";
 import { useTicketLanguage } from "../hooks/useTicketLanguage";
+import { FONT_SIZES, RADII, SPACING } from "../theme/tokens";
+import { Icon } from "./icons";
+import { Badge, Card, Label, ticketStatusColor } from "./ui";
 
 interface AnswelTicketDetailProps {
   ticketId: TicketId;
   onBack?: () => void;
   style?: object;
 }
-
-const STATUS_COLORS: Record<TicketStatus, string> = {
-  submitted: "#0a0a0a",
-  in_progress: "#F59E0B",
-  waiting_on_customer: "#8B5CF6",
-  resolved: "#10B981",
-};
 
 const STATUS_LABELS: Record<TicketStatus, string> = {
   submitted: "Submitted",
@@ -78,7 +74,7 @@ export function AnswelTicketDetail({ ticketId, onBack, style }: AnswelTicketDeta
       <View
         style={[styles.container, styles.centered, { backgroundColor: theme.surfaceColor }, style]}
       >
-        <ActivityIndicator size="large" color={theme.primaryColor} />
+        <ActivityIndicator size="small" color={theme.textMuted} />
       </View>
     );
   }
@@ -92,8 +88,14 @@ export function AnswelTicketDetail({ ticketId, onBack, style }: AnswelTicketDeta
       keyboardVerticalOffset={Platform.OS === "ios" ? 88 : 0}
     >
       {onBack && (
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
-          <Text style={[styles.backButtonText, { color: theme.primaryColor }]}>← Back</Text>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Icon name="chevron-left" color={theme.textMuted} size={16} />
+          <Text style={[styles.backButtonText, { color: theme.textMuted }]}>Back</Text>
         </TouchableOpacity>
       )}
 
@@ -102,92 +104,72 @@ export function AnswelTicketDetail({ ticketId, onBack, style }: AnswelTicketDeta
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.header, { backgroundColor: theme.surfaceColor }]}>
+        <View style={styles.header}>
+          <Badge
+            label={STATUS_LABELS[ticket.status]}
+            color={ticketStatusColor(theme, ticket.status)}
+            dot
+          />
           <Text style={[styles.subject, { color: theme.textColor }]}>
             {ticketSubjectForVisitor(ticket, language)}
           </Text>
-          <View style={[styles.statusBadge, { backgroundColor: STATUS_COLORS[ticket.status] }]}>
-            <Text style={[styles.statusText, { color: theme.textOnPrimary }]}>
-              {STATUS_LABELS[ticket.status]}
-            </Text>
-          </View>
         </View>
 
         {ticket.description && (
-          <View style={[styles.descriptionContainer, { backgroundColor: theme.surfaceColor }]}>
-            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Description</Text>
+          <Card theme={theme} style={styles.section}>
+            <Label theme={theme}>Description</Label>
             <Text style={[styles.description, { color: theme.textColor }]}>
               {ticket.description}
             </Text>
-          </View>
+          </Card>
         )}
 
-        <View style={[styles.metaContainer, { backgroundColor: theme.mutedColor }]}>
-          <Text style={[styles.metaText, { color: theme.textMuted }]}>
-            Created: {formatDateTime(ticket.createdAt)}
-          </Text>
-          <Text style={[styles.metaText, { color: theme.textMuted }]}>
-            Priority: {ticket.priority.charAt(0).toUpperCase() + ticket.priority.slice(1)}
-          </Text>
-        </View>
+        <Card theme={theme} style={styles.section}>
+          <Label theme={theme}>Created {formatDateTime(ticket.createdAt)}</Label>
+          <Label theme={theme}>
+            Priority {ticket.priority.charAt(0).toUpperCase() + ticket.priority.slice(1)}
+          </Label>
+        </Card>
 
         <View style={styles.commentsSection}>
-          <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-            Comments ({typedComments.length})
-          </Text>
+          <Label theme={theme}>Comments ({typedComments.length})</Label>
 
           {typedComments.length === 0 ? (
             <Text style={[styles.noComments, { color: theme.textMuted }]}>No comments yet</Text>
           ) : (
-            typedComments.map((comment) => (
-              <View
-                key={comment._id}
-                style={[
-                  styles.commentItem,
-                  comment.authorType === "visitor"
-                    ? [styles.visitorComment, { backgroundColor: theme.primaryColor }]
-                    : [styles.agentComment, { backgroundColor: theme.mutedColor }],
-                ]}
-              >
-                <View style={styles.commentHeader}>
-                  <Text
-                    style={[
-                      styles.commentAuthor,
-                      {
-                        color:
-                          comment.authorType === "visitor" ? theme.textOnPrimary : theme.textColor,
-                      },
-                    ]}
-                  >
-                    {commentAuthorLabel(comment.authorType)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.commentTime,
-                      {
-                        color:
-                          comment.authorType === "visitor"
-                            ? "rgba(255,255,255,0.7)"
-                            : theme.textMuted,
-                      },
-                    ]}
-                  >
-                    {formatDateTime(comment.createdAt)}
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    styles.commentContent,
-                    {
-                      color:
-                        comment.authorType === "visitor" ? theme.textOnPrimary : theme.textColor,
-                    },
-                  ]}
+            typedComments.map((comment) => {
+              const isVisitor = comment.authorType === "visitor";
+              return (
+                <View
+                  key={comment._id}
+                  style={[styles.commentRow, isVisitor ? styles.visitorRow : styles.agentRow]}
                 >
-                  {ticketCommentTextForVisitor(comment, language)}
-                </Text>
-              </View>
-            ))
+                  <Label theme={theme}>
+                    {commentAuthorLabel(comment.authorType)} · {formatDateTime(comment.createdAt)}
+                  </Label>
+                  <View
+                    style={[
+                      styles.commentBubble,
+                      isVisitor
+                        ? [styles.visitorComment, { backgroundColor: theme.primaryColor }]
+                        : [
+                            styles.agentComment,
+                            { backgroundColor: theme.mutedColor, borderColor: theme.borderColor },
+                          ],
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.commentContent,
+                        { color: isVisitor ? theme.textOnPrimary : theme.textColor },
+                      ]}
+                    >
+                      {ticketCommentTextForVisitor(comment, language)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -196,11 +178,11 @@ export function AnswelTicketDetail({ ticketId, onBack, style }: AnswelTicketDeta
         <View
           style={[
             styles.inputContainer,
-            { borderTopColor: theme.borderColor, backgroundColor: theme.surfaceColor },
+            { borderColor: theme.borderStrongColor, backgroundColor: theme.cardColor },
           ]}
         >
           <TextInput
-            style={[styles.input, { backgroundColor: theme.mutedColor, color: theme.textColor }]}
+            style={[styles.input, { color: theme.textColor }]}
             value={newComment}
             onChangeText={setNewComment}
             placeholder="Add a comment..."
@@ -216,11 +198,13 @@ export function AnswelTicketDetail({ ticketId, onBack, style }: AnswelTicketDeta
             ]}
             onPress={handleSendComment}
             disabled={!newComment.trim() || isSending}
+            accessibilityRole="button"
+            accessibilityLabel="Send"
           >
             {isSending ? (
               <ActivityIndicator size="small" color={theme.textOnPrimary} />
             ) : (
-              <Text style={[styles.sendButtonText, { color: theme.textOnPrimary }]}>Send</Text>
+              <Icon name="arrow-up" color={theme.textOnPrimary} size={16} />
             )}
           </TouchableOpacity>
         </View>
@@ -232,153 +216,110 @@ export function AnswelTicketDetail({ ticketId, onBack, style }: AnswelTicketDeta
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F9FAFB",
   },
   centered: {
     justifyContent: "center",
     alignItems: "center",
   },
   backButton: {
-    padding: 16,
-    paddingBottom: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.xs,
   },
   backButtonText: {
-    fontSize: 16,
-    color: "#0a0a0a",
+    fontSize: FONT_SIZES.small,
     fontWeight: "500",
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    padding: SPACING.xl,
+    gap: SPACING.lg,
   },
   header: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    gap: SPACING.ml,
+    marginBottom: SPACING.xs,
   },
   subject: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 12,
-  },
-  statusBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  statusText: {
-    color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: FONT_SIZES.title,
     fontWeight: "600",
+    letterSpacing: -0.2,
   },
-  descriptionContainer: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#6B7280",
-    marginBottom: 8,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+  section: {
+    padding: SPACING.xl,
+    gap: SPACING.md,
   },
   description: {
-    fontSize: 16,
-    color: "#374151",
-    lineHeight: 24,
-  },
-  metaContainer: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-  },
-  metaText: {
-    fontSize: 14,
-    color: "#6B7280",
-    marginBottom: 4,
+    fontSize: FONT_SIZES.body,
+    lineHeight: 21,
   },
   commentsSection: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
+    gap: SPACING.ml,
+    marginTop: SPACING.xs,
   },
   noComments: {
-    fontSize: 14,
-    color: "#9CA3AF",
-    fontStyle: "italic",
+    fontSize: FONT_SIZES.small,
   },
-  commentItem: {
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 8,
+  commentRow: {
+    maxWidth: "84%",
+    gap: SPACING.xs,
+  },
+  visitorRow: {
+    alignSelf: "flex-end",
+    alignItems: "flex-end",
+  },
+  agentRow: {
+    alignSelf: "flex-start",
+    alignItems: "flex-start",
+  },
+  commentBubble: {
+    paddingVertical: 9,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADII.bubble,
   },
   visitorComment: {
-    backgroundColor: "#EBF5FF",
-    marginLeft: 24,
+    borderBottomRightRadius: RADII.bubbleTail,
   },
   agentComment: {
-    backgroundColor: "#F3F4F6",
-    marginRight: 24,
-  },
-  commentHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 4,
-  },
-  commentAuthor: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#374151",
-  },
-  commentTime: {
-    fontSize: 11,
-    color: "#9CA3AF",
+    borderWidth: 1,
+    borderBottomLeftRadius: RADII.bubbleTail,
   },
   commentContent: {
-    fontSize: 14,
-    color: "#374151",
+    fontSize: 13.5,
     lineHeight: 20,
   },
   inputContainer: {
     flexDirection: "row",
-    padding: 12,
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
     alignItems: "flex-end",
+    gap: SPACING.md,
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.lg,
+    marginTop: SPACING.xs,
+    paddingLeft: SPACING.lg,
+    paddingRight: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    borderWidth: 1,
+    borderRadius: 14,
   },
   input: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 16,
+    fontSize: 13.5,
+    paddingTop: 7,
+    paddingBottom: 7,
     maxHeight: 100,
-    color: "#111827",
   },
   sendButton: {
-    backgroundColor: "#0a0a0a",
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    marginLeft: 8,
+    width: 32,
+    height: 32,
+    borderRadius: RADII.pill,
+    alignItems: "center",
+    justifyContent: "center",
   },
   sendButtonDisabled: {
-    backgroundColor: "#c4a0e8",
-  },
-  sendButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
+    opacity: 0.5,
   },
 });

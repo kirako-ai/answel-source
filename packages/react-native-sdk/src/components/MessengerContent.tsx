@@ -7,6 +7,9 @@ import { AnswelChecklist } from "./AnswelChecklist";
 import { AnswelHome, useHomeConfig } from "./AnswelHome";
 import { TabIcon } from "./TabIcon";
 import { useMessengerSettings } from "../hooks/useMessengerSettings";
+import { useOfficeHours } from "../hooks/useOfficeHours";
+import { FONT_SIZES, RADII, SPACING } from "../theme/tokens";
+import { EmptyState, IconButton, LogoTile } from "./ui";
 import type {
   MessengerConversationId,
   MessengerNestedView,
@@ -54,7 +57,8 @@ export function MessengerContent({
   visitorId,
   isIdentified,
 }: MessengerContentProps) {
-  const { theme } = useMessengerSettings();
+  const { theme, settings } = useMessengerSettings();
+  const { isOpen, expectedReplyTime } = useOfficeHours();
   const homeConfig = useHomeConfig(workspaceId, isIdentified);
 
   // Track nested view state from child components
@@ -111,19 +115,41 @@ export function MessengerContent({
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.surfaceColor }]}>
-      {/* Header - X always on right, back arrow on left only for nested views */}
-      <View style={[styles.header, { backgroundColor: theme.primaryColor }]}>
-        {isInNestedView ? (
-          <TouchableOpacity onPress={handleBack} style={styles.headerButton}>
-            <Text style={styles.backButtonText}>‹</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.headerButton} />
+      {/* Header: back on nested views, client logo, title and reply time, close */}
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surfaceColor, borderBottomColor: theme.borderColor },
+        ]}
+      >
+        {isInNestedView && (
+          <IconButton
+            icon="chevron-left"
+            theme={theme}
+            onPress={handleBack}
+            accessibilityLabel="Back"
+          />
         )}
-        <Text style={styles.headerTitle}>{getTitle()}</Text>
-        <TouchableOpacity onPress={onClose} style={styles.headerButton}>
-          <Text style={styles.closeButtonText}>✕</Text>
-        </TouchableOpacity>
+        <LogoTile theme={theme} logoUrl={settings.logo} />
+        <View style={styles.headerText}>
+          <Text style={[styles.headerTitle, { color: theme.textColor }]} numberOfLines={1}>
+            {getTitle()}
+          </Text>
+          {expectedReplyTime ? (
+            <View style={styles.headerSubtitleRow}>
+              <View
+                style={[
+                  styles.statusDot,
+                  { backgroundColor: isOpen ? theme.statusOpenColor : theme.textMuted },
+                ]}
+              />
+              <Text style={[styles.headerSubtitle, { color: theme.textMuted }]} numberOfLines={1}>
+                Usually replies in {expectedReplyTime}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <IconButton icon="x" theme={theme} onPress={onClose} accessibilityLabel="Close" />
       </View>
 
       {/* Content */}
@@ -168,13 +194,12 @@ export function MessengerContent({
               />
             )}
             {activeTab === "tours" && (
-              <View style={styles.emptyStateContainer}>
-                <Text style={styles.emptyEmoji}>🗺️</Text>
-                <Text style={[styles.emptyTitle, { color: theme.textColor }]}>Product Tours</Text>
-                <Text style={[styles.emptyDescription, { color: theme.textMuted }]}>
-                  Product tours guide you through features. Available tours will appear here.
-                </Text>
-              </View>
+              <EmptyState
+                theme={theme}
+                icon="map"
+                title="Product Tours"
+                description="Product tours guide you through features. Available tours will appear here."
+              />
             )}
             {activeTab === "tickets" && enableTickets && (
               <AnswelTickets style={styles.tabContent} />
@@ -214,12 +239,21 @@ export function MessengerContent({
           {availableTabs
             // .filter((tab) => tab !== "home" || homeConfig?.enabled)
             .map((tab) => (
-              <TouchableOpacity key={tab} style={styles.tab} onPress={() => setActiveTab(tab)}>
+              <TouchableOpacity
+                key={tab}
+                style={styles.tab}
+                onPress={() => setActiveTab(tab)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab === tab }}
+              >
+                {activeTab === tab && (
+                  <View style={[styles.tabIndicator, { backgroundColor: theme.textColor }]} />
+                )}
                 <TabIcon name={tab} active={activeTab === tab} theme={theme} />
                 <Text
                   style={[
                     styles.tabLabel,
-                    { color: activeTab === tab ? theme.primaryColor : theme.textMuted },
+                    { color: activeTab === tab ? theme.textColor : theme.textMuted },
                   ]}
                 >
                   {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -239,28 +273,36 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: SPACING.ml,
+    minHeight: 60,
+    paddingVertical: SPACING.lg,
+    paddingLeft: SPACING.xl,
+    paddingRight: SPACING.lg,
+    borderBottomWidth: 1,
   },
-  headerButton: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
+  headerText: {
+    flex: 1,
+    minWidth: 0,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: FONT_SIZES.body,
     fontWeight: "600",
-    color: "#FFFFFF",
+    letterSpacing: -0.1,
   },
-  closeButtonText: {
-    fontSize: 20,
-    color: "#FFFFFF",
+  headerSubtitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    marginTop: SPACING.xxs,
   },
-  backButtonText: {
-    fontSize: 28,
-    color: "#FFFFFF",
+  headerSubtitle: {
+    fontSize: FONT_SIZES.caption,
+    flexShrink: 1,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: RADII.pill,
   },
   content: {
     flex: 1,
@@ -271,38 +313,25 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: "row",
     borderTopWidth: 1,
-    paddingVertical: 8,
+    padding: SPACING.sm,
   },
   tab: {
     flex: 1,
     alignItems: "center",
-    paddingVertical: 8,
+    gap: 3,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADII.input,
+  },
+  tabIndicator: {
+    position: "absolute",
+    top: -7,
+    left: "30%",
+    right: "30%",
+    height: 2,
+    borderRadius: 2,
   },
   tabLabel: {
-    fontSize: 12,
-    marginTop: 4,
-  },
-  emptyStateContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 32,
-  },
-  emptyEmoji: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#111827",
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  emptyDescription: {
-    fontSize: 16,
-    color: "#6B7280",
-    textAlign: "center",
-    lineHeight: 22,
+    fontSize: 11.5,
+    fontWeight: "500",
   },
 });

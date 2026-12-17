@@ -2,6 +2,9 @@ import React from "react";
 import { TouchableOpacity, View, Text, StyleSheet, Image, type ViewStyle } from "react-native";
 import { useConversations } from "../hooks/useConversations";
 import { useMessengerSettings } from "../hooks/useMessengerSettings";
+import { FONTS, RADII, STATUS_COLORS } from "../theme/tokens";
+import { contrastRatio, NEAR_BLACK, WHITE } from "../theme/contrast";
+import { Icon } from "./icons";
 
 interface AnswelLauncherProps {
   onPress?: () => void;
@@ -21,7 +24,7 @@ export function AnswelLauncher({
   style,
   iconColor,
   backgroundColor,
-  size = 60,
+  size = 56,
   position,
   spacing,
   testID,
@@ -46,7 +49,13 @@ export function AnswelLauncher({
   const effectiveSpacing = spacing ?? settings.launcherSideSpacing;
   const effectiveBottomSpacing = settings.launcherBottomSpacing;
   const effectiveBgColor = backgroundColor ?? theme.primaryColor;
-  const effectiveIconColor = iconColor ?? theme.textOnPrimary;
+  const effectiveIconColor =
+    iconColor ??
+    (backgroundColor
+      ? contrastRatio(backgroundColor, WHITE) >= contrastRatio(backgroundColor, NEAR_BLACK)
+        ? WHITE
+        : NEAR_BLACK
+      : theme.textOnPrimary);
 
   const positionStyle =
     effectivePosition === "bottom-right"
@@ -67,7 +76,9 @@ export function AnswelLauncher({
         },
         style,
       ]}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel="Open messenger"
       testID={testID}
     >
       {settings.launcherIconUrl ? (
@@ -77,11 +88,11 @@ export function AnswelLauncher({
           resizeMode="contain"
         />
       ) : (
-        <MessageIcon color={effectiveIconColor} size={size * 0.4} />
+        <Icon name="chat" color={effectiveIconColor} size={Math.round(size * 0.43)} />
       )}
       {totalUnread > 0 && (
-        <View style={[styles.badge, { backgroundColor: theme.primaryColor }]}>
-          <Text style={[styles.badgeText, { color: theme.textOnPrimary }]}>
+        <View style={[styles.badge, { backgroundColor: STATUS_COLORS.light.error }]}>
+          <Text style={styles.badgeText}>
             {totalUnread > 99 ? "99+" : totalUnread}
           </Text>
         </View>
@@ -90,40 +101,27 @@ export function AnswelLauncher({
   );
 }
 
-function MessageIcon({ color, size }: { color: string; size: number }) {
-  return (
-    <View style={{ width: size, height: size }}>
-      <Text style={{ fontSize: size * 0.8, color, textAlign: "center" }}>💬</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
   },
   badge: {
     position: "absolute",
-    top: -4,
-    right: -4,
-    backgroundColor: "#FF3B30",
-    borderRadius: 10,
+    top: -2,
+    right: -2,
+    borderRadius: RADII.pill,
     minWidth: 20,
     height: 20,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
   },
   badgeText: {
-    color: "#FFFFFF",
-    fontSize: 12,
+    color: WHITE,
+    fontFamily: FONTS.mono,
+    fontSize: 11,
     fontWeight: "600",
   },
 });

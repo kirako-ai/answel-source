@@ -11,6 +11,10 @@ import { ticketSubjectForVisitor, type WidgetLanguage } from "@answel/types";
 import { useTickets, type TicketData, type TicketStatus } from "../hooks/useTickets";
 import { useMessengerSettings } from "../hooks/useMessengerSettings";
 import { useTicketLanguage } from "../hooks/useTicketLanguage";
+import type { AnswelTheme } from "../hooks/useMessengerSettings";
+import { FONT_SIZES, RADII, SPACING } from "../theme/tokens";
+import { Icon } from "./icons";
+import { Badge, EmptyState, Label, PillButton, ticketStatusColor } from "./ui";
 
 interface AnswelTicketsProps {
   onTicketPress?: (ticket: TicketData) => void;
@@ -19,13 +23,6 @@ interface AnswelTicketsProps {
   showCreateButton?: boolean;
   style?: object;
 }
-
-const STATUS_COLORS: Record<TicketStatus, string> = {
-  submitted: "#0a0a0a",
-  in_progress: "#F59E0B",
-  waiting_on_customer: "#8B5CF6",
-  resolved: "#10B981",
-};
 
 const STATUS_LABELS: Record<TicketStatus, string> = {
   submitted: "Submitted",
@@ -59,12 +56,12 @@ function TicketItem({
 }: {
   ticket: TicketData;
   onPress?: (ticket: TicketData) => void;
-  theme: import("../hooks/useMessengerSettings").AnswelTheme;
+  theme: AnswelTheme;
   language: WidgetLanguage;
 }) {
   return (
     <TouchableOpacity
-      style={[styles.ticketItem, { backgroundColor: theme.cardColor }]}
+      style={[styles.ticketItem, { backgroundColor: theme.cardColor, borderColor: theme.borderColor }]}
       onPress={() => onPress?.(ticket)}
       activeOpacity={0.7}
     >
@@ -72,18 +69,21 @@ function TicketItem({
         <Text style={[styles.ticketSubject, { color: theme.textColor }]} numberOfLines={1}>
           {ticketSubjectForVisitor(ticket, language)}
         </Text>
-        <View style={[styles.statusBadge, { backgroundColor: STATUS_COLORS[ticket.status] }]}>
-          <Text style={styles.statusText}>{STATUS_LABELS[ticket.status]}</Text>
-        </View>
+        <Icon name="chevron-right" color={theme.textMuted} size={16} />
       </View>
       {ticket.description && (
         <Text style={[styles.ticketDescription, { color: theme.textMuted }]} numberOfLines={2}>
           {ticket.description}
         </Text>
       )}
-      <Text style={[styles.ticketDate, { color: theme.textMuted }]}>
-        Updated {formatDate(ticket.updatedAt)}
-      </Text>
+      <View style={styles.ticketFooter}>
+        <Badge
+          label={STATUS_LABELS[ticket.status]}
+          color={ticketStatusColor(theme, ticket.status)}
+          dot
+        />
+        <Label theme={theme}>Updated {formatDate(ticket.updatedAt)}</Label>
+      </View>
     </TouchableOpacity>
   );
 }
@@ -100,8 +100,8 @@ export function AnswelTickets({
 
   if (isLoading) {
     return (
-      <View style={[styles.container, styles.centered, style]}>
-        <ActivityIndicator size="large" color={theme.primaryColor} />
+      <View style={[styles.container, styles.centered, { backgroundColor: theme.surfaceColor }, style]}>
+        <ActivityIndicator size="small" color={theme.textMuted} />
       </View>
     );
   }
@@ -109,25 +109,24 @@ export function AnswelTickets({
   return (
     <View style={[styles.container, { backgroundColor: theme.surfaceColor }, style]}>
       {showCreateButton && (
-        <TouchableOpacity
-          style={[styles.createButton, { backgroundColor: theme.primaryColor }]}
+        <PillButton
+          title="Create New Ticket"
+          theme={theme}
           onPress={onCreatePress}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.createButtonText, { color: theme.textOnPrimary }]}>
-            + Create New Ticket
-          </Text>
-        </TouchableOpacity>
+          icon="plus"
+          iconPosition="start"
+          block
+          style={styles.createButton}
+        />
       )}
 
       {tickets.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyEmoji}>🎫</Text>
-          <Text style={[styles.emptyTitle, { color: theme.textColor }]}>No tickets yet</Text>
-          <Text style={[styles.emptyDescription, { color: theme.textMuted }]}>
-            Tickets created by Support will appear here.
-          </Text>
-        </View>
+        <EmptyState
+          theme={theme}
+          icon="ticket"
+          title="No tickets yet"
+          description="Tickets created by Support will appear here."
+        />
       ) : (
         <FlatList
           data={tickets}
@@ -146,96 +145,44 @@ export function AnswelTickets({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F9FAFB",
   },
   centered: {
     justifyContent: "center",
     alignItems: "center",
   },
   createButton: {
-    backgroundColor: "#0a0a0a",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    marginHorizontal: 16,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  createButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
-    textAlign: "center",
+    marginHorizontal: SPACING.xl,
+    marginTop: SPACING.xxl,
+    marginBottom: SPACING.xs,
   },
   listContent: {
-    padding: 16,
-    paddingTop: 8,
+    padding: SPACING.xl,
+    gap: SPACING.lg,
   },
   ticketItem: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderRadius: RADII.card,
+    borderWidth: 1,
+    padding: SPACING.xl,
+    gap: SPACING.md,
   },
   ticketHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    gap: SPACING.md,
   },
   ticketSubject: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#111827",
     flex: 1,
-    marginRight: 8,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "500",
+    fontSize: FONT_SIZES.body,
+    fontWeight: "600",
   },
   ticketDescription: {
-    fontSize: 14,
-    color: "#6B7280",
-    marginBottom: 8,
-    lineHeight: 20,
+    fontSize: FONT_SIZES.small,
+    lineHeight: 19,
   },
-  ticketDate: {
-    fontSize: 12,
-    color: "#9CA3AF",
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: "center",
+  ticketFooter: {
+    flexDirection: "row",
     alignItems: "center",
-    padding: 32,
-  },
-  emptyEmoji: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#111827",
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  emptyDescription: {
-    fontSize: 16,
-    color: "#6B7280",
-    textAlign: "center",
-    lineHeight: 22,
+    justifyContent: "space-between",
+    gap: SPACING.md,
   },
 });

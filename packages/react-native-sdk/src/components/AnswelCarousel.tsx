@@ -2,7 +2,6 @@ import React, { useState, useRef } from "react";
 import {
   View,
   Text,
-  TouchableOpacity,
   FlatList,
   StyleSheet,
   Dimensions,
@@ -13,6 +12,9 @@ import {
   type NativeScrollEvent,
 } from "react-native";
 import { useMessengerSettings } from "../hooks/useMessengerSettings";
+import { withPrimaryColor } from "../theme/theme";
+import { FONT_SIZES, RADII, SPACING } from "../theme/tokens";
+import { IconButton, PillButton } from "./ui";
 import type { CarouselScreen, CarouselButton } from "@answel/sdk-core";
 import type { Id } from "@answel/convex/dataModel";
 import { sdkMutationRef, useSdkMutation } from "../internal/convex";
@@ -39,8 +41,8 @@ export function AnswelCarousel({
   style,
   primaryColor,
 }: AnswelCarouselProps) {
-  const { theme } = useMessengerSettings();
-  const effectivePrimaryColor = primaryColor ?? theme.primaryColor;
+  const { theme: baseTheme } = useMessengerSettings();
+  const theme = withPrimaryColor(baseTheme, primaryColor);
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const recordImpression = useSdkMutation<Record<string, unknown>, unknown>(
@@ -122,25 +124,14 @@ export function AnswelCarousel({
         {item.buttons && item.buttons.length > 0 && (
           <View style={styles.buttonsContainer}>
             {item.buttons.map((button, index) => (
-              <TouchableOpacity
+              <PillButton
                 key={index}
-                style={[
-                  styles.button,
-                  index === 0
-                    ? { backgroundColor: effectivePrimaryColor }
-                    : [styles.secondaryButton, { borderColor: theme.borderColor }],
-                ]}
+                title={button.text}
+                theme={theme}
+                variant={index === 0 ? "primary" : "ghost"}
+                block
                 onPress={() => handleButtonPress(button)}
-              >
-                <Text
-                  style={[
-                    styles.buttonText,
-                    { color: index === 0 ? theme.textOnPrimary : effectivePrimaryColor },
-                  ]}
-                >
-                  {button.text}
-                </Text>
-              </TouchableOpacity>
+              />
             ))}
           </View>
         )}
@@ -150,9 +141,14 @@ export function AnswelCarousel({
 
   return (
     <View style={[styles.container, { backgroundColor: theme.surfaceColor }, style]}>
-      <TouchableOpacity style={styles.dismissButton} onPress={handleDismiss}>
-        <Text style={[styles.dismissText, { color: theme.textOnPrimary }]}>✕</Text>
-      </TouchableOpacity>
+      <View
+        style={[
+          styles.dismissButton,
+          { backgroundColor: theme.surfaceColor, borderColor: theme.borderColor },
+        ]}
+      >
+        <IconButton icon="x" theme={theme} onPress={handleDismiss} accessibilityLabel="Dismiss" />
+      </View>
 
       <FlatList
         ref={flatListRef}
@@ -172,10 +168,10 @@ export function AnswelCarousel({
             key={index}
             style={[
               styles.paginationDot,
-              { backgroundColor: theme.mutedColor },
+              { backgroundColor: theme.borderStrongColor },
               index === currentIndex && [
                 styles.paginationDotActive,
-                { backgroundColor: effectivePrimaryColor },
+                { backgroundColor: theme.textColor },
               ],
             ]}
           />
@@ -188,23 +184,14 @@ export function AnswelCarousel({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
   },
   dismissButton: {
     position: "absolute",
-    top: 16,
-    right: 16,
+    top: SPACING.xxl,
+    right: SPACING.xxl,
     zIndex: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(0, 0, 0, 0.3)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  dismissText: {
-    color: "#FFFFFF",
-    fontSize: 18,
+    borderWidth: 1,
+    borderRadius: RADII.control,
   },
   screenContainer: {
     width: SCREEN_WIDTH,
@@ -216,58 +203,40 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     flex: 1,
-    padding: 24,
+    padding: SPACING.xxxl,
     justifyContent: "center",
     alignItems: "center",
   },
   title: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#000000",
+    fontSize: FONT_SIZES.display,
+    fontWeight: "600",
+    letterSpacing: -0.5,
     textAlign: "center",
-    marginBottom: 12,
+    marginBottom: SPACING.lg,
   },
   body: {
-    fontSize: 16,
-    color: "#666666",
+    fontSize: FONT_SIZES.bodyLarge,
     textAlign: "center",
-    lineHeight: 24,
-    marginBottom: 24,
+    lineHeight: 23,
+    marginBottom: SPACING.xxxl,
   },
   buttonsContainer: {
     width: "100%",
-    gap: 12,
-  },
-  button: {
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  secondaryButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "#E5E5E5",
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#FFFFFF",
+    gap: SPACING.md,
   },
   pagination: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     paddingVertical: 20,
-    gap: 8,
+    gap: SPACING.sm,
   },
   paginationDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#E5E5E5",
+    width: 6,
+    height: 6,
+    borderRadius: RADII.pill,
   },
   paginationDotActive: {
-    width: 24,
+    width: 18,
   },
 });

@@ -2,6 +2,9 @@ import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Linking } from "react-native";
 import { useChecklists, type ChecklistId, type EligibleChecklist } from "../hooks/useChecklists";
 import { useMessengerSettings, type AnswelTheme } from "../hooks/useMessengerSettings";
+import { FONT_SIZES, RADII, SPACING } from "../theme/tokens";
+import { Icon } from "./icons";
+import { EmptyState, Label } from "./ui";
 
 interface AnswelChecklistProps {
   onTaskAction?: (
@@ -30,12 +33,14 @@ function ChecklistItem({
   const progressPercent = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
   return (
-    <View style={[styles.checklistCard, { backgroundColor: theme.surfaceColor }]}>
+    <View
+      style={[styles.checklistCard, { backgroundColor: theme.cardColor, borderColor: theme.borderColor }]}
+    >
       <View style={styles.checklistHeader}>
         <Text style={[styles.checklistName, { color: theme.textColor }]}>{data.name}</Text>
-        <Text style={[styles.checklistProgress, { color: theme.textMuted }]}>
+        <Label theme={theme}>
           {completedCount}/{totalCount}
-        </Text>
+        </Label>
       </View>
 
       {data.description && (
@@ -44,7 +49,7 @@ function ChecklistItem({
         </Text>
       )}
 
-      <View style={[styles.progressBarContainer, { backgroundColor: theme.mutedColor }]}>
+      <View style={[styles.progressBarContainer, { backgroundColor: theme.borderColor }]}>
         <View
           style={[
             styles.progressBar,
@@ -80,16 +85,14 @@ function ChecklistItem({
               <View
                 style={[
                   styles.taskCheckbox,
-                  { borderColor: theme.borderColor },
+                  { borderColor: theme.borderStrongColor },
                   isCompleted && {
                     backgroundColor: theme.primaryColor,
                     borderColor: theme.primaryColor,
                   },
                 ]}
               >
-                {isCompleted && (
-                  <Text style={[styles.taskCheckmark, { color: theme.textOnPrimary }]}>✓</Text>
-                )}
+                {isCompleted && <Icon name="check" color={theme.textOnPrimary} size={12} strokeWidth={3} />}
               </View>
               <View style={styles.taskContent}>
                 <Text
@@ -111,7 +114,9 @@ function ChecklistItem({
                 )}
               </View>
               {task.action && !isCompleted && (
-                <Text style={[styles.taskAction, { color: theme.primaryColor }]}>→</Text>
+                <View style={styles.taskAction}>
+                  <Icon name="arrow-right" color={theme.accentColor} size={16} />
+                </View>
               )}
             </TouchableOpacity>
           );
@@ -158,18 +163,19 @@ export function AnswelChecklist({
 
   if (activeChecklists.length === 0) {
     return (
-      <View style={[styles.emptyContainer, style]}>
-        <Text style={styles.emptyEmoji}>✅</Text>
-        <Text style={[styles.emptyTitle, { color: theme.textColor }]}>No tasks yet</Text>
-        <Text style={[styles.emptyDescription, { color: theme.textMuted }]}>
-          Create checklists in the web app to see them here.
-        </Text>
+      <View style={[styles.emptyContainer, { backgroundColor: theme.surfaceColor }, style]}>
+        <EmptyState
+          theme={theme}
+          icon="tasks"
+          title="No tasks yet"
+          description="Create checklists in the web app to see them here."
+        />
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, { backgroundColor: theme.surfaceColor }, style]}>
       {activeChecklists.map((checklist) => (
         <ChecklistItem
           key={checklist.checklist._id}
@@ -185,126 +191,76 @@ export function AnswelChecklist({
 
 const styles = StyleSheet.create({
   container: {
-    padding: 16,
+    padding: SPACING.xl,
+    gap: SPACING.lg,
   },
   emptyContainer: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 32,
-  },
-  emptyEmoji: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#111827",
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  emptyDescription: {
-    fontSize: 16,
-    color: "#6B7280",
-    textAlign: "center",
-    lineHeight: 22,
   },
   checklistCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    borderWidth: 1,
+    borderRadius: RADII.card,
+    padding: SPACING.xl,
   },
   checklistHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 4,
+    gap: SPACING.md,
+    marginBottom: SPACING.xs,
   },
   checklistName: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: FONT_SIZES.bodyLarge,
+    fontWeight: "600",
     flex: 1,
   },
-  checklistProgress: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#6B7280",
-  },
   checklistDescription: {
-    fontSize: 14,
-    color: "#6B7280",
-    marginBottom: 12,
+    fontSize: FONT_SIZES.small,
+    lineHeight: 19,
+    marginBottom: SPACING.md,
   },
   progressBarContainer: {
-    height: 6,
-    backgroundColor: "#E5E7EB",
-    borderRadius: 3,
-    marginBottom: 16,
+    height: 2,
+    borderRadius: 2,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.lg,
     overflow: "hidden",
   },
   progressBar: {
     height: "100%",
-    backgroundColor: "#10B981",
-    borderRadius: 3,
+    borderRadius: 2,
   },
   taskList: {
-    gap: 8,
+    gap: SPACING.xs,
   },
   taskItem: {
     flexDirection: "row",
     alignItems: "flex-start",
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    paddingVertical: SPACING.md,
   },
   taskCheckbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: "#D1D5DB",
+    width: 20,
+    height: 20,
+    borderRadius: RADII.badge,
+    borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: SPACING.lg,
     marginTop: 1,
-  },
-  taskCheckboxCompleted: {
-    backgroundColor: "#10B981",
-    borderColor: "#10B981",
-  },
-  taskCheckmark: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "700",
   },
   taskContent: {
     flex: 1,
   },
   taskTitle: {
-    fontSize: 15,
+    fontSize: FONT_SIZES.body,
     fontWeight: "500",
-    color: "#111827",
-  },
-  taskTitleCompleted: {
-    color: "#9CA3AF",
-    textDecorationLine: "line-through",
   },
   taskDescription: {
-    fontSize: 13,
-    color: "#6B7280",
-    marginTop: 2,
+    fontSize: FONT_SIZES.small,
+    marginTop: SPACING.xxs,
   },
   taskAction: {
-    fontSize: 16,
-    color: "#0a0a0a",
-    fontWeight: "600",
-    marginLeft: 8,
+    marginLeft: SPACING.md,
+    marginTop: 2,
   },
 });

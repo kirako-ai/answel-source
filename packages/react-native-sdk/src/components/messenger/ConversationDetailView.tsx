@@ -1,6 +1,8 @@
 import React from "react";
 import { View, Text, TextInput, TouchableOpacity, FlatList } from "react-native";
 import type { AnswelTheme } from "../../hooks/useMessengerSettings";
+import { Icon } from "../icons";
+import { Badge, Label, PillButton } from "../ui";
 import { messengerStyles } from "./styles";
 
 interface ConversationMessage {
@@ -37,7 +39,6 @@ function formatTime(timestamp: number): string {
 export function ConversationDetailView({
   messages,
   isLoading,
-  primaryColor,
   theme,
   inputValue,
   onInputChange,
@@ -50,6 +51,7 @@ export function ConversationDetailView({
   isValidEmail,
   flatListRef,
 }: ConversationDetailViewProps) {
+  const canSend = inputValue.trim().length > 0;
   return (
     <View style={[messengerStyles.detailContainer, { backgroundColor: theme.surfaceColor }]}>
       <FlatList
@@ -58,44 +60,63 @@ export function ConversationDetailView({
         keyExtractor={(item) => item._id}
         style={messengerStyles.messageList}
         contentContainerStyle={messengerStyles.messageListContent}
-        renderItem={({ item }) => (
-          <View
-            style={[
-              messengerStyles.messageBubble,
-              item.senderType === "visitor"
-                ? [messengerStyles.userMessage, { backgroundColor: primaryColor }]
-                : [messengerStyles.agentMessage, { backgroundColor: theme.mutedColor }],
-            ]}
-          >
-            <Text
+        renderItem={({ item }) => {
+          const isVisitor = item.senderType === "visitor";
+          const isAI = item.senderType === "bot";
+          return (
+            <View
               style={[
-                messengerStyles.messageText,
-                { color: item.senderType === "visitor" ? theme.textOnPrimary : theme.textColor },
+                messengerStyles.messageRow,
+                isVisitor ? messengerStyles.userMessageRow : messengerStyles.agentMessageRow,
               ]}
             >
-              {item.content}
-            </Text>
-            <Text
-              style={[
-                messengerStyles.messageTime,
-                {
-                  color:
-                    item.senderType === "visitor" ? "rgba(255,255,255,0.7)" : theme.textMuted,
-                },
-              ]}
-            >
-              {formatTime(item._creationTime)}
-            </Text>
-          </View>
-        )}
+              {isAI && (
+                <View style={messengerStyles.messageMeta}>
+                  <Badge label="AI" color={theme.accentColor} />
+                </View>
+              )}
+              <View
+                style={[
+                  messengerStyles.messageBubble,
+                  isVisitor
+                    ? [messengerStyles.userMessage, { backgroundColor: theme.primaryColor }]
+                    : [
+                        messengerStyles.agentMessage,
+                        { backgroundColor: theme.mutedColor, borderColor: theme.borderColor },
+                      ],
+                ]}
+              >
+                <Text
+                  style={[
+                    messengerStyles.messageText,
+                    { color: isVisitor ? theme.textOnPrimary : theme.textColor },
+                  ]}
+                >
+                  {item.content}
+                </Text>
+              </View>
+              <Label theme={theme}>{formatTime(item._creationTime)}</Label>
+            </View>
+          );
+        }}
         ListEmptyComponent={
           isLoading ? (
             <Text style={[messengerStyles.loadingText, { color: theme.textMuted }]}>
               Loading messages...
             </Text>
           ) : (
-            <View style={[messengerStyles.welcomeMessage, { backgroundColor: theme.mutedColor }]}>
-              <Text style={messengerStyles.welcomeText}>Hi! How can we help you today?</Text>
+            <View style={[messengerStyles.messageRow, messengerStyles.agentMessageRow]}>
+              <View
+                style={[
+                  messengerStyles.messageBubble,
+                  messengerStyles.agentMessage,
+                  { backgroundColor: theme.mutedColor, borderColor: theme.borderColor },
+                ]}
+              >
+                <Text style={[messengerStyles.messageText, { color: theme.textColor }]}>
+                  Hi! How can we help you today?
+                </Text>
+              </View>
             </View>
           )
         }
@@ -105,7 +126,7 @@ export function ConversationDetailView({
         <View
           style={[
             messengerStyles.emailCaptureContainer,
-            { backgroundColor: theme.mutedColor, borderTopColor: theme.borderColor },
+            { backgroundColor: theme.cardColor, borderColor: theme.borderColor },
           ]}
         >
           <Text style={[messengerStyles.emailCaptureText, { color: theme.textMuted }]}>
@@ -117,7 +138,7 @@ export function ConversationDetailView({
                 messengerStyles.emailInput,
                 {
                   backgroundColor: theme.surfaceColor,
-                  borderColor: theme.borderColor,
+                  borderColor: theme.borderStrongColor,
                   color: theme.textColor,
                 },
               ]}
@@ -129,15 +150,13 @@ export function ConversationDetailView({
               autoCapitalize="none"
               autoCorrect={false}
             />
-            <TouchableOpacity
+            <PillButton
+              title="Save"
+              theme={theme}
               onPress={onEmailSubmit}
-              style={[messengerStyles.emailSubmitButton, { backgroundColor: primaryColor }]}
               disabled={!isValidEmail(emailInput)}
-            >
-              <Text style={[messengerStyles.emailSubmitText, { color: theme.textOnPrimary }]}>
-                Save
-              </Text>
-            </TouchableOpacity>
+              height={36}
+            />
           </View>
           {/* <TouchableOpacity onPress={onEmailDismiss} style={messengerStyles.emailSkipButton}>
             <Text style={[messengerStyles.emailSkipText, { color: theme.textMuted }]}>Skip</Text>
@@ -147,12 +166,12 @@ export function ConversationDetailView({
 
       <View
         style={[
-          messengerStyles.inputContainer,
-          { borderTopColor: theme.borderColor, backgroundColor: theme.surfaceColor },
+          messengerStyles.composer,
+          { borderColor: theme.borderStrongColor, backgroundColor: theme.cardColor },
         ]}
       >
         <TextInput
-          style={[messengerStyles.input, { backgroundColor: theme.mutedColor, color: theme.textColor }]}
+          style={[messengerStyles.input, { color: theme.textColor }]}
           value={inputValue}
           onChangeText={onInputChange}
           placeholder="Type a message..."
@@ -162,10 +181,15 @@ export function ConversationDetailView({
         />
         <TouchableOpacity
           onPress={onSend}
-          style={[messengerStyles.sendButton, { backgroundColor: primaryColor }]}
-          disabled={!inputValue.trim()}
+          style={[
+            messengerStyles.sendButton,
+            { backgroundColor: theme.primaryColor, opacity: canSend ? 1 : 0.5 },
+          ]}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
         >
-          <Text style={[messengerStyles.sendButtonText, { color: theme.textOnPrimary }]}>Send</Text>
+          <Icon name="arrow-up" color={theme.textOnPrimary} size={16} />
         </TouchableOpacity>
       </View>
     </View>

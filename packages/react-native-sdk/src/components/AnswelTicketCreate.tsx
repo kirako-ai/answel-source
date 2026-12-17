@@ -5,7 +5,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -16,6 +15,9 @@ import type { TicketPriority } from "../hooks/useTickets";
 import { sdkMutationRef, useSdkMutation } from "../internal/convex";
 import { hasVisitorWorkspaceTransport } from "../internal/runtime";
 import { useSdkTransportContext } from "../internal/answelContext";
+import { withAlpha } from "../theme/contrast";
+import { FONT_SIZES, RADII, SPACING } from "../theme/tokens";
+import { Label, PillButton, uiStyles } from "./ui";
 
 const CREATE_TICKET_REF = sdkMutationRef("tickets:create");
 
@@ -78,9 +80,18 @@ export function AnswelTicketCreate({ onSuccess, onCancel, style }: AnswelTicketC
     }
   };
 
+  const inputStyle = [
+    uiStyles.input,
+    {
+      backgroundColor: theme.surfaceColor,
+      borderColor: theme.borderStrongColor,
+      color: theme.textColor,
+    },
+  ];
+
   return (
     <KeyboardAvoidingView
-      style={[styles.container, style]}
+      style={[styles.container, { backgroundColor: theme.surfaceColor }, style]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 88 : 0}
     >
@@ -89,35 +100,43 @@ export function AnswelTicketCreate({ onSuccess, onCancel, style }: AnswelTicketC
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>Create New Ticket</Text>
+        <Text style={[styles.title, { color: theme.textColor }]}>Create New Ticket</Text>
 
         {error && (
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>{error}</Text>
+          <View
+            style={[
+              styles.errorContainer,
+              {
+                borderColor: withAlpha(theme.statusErrorColor, 0.35),
+                backgroundColor: withAlpha(theme.statusErrorColor, 0.08),
+              },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: theme.statusErrorColor }]}>{error}</Text>
           </View>
         )}
 
         <View style={styles.field}>
-          <Text style={styles.label}>Subject *</Text>
+          <Label theme={theme}>Subject *</Label>
           <TextInput
-            style={styles.input}
+            style={inputStyle}
             value={subject}
             onChangeText={setSubject}
             placeholder="Brief summary of your issue"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={theme.textMuted}
             maxLength={200}
             autoFocus
           />
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Description</Text>
+          <Label theme={theme}>Description</Label>
           <TextInput
-            style={[styles.input, styles.textArea]}
+            style={[inputStyle, styles.textArea]}
             value={description}
             onChangeText={setDescription}
             placeholder="Provide more details about your issue..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={theme.textMuted}
             multiline
             numberOfLines={5}
             maxLength={2000}
@@ -126,57 +145,62 @@ export function AnswelTicketCreate({ onSuccess, onCancel, style }: AnswelTicketC
         </View>
 
         <View style={styles.field}>
-          <Text style={styles.label}>Priority</Text>
+          <Label theme={theme}>Priority</Label>
           <View style={styles.priorityContainer}>
-            {PRIORITIES.map((p) => (
-              <TouchableOpacity
-                key={p.value}
-                style={[
-                  styles.priorityButton,
-                  priority === p.value && {
-                    backgroundColor: theme.primaryColor,
-                    borderColor: theme.primaryColor,
-                  },
-                ]}
-                onPress={() => setPriority(p.value)}
-              >
-                <Text
+            {PRIORITIES.map((p) => {
+              const selected = priority === p.value;
+              return (
+                <TouchableOpacity
+                  key={p.value}
                   style={[
-                    styles.priorityButtonText,
-                    priority === p.value && { color: theme.textOnPrimary },
+                    styles.priorityButton,
+                    selected
+                      ? { backgroundColor: theme.primaryColor, borderColor: theme.primaryColor }
+                      : { backgroundColor: theme.surfaceColor, borderColor: theme.borderStrongColor },
                   ]}
+                  onPress={() => setPriority(p.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
                 >
-                  {p.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Text
+                    style={[
+                      styles.priorityButtonText,
+                      { color: selected ? theme.textOnPrimary : theme.textColor },
+                    ]}
+                  >
+                    {p.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { backgroundColor: theme.surfaceColor, borderTopColor: theme.borderColor },
+        ]}
+      >
         {onCancel && (
-          <TouchableOpacity style={styles.cancelButton} onPress={onCancel} disabled={isSubmitting}>
-            <Text style={styles.cancelButtonText}>Cancel</Text>
-          </TouchableOpacity>
+          <PillButton
+            title="Cancel"
+            theme={theme}
+            variant="ghost"
+            onPress={onCancel}
+            disabled={isSubmitting}
+            style={styles.cancelButton}
+          />
         )}
-        <TouchableOpacity
-          style={[
-            styles.submitButton,
-            { backgroundColor: theme.primaryColor },
-            (!subject.trim() || isSubmitting) && { opacity: 0.6 },
-          ]}
+        <PillButton
+          title="Create Ticket"
+          theme={theme}
           onPress={handleSubmit}
-          disabled={!subject.trim() || isSubmitting}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator size="small" color={theme.textOnPrimary} />
-          ) : (
-            <Text style={[styles.submitButtonText, { color: theme.textOnPrimary }]}>
-              Create Ticket
-            </Text>
-          )}
-        </TouchableOpacity>
+          disabled={!subject.trim()}
+          loading={isSubmitting}
+          style={styles.submitButton}
+        />
       </View>
     </KeyboardAvoidingView>
   );
@@ -185,111 +209,61 @@ export function AnswelTicketCreate({ onSuccess, onCancel, style }: AnswelTicketC
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F9FAFB",
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    padding: SPACING.xxl,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 24,
+    fontSize: FONT_SIZES.title,
+    fontWeight: "600",
+    letterSpacing: -0.2,
+    marginBottom: SPACING.xxl,
   },
   errorContainer: {
-    backgroundColor: "#FEE2E2",
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
+    borderWidth: 1,
+    borderRadius: RADII.input,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xxl,
   },
   errorText: {
-    color: "#DC2626",
-    fontSize: 14,
+    fontSize: FONT_SIZES.small,
   },
   field: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#374151",
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: "#111827",
+    marginBottom: SPACING.xxl,
+    gap: SPACING.md,
   },
   textArea: {
     minHeight: 120,
-    paddingTop: 12,
   },
   priorityContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8,
+    gap: SPACING.md,
   },
   priorityButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: "#FFFFFF",
+    height: 34,
+    paddingHorizontal: SPACING.xl,
+    justifyContent: "center",
+    borderRadius: RADII.pill,
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-  },
-  priorityButtonActive: {
-    backgroundColor: "#0a0a0a",
-    borderColor: "#0a0a0a",
   },
   priorityButtonText: {
-    fontSize: 14,
+    fontSize: FONT_SIZES.small,
     fontWeight: "500",
-    color: "#374151",
-  },
-  priorityButtonTextActive: {
-    color: "#FFFFFF",
   },
   footer: {
     flexDirection: "row",
-    padding: 16,
-    backgroundColor: "#FFFFFF",
+    padding: SPACING.xl,
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
-    gap: 12,
+    gap: SPACING.lg,
   },
   cancelButton: {
     flex: 1,
-    paddingVertical: 14,
-    borderRadius: 8,
-    backgroundColor: "#F3F4F6",
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#374151",
-    textAlign: "center",
   },
   submitButton: {
     flex: 2,
-    paddingVertical: 14,
-    borderRadius: 8,
-    backgroundColor: "#0a0a0a",
-  },
-  submitButtonDisabled: {
-    backgroundColor: "#c4a0e8",
-  },
-  submitButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#FFFFFF",
-    textAlign: "center",
   },
 });
