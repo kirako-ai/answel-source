@@ -26,7 +26,9 @@ public struct AnswelRootView: View {
                 .tabItem { Label(strings.help, systemImage: "book") }
                 .tag(AnswelTab.help)
         }
-        .accentColor(Answel.theme.primaryColor)
+        // Neutral selection, as the widget tabs: the client color stays for buttons.
+        .accentColor(Answel.theme.textColor)
+        .background(Answel.theme.backgroundColor.ignoresSafeArea())
     }
 }
 
@@ -51,15 +53,22 @@ struct AnswelErrorView: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 36))
-                .foregroundColor(Answel.theme.secondaryTextColor)
+        VStack(spacing: AnswelTokens.spaceLG) {
+            AnswelIconTile(systemImage: "exclamationmark.triangle", color: AnswelTokens.statusError)
             Text(Answel.strings.somethingWentWrong)
                 .font(Answel.theme.bodyFont)
                 .foregroundColor(Answel.theme.textColor)
-            Button(Answel.strings.retry, action: retry)
-                .foregroundColor(Answel.theme.primaryColor)
+            Button(action: retry) {
+                Text(Answel.strings.retry)
+                    .font(Answel.theme.bodyFont.weight(.medium))
+                    .foregroundColor(Answel.theme.textColor)
+                    .padding(.horizontal, AnswelTokens.spaceXL)
+                    .frame(minHeight: AnswelTokens.iconButtonSize + 4)
+                    .overlay(
+                        AnswelRoundedShape(radius: AnswelTokens.radiusPill)
+                            .stroke(AnswelTokens.borderStrong, lineWidth: 1)
+                    )
+            }
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,10 +81,8 @@ struct AnswelEmptyView: View {
     var message: String?
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 44))
-                .foregroundColor(Answel.theme.primaryColor)
+        VStack(spacing: AnswelTokens.spaceLG) {
+            AnswelIconTile(systemImage: systemImage, color: Answel.theme.secondaryTextColor)
             Text(title)
                 .font(Answel.theme.headingFont)
                 .foregroundColor(Answel.theme.textColor)
@@ -91,7 +98,29 @@ struct AnswelEmptyView: View {
     }
 }
 
-/// Text field and send button.
+/// Icon in a bordered tile, for the empty and error states.
+struct AnswelIconTile: View {
+    let systemImage: String
+    var color: Color
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 20, weight: .medium))
+            .foregroundColor(color)
+            .frame(width: 48, height: 48)
+            .background(
+                RoundedRectangle(cornerRadius: AnswelTokens.radiusCard)
+                    .fill(AnswelTokens.surface2)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: AnswelTokens.radiusCard)
+                    .stroke(AnswelTokens.border, lineWidth: 1)
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+/// Text field and send button, in a bordered box.
 struct AnswelComposer: View {
     @Binding var text: String
     let placeholder: String
@@ -103,32 +132,52 @@ struct AnswelComposer: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        let theme = Answel.theme
+        HStack(spacing: AnswelTokens.spaceMD) {
             TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(Answel.theme.secondaryBackgroundColor)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .font(theme.bodyFont)
+                .foregroundColor(theme.textColor)
+                .padding(.leading, AnswelTokens.spaceLG)
+                .padding(.vertical, AnswelTokens.spaceML)
                 .submitLabel(.send)
                 .onSubmit { if canSend { onSend() } }
 
             Button(action: onSend) {
-                if isSending {
-                    ProgressView()
-                        .frame(width: 32, height: 32)
-                } else {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 32))
-                        .foregroundColor(canSend ? Answel.theme.primaryColor : Answel.theme.secondaryTextColor)
+                ZStack {
+                    Circle()
+                        .fill(canSend ? theme.brandFill : AnswelTokens.surface2)
+                    if isSending {
+                        ProgressView()
+                            .tint(theme.secondaryTextColor)
+                    } else {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(canSend ? theme.onBrandFill : theme.secondaryTextColor)
+                    }
                 }
+                .frame(width: AnswelTokens.iconButtonSize, height: AnswelTokens.iconButtonSize)
             }
             .disabled(!canSend)
             .accessibilityLabel(Answel.strings.send)
+            .padding(.trailing, AnswelTokens.spaceSM)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(Answel.theme.backgroundColor)
+        .background(
+            RoundedRectangle(cornerRadius: AnswelTokens.radiusPanel - 2)
+                .fill(theme.backgroundColor)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AnswelTokens.radiusPanel - 2)
+                .stroke(AnswelTokens.border, lineWidth: 1)
+        )
+        .padding(.horizontal, AnswelTokens.spaceLG)
+        .padding(.vertical, AnswelTokens.spaceMD)
+        .background(theme.backgroundColor)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(AnswelTokens.border)
+                .frame(height: 1)
+        }
     }
 }
 

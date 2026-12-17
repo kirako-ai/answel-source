@@ -1,6 +1,11 @@
 import SwiftUI
 
 /// Theme customization for Answel UI components.
+///
+/// The defaults follow the answel grammar, in light and dark mode: neutral surfaces, the text
+/// color for buttons and the visitor's bubbles, pill buttons. Buttons and the launcher use
+/// `primaryColor` with the widget's contrast rules: a color too close to the background is
+/// replaced by the text color, and the text on it is white or near black, whichever reads best.
 public struct AnswelTheme {
     /// Primary brand color used for buttons, links, and accents
     public let primaryColor: Color
@@ -32,7 +37,7 @@ public struct AnswelTheme {
     /// Corner radius for message bubbles
     public let messageBubbleRadius: CGFloat
 
-    /// Corner radius for buttons
+    /// Corner radius for buttons (default: a pill)
     public let buttonRadius: CGFloat
 
     /// Font for body text
@@ -45,17 +50,17 @@ public struct AnswelTheme {
     public let captionFont: Font
 
     public init(
-        primaryColor: Color = .purple,
-        backgroundColor: Color = Color(.systemBackground),
-        secondaryBackgroundColor: Color = Color(.secondarySystemBackground),
-        textColor: Color = Color(.label),
-        secondaryTextColor: Color = Color(.secondaryLabel),
-        userMessageColor: Color = .purple,
-        agentMessageColor: Color = Color(.systemGray5),
-        userMessageTextColor: Color = .white,
-        agentMessageTextColor: Color = Color(.label),
+        primaryColor: Color = AnswelTokens.text,
+        backgroundColor: Color = AnswelTokens.background,
+        secondaryBackgroundColor: Color = AnswelTokens.surface,
+        textColor: Color = AnswelTokens.text,
+        secondaryTextColor: Color = AnswelTokens.muted,
+        userMessageColor: Color = AnswelTokens.text,
+        agentMessageColor: Color = AnswelTokens.surface2,
+        userMessageTextColor: Color = AnswelTokens.background,
+        agentMessageTextColor: Color = AnswelTokens.text,
         messageBubbleRadius: CGFloat = 16,
-        buttonRadius: CGFloat = 8,
+        buttonRadius: CGFloat = AnswelTokens.radiusPill,
         bodyFont: Font = .body,
         headingFont: Font = .headline,
         captionFont: Font = .caption

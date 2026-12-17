@@ -21,6 +21,7 @@ final class AnswelPresenter {
     func present(tab: AnswelTab, conversationId: String? = nil, ticketId: String? = nil) {
         let root = AnswelRootView(initialTab: tab, conversationId: conversationId, ticketId: ticketId)
         let controller = UIHostingController(rootView: root)
+        controller.overrideUserInterfaceStyle = Answel.interfaceStyle
         controller.modalPresentationStyle = .pageSheet
         if let sheet = controller.sheetPresentationController {
             sheet.detents = [.large()]
@@ -31,6 +32,7 @@ final class AnswelPresenter {
 
     func presentCarousel(id: String) {
         let controller = UIHostingController(rootView: AnswelCarousel(carouselId: id))
+        controller.overrideUserInterfaceStyle = Answel.interfaceStyle
         controller.modalPresentationStyle = .overFullScreen
         controller.view.backgroundColor = .clear
         show(controller)

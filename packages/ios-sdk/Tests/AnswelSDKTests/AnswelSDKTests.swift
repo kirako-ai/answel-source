@@ -323,6 +323,37 @@ final class AnswelSDKTests: XCTestCase {
         XCTAssertNotNil(Color(answelHex: "#792cd4"))
         XCTAssertNil(Color(answelHex: "purple"))
     }
+
+    // Same rules as the widget (docs/design/widget-maquette-v1.html) and the React Native SDK.
+
+    func testBrandColorsKeepAReadableClientColor() throws {
+        let blue = try XCTUnwrap(AnswelRGB(hexString: "#2563eb"))
+        let light = AnswelBrandColors(primary: blue, background: AnswelTokens.lightBackground, text: AnswelTokens.lightText, isDark: false)
+        XCTAssertEqual(light.fill, blue)
+        XCTAssertEqual(light.onFill, AnswelRGB.white)
+        XCTAssertGreaterThanOrEqual(light.accent.contrast(with: AnswelTokens.lightBackground), 4.5)
+    }
+
+    func testBrandColorsReplaceAColorTooCloseToTheBackground() throws {
+        let graphite = try XCTUnwrap(AnswelRGB(hexString: "#111317"))
+        let dark = AnswelBrandColors(primary: graphite, background: AnswelTokens.darkBackground, text: AnswelTokens.darkText, isDark: true)
+        XCTAssertEqual(dark.fill, AnswelTokens.darkText)
+        XCTAssertEqual(dark.onFill, AnswelRGB.nearBlack)
+
+        let yellow = try XCTUnwrap(AnswelRGB(hexString: "#facc15"))
+        let light = AnswelBrandColors(primary: yellow, background: AnswelTokens.lightBackground, text: AnswelTokens.lightText, isDark: false)
+        XCTAssertEqual(light.fill, AnswelTokens.lightText)
+        let darkYellow = AnswelBrandColors(primary: yellow, background: AnswelTokens.darkBackground, text: AnswelTokens.darkText, isDark: true)
+        XCTAssertEqual(darkYellow.fill, yellow)
+        XCTAssertEqual(darkYellow.onFill, AnswelRGB.nearBlack)
+    }
+
+    func testBrandColorsWithoutAClientColorUseTheTextColor() {
+        let brand = AnswelBrandColors(primary: nil, background: AnswelTokens.lightBackground, text: AnswelTokens.lightText, isDark: false)
+        XCTAssertEqual(brand.fill, AnswelTokens.lightText)
+        XCTAssertEqual(brand.onFill, AnswelRGB.white)
+        XCTAssertNil(AnswelRGB(hexString: "purple"))
+    }
 }
 
 import SwiftUI

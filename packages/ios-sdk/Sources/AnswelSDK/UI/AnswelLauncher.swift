@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A floating button that opens the answel messenger.
+/// A floating button that opens the answel messenger, flat and filled with the client color.
 /// Hidden when the workspace turned the messenger off for mobile apps.
 public struct AnswelLauncher: View {
     private let size: CGFloat
@@ -23,15 +23,16 @@ public struct AnswelLauncher: View {
             HStack {
                 Spacer()
                 if Answel.isMobileEnabled {
+                    let theme = Answel.theme
                     Button(action: { Answel.present() }) {
+                        // Flat, as the widget launcher: the client color, no shadow.
                         ZStack {
                             Circle()
-                                .fill(Answel.theme.primaryColor)
+                                .fill(theme.brandFill)
                                 .frame(width: size, height: size)
-                                .shadow(color: .black.opacity(0.2), radius: 4, x: 0, y: 2)
-                            Image(systemName: "message.fill")
-                                .font(.system(size: size * 0.4))
-                                .foregroundColor(.white)
+                            Image(systemName: "bubble.left.fill")
+                                .font(.system(size: size * 0.38, weight: .semibold))
+                                .foregroundColor(theme.onBrandFill)
                         }
                     }
                     .accessibilityLabel(Answel.strings.messages)

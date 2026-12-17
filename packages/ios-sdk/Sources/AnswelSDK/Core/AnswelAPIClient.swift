@@ -440,6 +440,9 @@ struct MessengerSettings: Decodable {
     let defaultLanguage: String?
     let supportedLanguages: [String]?
     let mobileEnabled: Bool?
+    /// "light", "dark" or "system".
+    let themeMode: String?
+    let logo: String?
 }
 
 struct PublicAgentSettings: Decodable {

@@ -83,6 +83,7 @@ struct AnswelStrings {
     var cancel: String { pick("Cancel", "Annuler", "Cancelar", "Abbrechen") }
     var reply: String { pick("Reply...", "Répondre...", "Responder...", "Antworten...") }
     var close: String { pick("Close", "Fermer", "Cerrar", "Schließen") }
+    var aiBadge: String { pick("AI", "IA", "IA", "KI") }
 
     func ticketStatus(_ status: String) -> String {
         switch status {

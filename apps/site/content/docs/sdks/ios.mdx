@@ -226,3 +226,5 @@ try await Answel.initialize(
 ```
 
 `AnswelTheme` also sets background, text and agent bubble colors, and the body, heading and caption fonts.
+
+Without a theme, the screens look like the web widget, in light and dark mode: neutral surfaces, pill buttons, and the workspace color for buttons, the launcher and the visitor's messages. A color too close to the background is replaced by the text color, and the text drawn on it is white or near black, whichever reads best. The messenger presented by `Answel.present()` follows the light or dark mode chosen in the workspace settings.

@@ -19,20 +19,11 @@ public struct AnswelMessenger: View {
         NavigationView {
             VStack(spacing: 0) {
                 content
-                Button(action: startConversation) {
-                    HStack {
-                        if model.isCreating {
-                            ProgressView().tint(.white)
-                        }
-                        Text(strings.newConversation)
-                            .fontWeight(.semibold)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .foregroundColor(.white)
-                    .background(Answel.theme.primaryColor)
-                    .clipShape(RoundedRectangle(cornerRadius: Answel.theme.buttonRadius))
-                }
+                AnswelPillButton(
+                    title: strings.newConversation,
+                    isLoading: model.isCreating,
+                    action: startConversation
+                )
                 .disabled(model.isCreating)
                 .padding()
 
@@ -55,9 +46,13 @@ public struct AnswelMessenger: View {
                 )
                 .hidden()
             }
+            .background(Answel.theme.backgroundColor.ignoresSafeArea())
             .navigationTitle(strings.messages)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { AnswelDoneButton() }
+            .toolbar {
+                AnswelHeaderTitle(title: strings.messages)
+                AnswelDoneButton()
+            }
         }
         .navigationViewStyle(.stack)
         .task { await model.load() }
@@ -80,6 +75,8 @@ public struct AnswelMessenger: View {
                 NavigationLink(destination: AnswelConversationView(conversationId: conversation.id)) {
                     ConversationRow(conversation: conversation)
                 }
+                .listRowBackground(Answel.theme.backgroundColor)
+                .listRowSeparatorTint(AnswelTokens.border)
             }
             .listStyle(.plain)
             .refreshable { await model.load() }
@@ -137,28 +134,27 @@ private struct ConversationRow: View {
     let conversation: ConversationData
 
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
+        let theme = Answel.theme
+        HStack(alignment: .top, spacing: AnswelTokens.spaceLG) {
+            VStack(alignment: .leading, spacing: AnswelTokens.spaceXS) {
                 answelMarkdown(conversation.lastMessage?.content ?? Answel.strings.newConversation)
-                    .font(Answel.theme.bodyFont)
-                    .foregroundColor(Answel.theme.textColor)
+                    .font(theme.bodyFont)
+                    .foregroundColor(theme.textColor)
                     .lineLimit(2)
-                Text(answelRelativeDate(conversation.lastMessageAt ?? conversation.createdAt))
-                    .font(Answel.theme.captionFont)
-                    .foregroundColor(Answel.theme.secondaryTextColor)
+                AnswelLabel(text: answelRelativeDate(conversation.lastMessageAt ?? conversation.createdAt))
             }
             Spacer()
             if let unread = conversation.unreadByVisitor, unread > 0 {
                 Text("\(Int(unread))")
-                    .font(.caption)
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Answel.theme.primaryColor)
+                    .font(AnswelTokens.labelFont)
+                    .foregroundColor(theme.onBrandFill)
+                    .padding(.horizontal, AnswelTokens.spaceSM)
+                    .frame(minWidth: 20, minHeight: 20)
+                    .background(theme.brandFill)
                     .clipShape(Capsule())
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, AnswelTokens.spaceSM)
     }
 }
 
@@ -178,16 +174,14 @@ public struct AnswelConversationView: View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: AnswelTokens.spaceMD) {
                         ForEach(model.messages) { message in
                             MessageBubble(message: message)
                                 .id(message.id)
                         }
                         if model.isAgentTyping {
                             HStack {
-                                Text(strings.typing)
-                                    .font(Answel.theme.captionFont)
-                                    .foregroundColor(Answel.theme.secondaryTextColor)
+                                AnswelLabel(text: strings.typing)
                                 Spacer()
                             }
                             .id("typing")
@@ -220,9 +214,13 @@ public struct AnswelConversationView: View {
                 )
             }
         }
+        .background(Answel.theme.backgroundColor.ignoresSafeArea())
         .navigationTitle(strings.conversation)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { AnswelDoneButton() }
+        .toolbar {
+            AnswelHeaderTitle(title: strings.conversation)
+            AnswelDoneButton()
+        }
         .task { await model.run(conversationId) }
     }
 }
@@ -349,19 +347,28 @@ private struct MessageBubble: View {
     let message: MessageData
 
     var body: some View {
+        let theme = Answel.theme
+        let fromVisitor = message.isFromVisitor
+        let shape = AnswelBubbleShape(radius: theme.messageBubbleRadius, tailOnTrailingSide: fromVisitor)
         HStack {
-            if message.isFromVisitor {
+            if fromVisitor {
                 Spacer(minLength: 60)
             }
-            answelMarkdown(message.content)
-                .font(Answel.theme.bodyFont)
-                .foregroundColor(message.isFromVisitor ? Answel.theme.userMessageTextColor : Answel.theme.agentMessageTextColor)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(message.isFromVisitor ? Answel.theme.userMessageColor : Answel.theme.agentMessageColor)
-                .clipShape(RoundedRectangle(cornerRadius: Answel.theme.messageBubbleRadius))
-                .textSelection(.enabled)
-            if !message.isFromVisitor {
+            VStack(alignment: fromVisitor ? .trailing : .leading, spacing: AnswelTokens.spaceXS) {
+                // Messages of the AI agent carry a badge, as in the widget.
+                if message.senderType == "bot" {
+                    AnswelBadge(text: Answel.strings.aiBadge, color: theme.brandAccent)
+                }
+                answelMarkdown(message.content)
+                    .font(theme.bodyFont)
+                    .foregroundColor(fromVisitor ? theme.userMessageTextColor : theme.agentMessageTextColor)
+                    .padding(.horizontal, AnswelTokens.spaceLG)
+                    .padding(.vertical, AnswelTokens.spaceMD)
+                    .background(shape.fill(fromVisitor ? theme.userMessageColor : theme.agentMessageColor))
+                    .overlay(shape.stroke(fromVisitor ? Color.clear : AnswelTokens.border, lineWidth: 1))
+                    .textSelection(.enabled)
+            }
+            if !fromVisitor {
                 Spacer(minLength: 60)
             }
         }

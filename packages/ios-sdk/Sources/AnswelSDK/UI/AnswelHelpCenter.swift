@@ -10,9 +10,13 @@ public struct AnswelHelpCenter: View {
         let strings = Answel.strings
         NavigationView {
             content
+                .background(Answel.theme.backgroundColor.ignoresSafeArea())
                 .navigationTitle(strings.help)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { AnswelDoneButton() }
+                .toolbar {
+                    AnswelHeaderTitle(title: strings.help)
+                    AnswelDoneButton()
+                }
                 .searchable(text: $model.query, prompt: strings.searchArticles)
                 .onChange(of: model.query) { _ in model.search() }
         }
@@ -31,17 +35,25 @@ public struct AnswelHelpCenter: View {
         } else {
             List(model.displayed) { article in
                 NavigationLink(destination: ArticleDetail(article: article)) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(article.title)
-                            .font(Answel.theme.headingFont)
-                            .foregroundColor(Answel.theme.textColor)
-                        answelMarkdown(article.content)
-                            .font(Answel.theme.captionFont)
+                    HStack(alignment: .top, spacing: AnswelTokens.spaceLG) {
+                        Image(systemName: "doc.text")
+                            .font(.system(size: 15))
                             .foregroundColor(Answel.theme.secondaryTextColor)
-                            .lineLimit(2)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: AnswelTokens.spaceXS) {
+                            Text(article.title)
+                                .font(Answel.theme.headingFont)
+                                .foregroundColor(Answel.theme.textColor)
+                            answelMarkdown(article.content)
+                                .font(Answel.theme.captionFont)
+                                .foregroundColor(Answel.theme.secondaryTextColor)
+                                .lineLimit(2)
+                        }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, AnswelTokens.spaceSM)
                 }
+                .listRowBackground(Answel.theme.backgroundColor)
+                .listRowSeparatorTint(AnswelTokens.border)
             }
             .listStyle(.plain)
             .overlay {
@@ -131,6 +143,7 @@ private struct ArticleDetail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
+        .background(Answel.theme.backgroundColor.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { AnswelDoneButton() }
     }

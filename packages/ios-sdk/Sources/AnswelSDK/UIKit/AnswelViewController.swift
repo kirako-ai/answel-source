@@ -17,6 +17,7 @@ open class AnswelHostingViewController<Content: View>: UIViewController {
     open override func viewDidLoad() {
         super.viewDidLoad()
         let hostingController = UIHostingController(rootView: content)
+        hostingController.overrideUserInterfaceStyle = Answel.interfaceStyle
         hostingController.view.backgroundColor = .clear
         addChild(hostingController)
         view.addSubview(hostingController.view)

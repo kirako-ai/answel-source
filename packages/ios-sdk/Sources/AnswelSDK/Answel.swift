@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// Main entry point of the answel iOS SDK.
 /// Initialize the SDK, identify users, track events and present the messenger.
@@ -265,9 +266,29 @@ public final class Answel {
             return theme
         }
         if let hex = shared.messengerSettings?.primaryColor, let color = Color(answelHex: hex) {
-            return AnswelTheme(primaryColor: color, userMessageColor: color)
+            let base = AnswelTheme(primaryColor: color)
+            return AnswelTheme(
+                primaryColor: color,
+                userMessageColor: base.brandFill,
+                userMessageTextColor: base.onBrandFill
+            )
         }
         return AnswelTheme()
+    }
+
+    /// The workspace logo, when it set one.
+    static var logoURL: URL? {
+        guard let logo = shared.messengerSettings?.logo, !logo.isEmpty else { return nil }
+        return URL(string: logo)
+    }
+
+    /// Light or dark as the workspace chose, else the device setting.
+    static var interfaceStyle: UIUserInterfaceStyle {
+        switch shared.messengerSettings?.themeMode {
+        case "light": return .light
+        case "dark": return .dark
+        default: return .unspecified
+        }
     }
 
     /// False when the workspace turned the messenger off for mobile apps.

@@ -12,7 +12,7 @@ public struct AnswelCarousel: View {
 
     public var body: some View {
         ZStack {
-            Color.black.opacity(0.5)
+            AnswelTokens.scrim
                 .ignoresSafeArea()
                 .onTapGesture {
                     dismissCarousel()
@@ -31,19 +31,27 @@ public struct AnswelCarousel: View {
                     }
                 )
             } else if viewModel.error != nil {
-                VStack(spacing: 16) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.system(size: 48))
-                        .foregroundColor(.white)
+                VStack(spacing: AnswelTokens.spaceLG) {
+                    AnswelIconTile(systemImage: "exclamationmark.triangle", color: AnswelTokens.statusError)
 
                     Text(Answel.strings.somethingWentWrong)
-                        .foregroundColor(.white)
+                        .font(Answel.theme.bodyFont)
+                        .foregroundColor(Answel.theme.textColor)
 
-                    Button(Answel.strings.close) {
+                    AnswelPillButton(title: Answel.strings.close) {
                         dismissCarousel()
                     }
-                    .foregroundColor(.white)
                 }
+                .padding(AnswelTokens.spaceXXL)
+                .background(
+                    RoundedRectangle(cornerRadius: AnswelTokens.radiusPanel)
+                        .fill(Answel.theme.backgroundColor)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: AnswelTokens.radiusPanel)
+                        .stroke(AnswelTokens.border, lineWidth: 1)
+                )
+                .padding(AnswelTokens.spaceXL)
             }
         }
         .task {
@@ -163,11 +171,14 @@ private struct CarouselContent: View {
             HStack {
                 Spacer()
                 Button(action: onDismiss) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 28))
-                        .foregroundColor(.white.opacity(0.8))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Answel.theme.secondaryTextColor)
+                        .frame(width: AnswelTokens.iconButtonSize, height: AnswelTokens.iconButtonSize)
+                        .background(Circle().fill(AnswelTokens.surface2))
                 }
-                .padding()
+                .accessibilityLabel(Answel.strings.close)
+                .padding(AnswelTokens.spaceLG)
             }
 
             // Content
@@ -180,25 +191,29 @@ private struct CarouselContent: View {
                     .tag(index)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            .tabViewStyle(.page(indexDisplayMode: .never))
 
             // Page indicator
             if carousel.screens.count > 1 {
-                HStack(spacing: 8) {
+                HStack(spacing: AnswelTokens.spaceSM) {
                     ForEach(0..<carousel.screens.count, id: \.self) { index in
-                        Circle()
-                            .fill(index == currentIndex ? Color.white : Color.white.opacity(0.5))
-                            .frame(width: 8, height: 8)
+                        Capsule()
+                            .fill(index == currentIndex ? Answel.theme.textColor : AnswelTokens.borderStrong)
+                            .frame(width: index == currentIndex ? 16 : 6, height: 6)
                     }
                 }
-                .padding(.bottom, 20)
+                .padding(.bottom, AnswelTokens.spaceXL)
             }
         }
         .background(
-            RoundedRectangle(cornerRadius: 20)
+            RoundedRectangle(cornerRadius: AnswelTokens.radiusPanel)
                 .fill(Answel.theme.backgroundColor)
         )
-        .padding(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: AnswelTokens.radiusPanel)
+                .stroke(AnswelTokens.border, lineWidth: 1)
+        )
+        .padding(AnswelTokens.spaceXL)
     }
 }
 
@@ -217,6 +232,7 @@ private struct CarouselScreenView: View {
                     ProgressView()
                 }
                 .frame(maxHeight: 200)
+                .clipShape(RoundedRectangle(cornerRadius: AnswelTokens.radiusCard))
             }
 
             if let title = screen.title {
@@ -237,19 +253,10 @@ private struct CarouselScreenView: View {
             Spacer()
 
             if let buttons = screen.buttons {
-                VStack(spacing: 12) {
+                VStack(spacing: AnswelTokens.spaceMD) {
                     ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
-                        Button(action: {
+                        AnswelPillButton(title: button.text) {
                             onButtonTap(button)
-                        }) {
-                            Text(button.text)
-                                .font(Answel.theme.bodyFont)
-                                .fontWeight(.medium)
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(Answel.theme.primaryColor)
-                                .clipShape(RoundedRectangle(cornerRadius: Answel.theme.buttonRadius))
                         }
                     }
                 }

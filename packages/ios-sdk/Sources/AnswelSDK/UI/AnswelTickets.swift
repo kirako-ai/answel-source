@@ -38,6 +38,7 @@ public struct AnswelTickets: View {
                 )
                 .hidden()
             }
+            .background(Answel.theme.backgroundColor.ignoresSafeArea())
             .navigationTitle(strings.tickets)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -47,6 +48,7 @@ public struct AnswelTickets: View {
                     }
                     .accessibilityLabel(strings.newTicket)
                 }
+                AnswelHeaderTitle(title: strings.tickets)
                 AnswelDoneButton()
             }
             .sheet(isPresented: $showingNewTicket) {
@@ -73,6 +75,8 @@ public struct AnswelTickets: View {
                 NavigationLink(destination: AnswelTicketDetail(ticketId: ticket.id)) {
                     TicketRow(ticket: ticket)
                 }
+                .listRowBackground(Answel.theme.backgroundColor)
+                .listRowSeparatorTint(AnswelTokens.border)
             }
             .listStyle(.plain)
             .refreshable { await model.load() }
@@ -107,19 +111,17 @@ private struct TicketRow: View {
 
     var body: some View {
         let strings = Answel.strings
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: AnswelTokens.spaceSM) {
             Text(strings.ticketSubject(ticket))
                 .font(Answel.theme.bodyFont)
                 .foregroundColor(Answel.theme.textColor)
                 .lineLimit(2)
-            HStack(spacing: 8) {
+            HStack(spacing: AnswelTokens.spaceMD) {
                 TicketStatusBadge(status: ticket.status)
-                Text(answelRelativeDate(ticket.updatedAt))
-                    .font(Answel.theme.captionFont)
-                    .foregroundColor(Answel.theme.secondaryTextColor)
+                AnswelLabel(text: answelRelativeDate(ticket.updatedAt))
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, AnswelTokens.spaceSM)
     }
 }
 
@@ -127,13 +129,11 @@ private struct TicketStatusBadge: View {
     let status: String
 
     var body: some View {
-        Text(Answel.strings.ticketStatus(status))
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .foregroundColor(status == "resolved" ? Answel.theme.secondaryTextColor : Answel.theme.primaryColor)
-            .background(Answel.theme.secondaryBackgroundColor)
-            .clipShape(Capsule())
+        AnswelBadge(
+            text: Answel.strings.ticketStatus(status),
+            color: answelTicketStatusColor(status),
+            showsDot: true
+        )
     }
 }
 
@@ -158,7 +158,7 @@ private struct NewTicketForm: View {
                 }
                 if failed {
                     Text(strings.somethingWentWrong)
-                        .foregroundColor(.red)
+                        .foregroundColor(AnswelTokens.statusError)
                 }
             }
             .navigationTitle(strings.newTicket)
@@ -221,16 +221,18 @@ public struct AnswelTicketDetail: View {
             if let ticket = model.ticket {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
+                        TicketStatusBadge(status: ticket.status)
                         Text(strings.ticketSubject(ticket))
                             .font(.title3.weight(.semibold))
                             .foregroundColor(Answel.theme.textColor)
-                        TicketStatusBadge(status: ticket.status)
                         if let description = ticket.description, !description.isEmpty {
                             answelMarkdown(description)
                                 .font(Answel.theme.bodyFont)
                                 .foregroundColor(Answel.theme.textColor)
                         }
-                        Divider()
+                        Rectangle()
+                            .fill(AnswelTokens.border)
+                            .frame(height: 1)
                         ForEach(model.comments) { comment in
                             CommentRow(comment: comment)
                         }
@@ -252,9 +254,13 @@ public struct AnswelTicketDetail: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background(Answel.theme.backgroundColor.ignoresSafeArea())
         .navigationTitle(strings.tickets)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { AnswelDoneButton() }
+        .toolbar {
+            AnswelHeaderTitle(title: strings.tickets)
+            AnswelDoneButton()
+        }
         .task { await model.run(ticketId) }
     }
 }
@@ -315,20 +321,20 @@ private struct CommentRow: View {
     let comment: TicketCommentData
 
     var body: some View {
+        let theme = Answel.theme
         let fromVisitor = comment.authorType == "visitor"
+        let shape = AnswelBubbleShape(radius: theme.messageBubbleRadius, tailOnTrailingSide: fromVisitor)
         HStack {
             if fromVisitor { Spacer(minLength: 40) }
-            VStack(alignment: fromVisitor ? .trailing : .leading, spacing: 4) {
+            VStack(alignment: fromVisitor ? .trailing : .leading, spacing: AnswelTokens.spaceXS) {
                 answelMarkdown(Answel.strings.ticketComment(comment))
-                    .font(Answel.theme.bodyFont)
-                    .foregroundColor(fromVisitor ? Answel.theme.userMessageTextColor : Answel.theme.agentMessageTextColor)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(fromVisitor ? Answel.theme.userMessageColor : Answel.theme.agentMessageColor)
-                    .clipShape(RoundedRectangle(cornerRadius: Answel.theme.messageBubbleRadius))
-                Text(answelRelativeDate(comment.createdAt))
-                    .font(Answel.theme.captionFont)
-                    .foregroundColor(Answel.theme.secondaryTextColor)
+                    .font(theme.bodyFont)
+                    .foregroundColor(fromVisitor ? theme.userMessageTextColor : theme.agentMessageTextColor)
+                    .padding(.horizontal, AnswelTokens.spaceLG)
+                    .padding(.vertical, AnswelTokens.spaceMD)
+                    .background(shape.fill(fromVisitor ? theme.userMessageColor : theme.agentMessageColor))
+                    .overlay(shape.stroke(fromVisitor ? Color.clear : AnswelTokens.border, lineWidth: 1))
+                AnswelLabel(text: answelRelativeDate(comment.createdAt))
             }
             if !fromVisitor { Spacer(minLength: 40) }
         }
