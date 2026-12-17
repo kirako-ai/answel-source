@@ -118,3 +118,31 @@ export const CheckIcon = (p: P) => (
     <path d="m5 12 5 5L20 7" />
   </svg>
 );
+export const SparkIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...stroke} {...base(p)}>
+    <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8" />
+  </svg>
+);
+export const ChecklistIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...stroke} {...base(p)}>
+    <path d="m4 7 2 2 4-4M13 7h7M4 17l2 2 4-4M13 17h7" />
+  </svg>
+);
+export const SmartphoneIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...stroke} {...base(p)}>
+    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+    <path d="M11 18h2" />
+  </svg>
+);
+export const DevicesIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...stroke} {...base(p)}>
+    <rect x="3" y="4" width="11" height="16" rx="2" />
+    <path d="M14 8h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5" />
+    <path d="M7.5 16.5h2" />
+  </svg>
+);
+export const ChevronDownIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" {...stroke} {...base(p)}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);

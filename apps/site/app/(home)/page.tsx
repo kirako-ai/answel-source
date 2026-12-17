@@ -455,7 +455,7 @@ export default function HomePage() {
 
           <div className="mt-8 flex justify-center">
             <Link href="/features" className="site-btn-secondary !min-h-11 gap-2">
-              Explore all 8 pillars interactively →
+              Explore all 13 features →
             </Link>
           </div>
         </div>
@@ -535,6 +535,7 @@ export default function HomePage() {
             </ol>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
               {liveWidget && <LiveWidgetButton />}
+              <TextLink href="/features/ai-agent">AI agent overview →</TextLink>
               <TextLink href="/docs/guides/ai-agent">AI agent docs →</TextLink>
               <TextLink href="/docs/guides/visitor-agent">Visitor agent docs →</TextLink>
               <TextLink href="/docs/guides/translation">Translation →</TextLink>
@@ -563,7 +564,10 @@ export default function HomePage() {
             icon={<InboxIcon />}
             title="Email and chat together, built for small teams."
             text="Forward your support address and reply from your verified domain in the same thread. Assign owners, write internal notes with @mentions, type / for saved replies, snooze and draft with Claude."
-            links={[{ href: "/docs/guides/email-channel", label: "Email channel" }]}
+            links={[
+              { href: "/features/shared-inbox", label: "Shared inbox" },
+              { href: "/docs/guides/email-channel", label: "Email channel docs" },
+            ]}
             media={
               <div className="px-6 pb-6 md:px-7 md:pb-7">
                 <InboxShowcaseDemo />
@@ -575,7 +579,7 @@ export default function HomePage() {
             icon={<BookIcon />}
             title="Docs on your own domain."
             text="Articles and collections, translations, search engine indexing and view stats, on a domain like help.yourdomain.com. Every published article feeds the AI agent."
-            links={[{ href: "/features", label: "All features" }]}
+            links={[{ href: "/features/help-center", label: "Help center" }]}
             media={<HelpCenterMiniPreview />}
           />
           <FeatureCard
@@ -583,7 +587,10 @@ export default function HomePage() {
             icon={<ChatIcon />}
             title="One script tag. Your colors."
             text="Renders in a shadow DOM, connects only when needed, speaks four languages, verifies signed-in users with HMAC-SHA256 and enforces your allowed origins."
-            links={[{ href: "/docs/quickstart", label: "Quickstart" }]}
+            links={[
+              { href: "/features/chat-widget", label: "Chat widget" },
+              { href: "/docs/quickstart", label: "Quickstart" },
+            ]}
             media={
               <div className="px-6 pb-6 md:px-7 md:pb-7">
                 <WidgetColors />
@@ -595,6 +602,7 @@ export default function HomePage() {
             icon={<TicketIcon />}
             title="Capture the right fields up front."
             text="Custom forms for bug reports, billing or domain setup. Turn any chat into a ticket and track it in list or Kanban board view."
+            links={[{ href: "/features/tickets", label: "Tickets" }]}
             media={<TicketsKanbanMiniPreview />}
           />
           <FeatureCard
@@ -603,9 +611,8 @@ export default function HomePage() {
             title="Tours, tooltips and checklists."
             text="Point at real elements of your app with a visual picker on your live pages, explain features in place and complete checklist tasks on events. No redeploy."
             links={[
-              { href: "/docs/guides/product-tours", label: "Tours" },
-              { href: "/docs/guides/tooltips", label: "Tooltips" },
-              { href: "/docs/guides/checklists", label: "Checklists" },
+              { href: "/features/product-tours", label: "Product tours" },
+              { href: "/features/checklists", label: "Checklists" },
             ]}
             media={
               <div className="px-6 pb-6 md:px-7 md:pb-7">
@@ -618,7 +625,10 @@ export default function HomePage() {
             icon={<GaugeIcon />}
             title="Ask at the right moment."
             text="NPS, ratings and text questions triggered by page visits or events. Read scores next to each user, export CSV or stream them by webhook."
-            links={[{ href: "/docs/guides/surveys", label: "Surveys" }]}
+            links={[
+              { href: "/features/surveys", label: "Surveys" },
+              { href: "/docs/guides/surveys", label: "Surveys docs" },
+            ]}
             media={
               <div className="px-6 pb-6 md:px-7 md:pb-7">
                 <NpsDemo />
@@ -630,7 +640,10 @@ export default function HomePage() {
             icon={<SendIcon />}
             title="Campaigns and email series."
             text="Segmented email campaigns, mobile push, in-app banners and carousels, and multi-step series with waits, rules and goals, sent from your own verified domain."
-            links={[{ href: "/docs/guides/campaigns", label: "Campaigns & series" }]}
+            links={[
+              { href: "/features/outbound", label: "Outbound & campaigns" },
+              { href: "/docs/guides/campaigns", label: "Campaigns docs" },
+            ]}
             media={
               <div className="flex flex-col gap-5 px-6 pb-6 md:px-7 md:pb-7">
                 <SeriesDiagram />
@@ -742,8 +755,8 @@ export default function HomePage() {
               }
               intro="Connect Claude, ChatGPT, Cursor and any remote MCP client, or call our OpenAPI 3.1 REST API & Standard Webhooks."
             />
-            <Link href="/features#developers" className="site-btn-secondary !min-h-10 !text-sm">
-              12 framework guides &amp; API →
+            <Link href="/features/api-mcp" className="site-btn-secondary !min-h-10 !text-sm">
+              API, Webhooks &amp; MCP →
             </Link>
           </div>
           <McpShowcase compact />

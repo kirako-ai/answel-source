@@ -10,13 +10,15 @@ const columns = [
     title: "Product",
     items: [
       { href: "/features", label: "Features" },
+      { href: "/features/ai-agent", label: "AI Agent" },
+      { href: "/features/shared-inbox", label: "Shared Inbox" },
+      { href: "/features/mobile-sdks", label: "Mobile SDKs" },
+      { href: "/features/api-mcp", label: "API & MCP" },
+      { href: "/features/open-source", label: "Open Source" },
       { href: "/pricing", label: "Pricing" },
       // Listed while the founder offer is open at build time (#406)
       ...(isFounderOfferOpen() ? [{ href: "/founder", label: "Founder price" }] : []),
       { href: "/compare", label: "Compare" },
-      { href: "/docs/mcp", label: "MCP Server" },
-      { href: "/docs/api", label: "REST API" },
-      { href: "/docs/sdks/ios", label: "Mobile SDKs" },
     ],
   },
   {

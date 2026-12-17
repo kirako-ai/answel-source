@@ -1,10 +1,10 @@
 import { SiteLink as Link } from "@/components/site/site-link";
 import { links } from "@/lib/shared";
 import { Logo } from "./logo";
+import { HeaderFeaturesMenu } from "./header-features-menu";
 import { HeaderMenu } from "./header-menu";
 
 const nav = [
-  { href: "/features", label: "Product" },
   { href: "/pricing", label: "Pricing" },
   { href: "/compare", label: "Compare" },
   { href: "/docs", label: "Docs" },
@@ -20,6 +20,9 @@ export function SiteHeader() {
           <Logo className="h-[21px]" />
         </Link>
         <ul className="hidden items-center gap-x-7 text-sm md:flex">
+          <li>
+            <HeaderFeaturesMenu />
+          </li>
           {nav.map((item) => (
             <li key={item.href}>
               <Link href={item.href} className="site-link inline-flex min-h-11 items-center">
