@@ -249,7 +249,7 @@ export function PricingPlans() {
             <p className="text-sm leading-relaxed text-a-muted">
               Start your {pricing.trialDays}-day free trial with no card. Subscribe on or before{" "}
               {pricing.founder.endsAtLabel} to lock {fmt(pricing.founder[period])}/{per} instead of{" "}
-              {fmt(pricing.plan[period])}/{per} — {fmt(0)} is charged until your trial ends, and
+              {fmt(pricing.plan[period])}/{per}. {fmt(0)} is charged until your trial ends, and
               you keep the Founder rate for as long as your subscription stays active. Applies to
               the plan, not to add-ons.{" "}
               <Link href="/founder" className="site-link text-a-accent underline underline-offset-2">

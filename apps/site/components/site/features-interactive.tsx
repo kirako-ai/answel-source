@@ -68,7 +68,7 @@ const snippets = [
 ];
 
 const claudeDraft =
-  "Hi Maya! Yes — 3 seats are already included in your plan, so inviting your co-founder is free. You can also download your Q4 VAT invoice directly from Settings > Billing.";
+  "Hi Maya! Yes, 3 seats are already included in your plan, so inviting your co-founder is free. You can also download your Q4 VAT invoice directly from Settings > Billing.";
 
 const conversations = [
   { name: "Maya Chen", preview: "Can I invite my co-founder & get a VAT invoice?", time: "2m", active: true },
@@ -127,7 +127,7 @@ function InboxView() {
             Hi Maya! Checking your billing details right now.
           </div>
           <div className="rounded-xl border border-dashed border-amber-200/25 bg-amber-200/[0.05] px-3 py-2 text-[12px] text-white/75">
-            <span className="font-mono text-[10px] text-amber-200">INTERNAL NOTE · @SAM</span> — VAT
+            <span className="font-mono text-[10px] text-amber-200">INTERNAL NOTE · @SAM</span>. VAT
             number is already saved on her workspace.
           </div>
         </div>
@@ -333,7 +333,7 @@ const aiCases: AiCase[] = [
   {
     question: "I need a custom Enterprise contract & DPA",
     answer:
-      "That is best handled by a person, so I am handing this over to the team. Your message and account details are already attached — someone will reply right here and send a copy by email.",
+      "That is best handled by a person, so I am handing this over to the team. Your message and account details are already attached. Someone will reply right here and send a copy by email.",
     sources: [{ title: "Legal & DPA", match: 44 }],
     confidence: 34,
     ms: 390,

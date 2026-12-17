@@ -392,7 +392,7 @@ export default function HomePage() {
               {
                 n: "02",
                 title: "AI that answers repetitive questions",
-                text: "Reads your Help Center and answers users 24/7 with direct links to the right guide — and hands over to you the second a human is needed.",
+                text: "Reads your Help Center and answers users 24/7 with direct links to the right guide, and hands over to you the second a human is needed.",
               },
               {
                 n: "03",
@@ -816,7 +816,7 @@ export default function HomePage() {
               <p className="text-[14.5px] leading-relaxed text-a-muted">
                 Start your {pricing.trialDays}-day free trial with no card. Subscribe on or before{" "}
                 {pricing.founder.endsAtLabel} to lock {usd(pricing.founder.month)}/mo (
-                {usd(pricing.founder.year)}/year) — $0 is charged until your trial ends, and you
+                {usd(pricing.founder.year)}/year). $0 is charged until your trial ends, and you
                 keep it as long as your subscription stays active.{" "}
                 <Link href="/founder" className="site-link text-a-accent underline underline-offset-2">
                   See the founder offer

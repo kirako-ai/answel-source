@@ -35,7 +35,7 @@ const faq = [
   },
   {
     q: "How long does the Founder price last?",
-    a: `Start your ${pricing.trialDays}-day free trial with no card. Subscribe on or before ${pricing.founder.endsAtLabel} to lock $${pricing.founder.month}/month (${pricing.founder.month} € in Europe) — nothing is charged until your free trial ends (as long as more than 48 hours remain), and you can cancel in one click. You keep that price for as long as your subscription stays active. The Founder price covers the plan, not add-ons such as extra seats or packs.`,
+    a: `Start your ${pricing.trialDays}-day free trial with no card. Subscribe on or before ${pricing.founder.endsAtLabel} to lock $${pricing.founder.month}/month (${pricing.founder.month} € in Europe). Nothing is charged until your free trial ends (as long as more than 48 hours remain), and you can cancel in one click. You keep that price for as long as your subscription stays active. The Founder price covers the plan, not add-ons such as extra seats or packs.`,
   },
   {
     q: "Can I cancel?",
