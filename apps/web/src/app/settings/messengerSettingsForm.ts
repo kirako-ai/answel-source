@@ -11,7 +11,6 @@ export const SUPPORTED_LANGUAGES = [
 
 export interface MessengerSettingsFormState {
   primaryColor: string;
-  backgroundColor: string;
   logoPreview: string | null;
   themeMode: PublicMessengerSettings["themeMode"];
   launcherPosition: PublicMessengerSettings["launcherPosition"];
@@ -35,7 +34,6 @@ export function createMessengerSettingsFormState(
 
   return {
     primaryColor: settings?.primaryColor ?? defaults.primaryColor,
-    backgroundColor: settings?.backgroundColor ?? defaults.backgroundColor,
     logoPreview: settings?.logo ?? null,
     themeMode: settings?.themeMode ?? defaults.themeMode,
     launcherPosition: settings?.launcherPosition ?? defaults.launcherPosition,
@@ -121,9 +119,6 @@ export function toMessengerPreviewSettings(
   const launcherIconUrl = state.launcherIconUrl.trim();
   return {
     ...(HEX_COLOR_PATTERN.test(state.primaryColor) ? { primaryColor: state.primaryColor } : {}),
-    ...(HEX_COLOR_PATTERN.test(state.backgroundColor)
-      ? { backgroundColor: state.backgroundColor }
-      : {}),
     themeMode: state.themeMode,
     launcherPosition: state.launcherPosition,
     launcherSideSpacing: clampSpacing(state.launcherSideSpacing),
@@ -153,7 +148,6 @@ export function buildMessengerSettingsMutationInput(
   return {
     workspaceId,
     primaryColor: state.primaryColor,
-    backgroundColor: state.backgroundColor,
     themeMode: state.themeMode,
     launcherPosition: state.launcherPosition,
     launcherSideSpacing: state.launcherSideSpacing,

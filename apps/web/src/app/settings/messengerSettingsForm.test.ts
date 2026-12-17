@@ -82,12 +82,22 @@ describe("launcher icon URL (#517)", () => {
   });
 });
 
+describe("background color (#510)", () => {
+  it("no longer reads nor saves the background color the widget stopped using", () => {
+    const state = createMessengerSettingsFormState({ backgroundColor: "#112233" });
+    expect(state).not.toHaveProperty("backgroundColor");
+
+    const input = buildMessengerSettingsMutationInput("workspace_1" as Id<"workspaces">, state);
+    expect(input).not.toHaveProperty("backgroundColor");
+    expect(toMessengerPreviewSettings(state)).not.toHaveProperty("backgroundColor");
+  });
+});
+
 describe("toMessengerPreviewSettings (#517)", () => {
   it("passes the edited settings to the widget preview", () => {
     const settings = toMessengerPreviewSettings({
       ...createMessengerSettingsFormState(),
       primaryColor: "#ff5500",
-      backgroundColor: "#112233",
       themeMode: "dark",
       launcherPosition: "left",
       launcherSideSpacing: 32,
@@ -99,7 +109,6 @@ describe("toMessengerPreviewSettings (#517)", () => {
 
     expect(settings).toMatchObject({
       primaryColor: "#ff5500",
-      backgroundColor: "#112233",
       themeMode: "dark",
       launcherPosition: "left",
       launcherSideSpacing: 32,

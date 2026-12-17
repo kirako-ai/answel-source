@@ -21,7 +21,6 @@ type MessengerSettingsRecord = (Partial<PublicMessengerSettings> & {
 type UpsertMessengerSettingsArgs = {
   workspaceId: Id<"workspaces">;
   primaryColor: string;
-  backgroundColor: string;
   themeMode: MessengerSettingsFormState["themeMode"];
   launcherPosition: MessengerSettingsFormState["launcherPosition"];
   launcherSideSpacing: number;

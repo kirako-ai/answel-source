@@ -3,8 +3,11 @@ import {
   createDefaultClickActionFormState,
   createDefaultPostButtonFormState,
   getClickActionSummary,
+  getOutboundChatSenderName,
   getPostPreviewButtons,
+  getSenderInitials,
 } from "./editorState";
+import type { Id } from "@answel/convex/dataModel";
 
 describe("editorState", () => {
   it("returns isolated default click action state objects", () => {
@@ -55,5 +58,21 @@ describe("editorState", () => {
         type: "dismiss",
       })
     ).toBe("Dismiss");
+  });
+
+  it("signs the chat preview with the selected sender's name, as the widget does (#510)", () => {
+    const members = [
+      { userId: "user_1" as Id<"users">, name: " Sarah Jane Martin " },
+      { userId: "user_2" as Id<"users">, name: null },
+    ];
+
+    expect(getOutboundChatSenderName(members, "user_1" as Id<"users">)).toBe("Sarah Jane Martin");
+    expect(getOutboundChatSenderName(members, "user_2" as Id<"users">)).toBeUndefined();
+    expect(getOutboundChatSenderName(members, undefined)).toBeUndefined();
+    expect(getOutboundChatSenderName(undefined, "user_1" as Id<"users">)).toBeUndefined();
+
+    expect(getSenderInitials("Sarah Jane Martin")).toBe("SM");
+    expect(getSenderInitials("élodie")).toBe("É");
+    expect(getSenderInitials(undefined)).toBe("");
   });
 });

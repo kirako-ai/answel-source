@@ -121,6 +121,7 @@ function MessageBuilderContent() {
               content={content}
               postButtonForm={postButtonForm}
               clickActionSummary={clickActionSummary}
+              members={members}
             />
           )}
 

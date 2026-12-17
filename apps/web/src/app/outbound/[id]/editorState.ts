@@ -223,3 +223,30 @@ export function toPostButtons(formState: PostButtonFormState): MessageButton[] |
 
   return buttons.length > 0 ? buttons : undefined;
 }
+
+export interface OutboundSenderOption {
+  userId: Id<"users">;
+  name?: string | null;
+}
+
+/**
+ * Name the widget shows for a chat message's sender: the selected member's name, never their
+ * email (the widget leaves it out too). Undefined for the default bot sender or a nameless member.
+ */
+export function getOutboundChatSenderName(
+  members: readonly OutboundSenderOption[] | undefined,
+  senderId: Id<"users"> | undefined
+): string | undefined {
+  if (!senderId) return undefined;
+  const name = members?.find((member) => member.userId === senderId)?.name?.trim();
+  return name || undefined;
+}
+
+/** Up to two initials, from the first and last words of a name, as the widget's avatar. */
+export function getSenderInitials(name: string | undefined): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  const first = Array.from(words[0])[0] ?? "";
+  const last = words.length > 1 ? (Array.from(words[words.length - 1])[0] ?? "") : "";
+  return (first + last).toUpperCase();
+}

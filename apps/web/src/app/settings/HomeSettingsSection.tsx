@@ -13,7 +13,7 @@ import {
   type HomeTabId,
   type HomeVisibility,
 } from "@answel/types";
-import { Home, Plus, X, GripVertical, Search, MessageSquare, FileText, Bell } from "lucide-react";
+import { Home, Plus, X, GripVertical, Search, MessageSquare, FileText } from "lucide-react";
 import type { Id } from "@answel/convex/dataModel";
 import { ErrorFeedbackBanner } from "@/components/ErrorFeedbackBanner";
 import { useHomeSettingsSectionConvex } from "./hooks/useSettingsSectionsConvex";
@@ -45,13 +45,18 @@ const CARD_TYPES = [
     icon: FileText,
     description: "Curated help content",
   },
-  { type: "announcements", label: "Announcements", icon: Bell, description: "News and updates" },
 ] as const satisfies ReadonlyArray<{
   type: HomeCardType;
   label: string;
   icon: typeof Home;
   description: string;
 }>;
+
+// Cards the widget no longer renders (the Announcements card, #510) stay valid in stored
+// configs but are hidden here. Saving drops them.
+function isOfferedCard(card: HomeCard): boolean {
+  return CARD_TYPES.some((cardType) => cardType.type === card.type);
+}
 
 const TAB_TYPES = [
   {
@@ -120,7 +125,7 @@ export function HomeSettingsSection({
   useEffect(() => {
     if (homeConfig) {
       setEnabled(homeConfig.enabled);
-      setCards(homeConfig.cards);
+      setCards(homeConfig.cards.filter(isOfferedCard));
       setDefaultSpace(homeConfig.defaultSpace);
       setTabs(normalizeHomeTabs(homeConfig.tabs));
     }

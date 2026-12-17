@@ -114,26 +114,6 @@ export function MessengerSettingsFormFields({
               />
             </div>
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground" htmlFor="messenger-header-color">
-              Header Color
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="messenger-header-color"
-                type="color"
-                value={formState.backgroundColor}
-                onChange={(event) => updateField("backgroundColor", event.target.value)}
-                className="h-10 w-10 cursor-pointer rounded-lg border border-border bg-surface p-0.5"
-              />
-              <Input
-                value={formState.backgroundColor}
-                onChange={(event) => updateField("backgroundColor", event.target.value)}
-                placeholder="#0a0a0a"
-                className="flex-1 font-mono text-sm"
-              />
-            </div>
-          </div>
         </div>
       </SettingGroup>
 

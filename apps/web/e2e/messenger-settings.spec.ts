@@ -53,7 +53,7 @@ test.describe("Web Admin - Messenger Settings", () => {
   test("should display color picker inputs", async ({ page }) => {
     await openSettingsReady(page);
 
-    // Primary Color and Header Color input[type='color'] elements exist
+    // Primary Color input[type='color'] element exists
     const colorInputs = page.locator("#messenger-customization input[type='color']");
     await expect(colorInputs.first()).toBeVisible({ timeout: 5000 });
   });
