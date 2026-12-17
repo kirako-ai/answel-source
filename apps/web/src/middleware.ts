@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   HELP_CENTER_BASE_PATH_HEADER,
+  HELP_CENTER_IDENTIFIER_HEADER,
+  HELP_CENTER_LANGUAGE_HEADER,
   HELP_CENTER_ORIGIN_HEADER,
   buildCustomDomainRedirectUrl,
+  extractHelpCenterPathLanguage,
   getConfiguredHelpCenterUrl,
   isCustomDomainCandidate,
   resolveHelpCenterWorkspace,
@@ -41,6 +44,15 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   );
 
   if (resolution.kind === "app") {
+    if (
+      request.headers.has(HELP_CENTER_IDENTIFIER_HEADER) ||
+      request.headers.has(HELP_CENTER_LANGUAGE_HEADER)
+    ) {
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.delete(HELP_CENTER_IDENTIFIER_HEADER);
+      requestHeaders.delete(HELP_CENTER_LANGUAGE_HEADER);
+      return NextResponse.next({ request: { headers: requestHeaders } });
+    }
     return NextResponse.next();
   }
   if (resolution.kind === "not-found") {
@@ -68,6 +80,17 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     requestHeaders.set(HELP_CENTER_ORIGIN_HEADER, resolution.origin);
   } else {
     requestHeaders.delete(HELP_CENTER_ORIGIN_HEADER);
+  }
+  if (resolution.identifier) {
+    requestHeaders.set(HELP_CENTER_IDENTIFIER_HEADER, resolution.identifier);
+  } else {
+    requestHeaders.delete(HELP_CENTER_IDENTIFIER_HEADER);
+  }
+  const pathLanguage = extractHelpCenterPathLanguage(resolution.internalPath);
+  if (pathLanguage) {
+    requestHeaders.set(HELP_CENTER_LANGUAGE_HEADER, pathLanguage);
+  } else {
+    requestHeaders.delete(HELP_CENTER_LANGUAGE_HEADER);
   }
 
   if (resolution.internalPath === request.nextUrl.pathname) {

@@ -8,14 +8,25 @@ import { ArticleList, HelpCenterShell } from "./HelpCenterViews";
 
 /** The public help center links to the source code, like the app and the widget (#222). */
 describe("HelpCenterShell", () => {
-  it("shows a source code link in the page language", () => {
+  it("shows a source code link in the page language and syncs document lang", () => {
+    document.documentElement.lang = "en";
     render(
-      <HelpCenterShell name="Acme" links={helpCenterLinks("/hc/acme")} language="fr">
+      <HelpCenterShell
+        name="Acme"
+        links={helpCenterLinks("/hc/acme/fr")}
+        language="fr"
+        languageOptions={[
+          { language: "en", href: "/hc/acme" },
+          { language: "fr", href: "/hc/acme/fr" },
+        ]}
+      >
         <p>Contenu</p>
       </HelpCenterShell>
     );
     const link = screen.getByRole("link", { name: "Code source" });
     expect(link.getAttribute("href")).toContain(SOURCE_REPOSITORY_URL);
+    expect(document.documentElement.lang).toBe("fr");
+    expect(screen.getByRole("link", { name: "English" })).toHaveAttribute("hreflang", "en");
   });
 });
 

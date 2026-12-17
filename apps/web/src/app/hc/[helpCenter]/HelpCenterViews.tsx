@@ -11,6 +11,7 @@ import {
 import type { HelpCenterLinks } from "@/lib/helpCenter/routing";
 import { describeArticle } from "@/lib/helpCenter/seo";
 import { sourceCodeUrl } from "@/lib/sourceLink";
+import { HtmlLangSync } from "./_pages/HtmlLangSync";
 
 /** Server-rendered building blocks of the public help center pages (#188, #189). */
 
@@ -75,6 +76,7 @@ export function HelpCenterShell({
   const messages = getHelpCenterMessages(language);
   return (
     <div lang={language} className="min-h-screen bg-gradient-to-b from-primary/5 to-background">
+      <HtmlLangSync language={language} />
       <header className="bg-primary text-primary-foreground py-12">
         <div className="container mx-auto px-4 text-center">
           <LanguageSwitcher

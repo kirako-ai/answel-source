@@ -19,11 +19,15 @@
  * Kept free of Next.js imports so the middleware, server components and tests share it.
  */
 
+import { HELP_CENTER_LANGUAGES, type HelpCenterLanguage } from "./messages";
+
 export const HELP_CENTER_INTERNAL_PREFIX = "/hc";
 
 /** Request headers set by the middleware for the help center pages. */
 export const HELP_CENTER_BASE_PATH_HEADER = "x-answel-help-base-path";
 export const HELP_CENTER_ORIGIN_HEADER = "x-answel-help-origin";
+export const HELP_CENTER_IDENTIFIER_HEADER = "x-answel-help-identifier";
+export const HELP_CENTER_LANGUAGE_HEADER = "x-answel-help-language";
 
 /** Placeholder of the help center identifier in a base path template. */
 export const HELP_CENTER_IDENTIFIER_PLACEHOLDER = "{helpCenter}";
@@ -219,6 +223,26 @@ export function buildPublicHelpCenterUrl(
     return `${helpCenterUrl.origin}/${identifier}${suffix}`;
   }
   return `${HELP_CENTER_INTERNAL_PREFIX}/${identifier}${suffix}`;
+}
+
+/**
+ * Language segment of an internal help center path (`/hc/<identifier>/<lang>/...`), or null when
+ * the URL uses the default language (no language prefix).
+ */
+export function extractHelpCenterPathLanguage(internalPath: string): HelpCenterLanguage | null {
+  const segments = internalPath.split("/").filter(Boolean);
+  if (segments[0] !== HELP_CENTER_INTERNAL_PREFIX.slice(1) || segments.length < 3) {
+    return null;
+  }
+  let candidate = segments[2];
+  try {
+    candidate = decodeURIComponent(candidate);
+  } catch {
+    return null;
+  }
+  return (HELP_CENTER_LANGUAGES as readonly string[]).includes(candidate)
+    ? (candidate as HelpCenterLanguage)
+    : null;
 }
 
 /**

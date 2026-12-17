@@ -4,6 +4,7 @@ import "@answel/ui/globals.css";
 import { Toaster } from "@answel/ui";
 import { ConvexClientProvider } from "@/components/convex-provider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { getRequestDocumentLanguage } from "@/lib/helpCenter/htmlLanguage";
 import { buildConsentBootstrapScript } from "@answel/web-shared/analytics";
 import {
   APP_ANALYTICS_EXCLUDED_HOSTS,
@@ -28,12 +29,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const htmlLang = await getRequestDocumentLanguage();
   return (
     // data-theme is set before the first paint by THEME_INIT_SCRIPT (dark unless the user picked
     // light), hence suppressHydrationWarning on this element only.
     <html
-      lang="en"
+      lang={htmlLang}
       data-theme="dark"
       className={`${geistSans.variable} ${geistMono.variable}`}
       suppressHydrationWarning
