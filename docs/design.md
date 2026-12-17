@@ -15,7 +15,7 @@ Même famille que Resend, Browser Use et AgentMail : fond noir, une seule famill
 - Geist pour tout, Geist Mono pour le code, les étiquettes et les badges.
 - Etiquettes en capitales mono, schémas en pointillés, captures du produit plutôt qu'illustrations.
 - Titres courts et littéraux ("Customer messaging for developers.").
-- Le widget n'est pas à la marque answel : il reste neutre et prend les couleurs du client.
+- Le widget ne porte pas la marque answel (ni logo ni cyan) et prend les couleurs du client, mais suit la grammaire answel : neutres, rayons, bordures fines, mono, sans dégradé ni emoji (décision du 2026-12-17, maquette `docs/design/widget-maquette-v1.html`).
 
 ## Logo
 
