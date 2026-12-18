@@ -108,7 +108,7 @@ export default function ArticleEditorPage() {
     try {
       await updateArticle({
         id: articleId,
-        title,
+        title: title.trim(),
         content,
         collectionId: selectedCollectionId,
         visibility,
@@ -261,7 +261,7 @@ export default function ArticleEditorPage() {
             </Link>
             <div className="flex min-w-0 items-center gap-2">
               <span className="truncate text-base font-medium tracking-[-0.01em]">
-                {title || "Untitled article"}
+                {title.trim() || "Untitled article"}
               </span>
               <Badge
                 variant="status"

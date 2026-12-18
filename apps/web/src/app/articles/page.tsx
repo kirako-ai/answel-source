@@ -98,7 +98,7 @@ function ArticlesContent() {
       }
       const articleId = await createArticle({
         workspaceId: activeWorkspace._id,
-        title: title?.trim() || "Untitled Article",
+        title: title?.trim() ?? "",
         content: "",
         visibility,
       });

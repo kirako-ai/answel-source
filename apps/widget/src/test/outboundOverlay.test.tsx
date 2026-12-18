@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMutation, useQuery } from "convex/react";
 import type { Id } from "@answel/convex/dataModel";
-import { OutboundOverlay } from "../OutboundOverlay";
-import { WidgetLanguageProvider } from "../i18n";
+import { OutboundOverlay, localizeButtonText } from "../OutboundOverlay";
+import { WidgetLanguageProvider, createTranslator } from "../i18n";
 
 vi.mock("convex/react", () => ({
   useQuery: vi.fn(),
@@ -232,12 +232,49 @@ describe("OutboundOverlay", () => {
     );
   });
 
-  it("shows the default button labels in the visitor's language (#481)", async () => {
+  it("shows the default button labels in the visitor's language without overwriting custom labels (#481)", async () => {
+    expect(localizeButtonText("Learn More", createTranslator("fr"))).toBe("En savoir plus");
+    expect(localizeButtonText("  learn more  ", createTranslator("es"))).toBe("Más información");
+    expect(localizeButtonText("Learn More", createTranslator("de"))).toBe("Mehr erfahren");
+    expect(localizeButtonText("Dismiss", createTranslator("fr"))).toBe("Fermer");
+    expect(localizeButtonText("Dismiss", createTranslator("es"))).toBe("Cerrar");
+    expect(localizeButtonText("Dismiss", createTranslator("de"))).toBe("Schließen");
+    expect(localizeButtonText("Learn More", createTranslator("en"))).toBe("Learn more");
+    expect(localizeButtonText("Book a demo", createTranslator("fr"))).toBe("Book a demo");
+    expect(localizeButtonText("Pas maintenant", createTranslator("de"))).toBe("Pas maintenant");
+
     setupEligibleMessages([
       postMessage([
         { text: "Learn More", action: "open_new_conversation" },
         { text: "Dismiss", action: "dismiss" },
       ]),
+      {
+        _id: "banner_i18n" as Id<"outboundMessages">,
+        type: "banner",
+        name: "banner-i18n",
+        content: {
+          text: "Banner announcement",
+          style: "floating",
+          buttons: [
+            { text: "Learn More", action: "url", url: "https://example.com" },
+            { text: "Voir la démo", action: "open_new_conversation" },
+          ],
+        },
+        triggers: { type: "immediate" },
+      },
+      {
+        _id: "chat_i18n" as Id<"outboundMessages">,
+        type: "chat",
+        name: "chat-i18n",
+        content: {
+          text: "Chat announcement",
+          buttons: [
+            { text: "Custom CTA", action: "open_new_conversation" },
+            { text: "Dismiss", action: "dismiss" },
+          ],
+        },
+        triggers: { type: "immediate" },
+      },
     ]);
     render(
       <WidgetLanguageProvider language="fr">
@@ -251,9 +288,14 @@ describe("OutboundOverlay", () => {
       </WidgetLanguageProvider>
     );
 
-    expect(await screen.findByText("En savoir plus")).toBeVisible();
-    expect(screen.getByText("Fermer")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getAllByText("En savoir plus")).toHaveLength(2);
+      expect(screen.getAllByText("Fermer")).toHaveLength(2);
+    });
+    expect(screen.getByText("Voir la démo")).toBeVisible();
+    expect(screen.getByText("Custom CTA")).toBeVisible();
     expect(screen.queryByText("Learn More")).not.toBeInTheDocument();
+    expect(screen.queryByText("Dismiss")).not.toBeInTheDocument();
   });
 
   it("defers blocking post until the scheduler allows it", async () => {

@@ -182,7 +182,7 @@ export function ArticlesListSection({
                         href={`/articles/${article._id}`}
                         className="font-medium text-primary hover:underline"
                       >
-                        {article.title}
+                        {article.title.trim() || "Untitled article"}
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-gray-500">
@@ -246,7 +246,12 @@ export function ArticlesListSection({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => onDeleteRequest(article._id, article.title)}
+                          onClick={() =>
+                            onDeleteRequest(
+                              article._id,
+                              article.title.trim() || "Untitled article"
+                            )
+                          }
                           className="text-red-600 hover:text-red-700"
                         >
                           <Trash2 className="h-4 w-4" />

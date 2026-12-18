@@ -1121,7 +1121,7 @@ export async function createArticleRecord(
   input: ArticleInput
 ): Promise<Id<"articles">> {
   const now = Date.now();
-  const baseSlug = generateSlug(input.title);
+  const baseSlug = generateSlug(input.title) || "untitled-article";
   const slug = await ensureUniqueSlug(ctx.db, "articles", workspaceId, baseSlug);
 
   // Next order among this workspace's articles in the same collection.
@@ -1178,7 +1178,7 @@ export async function updateArticleRecord(
 
   if (input.title !== undefined && input.title !== article.title) {
     updates.title = input.title;
-    const baseSlug = generateSlug(input.title);
+    const baseSlug = generateSlug(input.title) || "untitled-article";
     updates.slug = await ensureUniqueSlug(
       ctx.db,
       "articles",

@@ -274,4 +274,62 @@ describe("Ticket texts in the visitor's language (#223)", () => {
     expect(screen.getByText("Ticket issu de la conversation")).toBeInTheDocument();
     expect(screen.queryByText("Ticket from conversation")).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["en", "Back"],
+    ["fr", "Retour"],
+    ["es", "Volver"],
+    ["de", "Zurück"],
+  ] as const)(
+    "exposes a translated aria-label (%s -> %s) on the ticket detail back button (#481)",
+    (language, expectedLabel) => {
+      const onBack = vi.fn();
+
+      const { rerender } = render(
+        <WidgetLanguageProvider language={language}>
+          <TicketDetail
+            ticket={{
+              subject: "Billing question",
+              status: "submitted",
+            }}
+            onBack={onBack}
+            onClose={vi.fn()}
+            onAddComment={vi.fn().mockResolvedValue(undefined)}
+            onUploadAttachments={vi.fn()}
+            onRemoveAttachment={vi.fn()}
+            pendingAttachments={[]}
+            isUploadingAttachments={false}
+            errorFeedback={null}
+          />
+        </WidgetLanguageProvider>
+      );
+
+      const backButton = screen.getByRole("button", { name: expectedLabel });
+      expect(backButton).toHaveAttribute("aria-label", expectedLabel);
+      fireEvent.click(backButton);
+      expect(onBack).toHaveBeenCalledTimes(1);
+
+      // The translated aria-label is also present while the ticket is still loading.
+      rerender(
+        <WidgetLanguageProvider language={language}>
+          <TicketDetail
+            ticket={undefined}
+            onBack={onBack}
+            onClose={vi.fn()}
+            onAddComment={vi.fn().mockResolvedValue(undefined)}
+            onUploadAttachments={vi.fn()}
+            onRemoveAttachment={vi.fn()}
+            pendingAttachments={[]}
+            isUploadingAttachments={false}
+            errorFeedback={null}
+          />
+        </WidgetLanguageProvider>
+      );
+
+      expect(screen.getByRole("button", { name: expectedLabel })).toHaveAttribute(
+        "aria-label",
+        expectedLabel
+      );
+    }
+  );
 });

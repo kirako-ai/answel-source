@@ -139,15 +139,17 @@ type TranslationFixture = {
 };
 
 function renderArticleEditor(options?: {
+  title?: string;
+  content?: string;
   visibility?: "public" | "internal";
   tags?: string[];
   translations?: TranslationFixture[];
 }) {
   const article = {
     _id: "article-1",
-    title: "Refund policy",
+    title: options?.title ?? "Refund policy",
     slug: "refund-policy",
-    content: "Base article body",
+    content: options?.content ?? "Base article body",
     status: "draft" as const,
     visibility: options?.visibility ?? "public",
     collectionId: undefined,
@@ -432,5 +434,53 @@ describe("ArticleEditorPage", () => {
       });
     });
     expect(updateArticleMock).not.toHaveBeenCalled();
+  });
+
+  it("shows placeholder for an untitled article and saves without requiring a pre-filled title (#481)", async () => {
+    renderArticleEditor({
+      title: "",
+      content: "",
+    });
+
+    const titleInput = await screen.findByPlaceholderText("Article title");
+    expect(titleInput).toHaveValue("");
+    expect(screen.getByText("Untitled article")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Write your article content here..."), {
+      target: { value: "Draft content before choosing a title" },
+    });
+
+    const saveButton = screen.getByRole("button", { name: "Save" });
+    await waitFor(() => {
+      expect(saveButton).toBeEnabled();
+    });
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(updateArticleMock).toHaveBeenCalledWith({
+        id: "article-1",
+        title: "",
+        content: "Draft content before choosing a title",
+        collectionId: undefined,
+        visibility: "public",
+        tags: [],
+      });
+    });
+
+    // Whitespace-only titles are trimmed to empty and still show the header fallback.
+    fireEvent.change(titleInput, { target: { value: "   " } });
+    expect(screen.getByText("Untitled article")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(updateArticleMock).toHaveBeenLastCalledWith({
+        id: "article-1",
+        title: "",
+        content: "",
+        collectionId: undefined,
+        visibility: "public",
+        tags: [],
+      });
+    });
   });
 });
