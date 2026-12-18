@@ -885,6 +885,7 @@ export function Widget({
     candidateSurvey && candidateSurvey.format === "large" && !displayedSurvey
   );
   const hasLargeSurveyBlockingActive = displayedSurvey?.format === "large";
+  const hasActiveSurvey = Boolean(displayedSurvey);
   const {
     activeBlockingExperience,
     setActiveBlockingExperience,
@@ -900,6 +901,7 @@ export function Widget({
     outboundPostsReady,
     hasLargeSurveyBlockingCandidate,
     hasLargeSurveyBlockingActive,
+    hasActiveSurvey,
     tourBlockingActive,
   });
 
@@ -1663,6 +1665,7 @@ export function Widget({
             sessionId={sessionId}
             currentUrl={window.location.href}
             allowBlockingPost={allowOutboundPostBlocking}
+            allowChat={!hasActiveSurvey}
             onBlockingStateChange={handleOutboundBlockingStateChange}
             onStartTour={handleStartTour}
             onOpenMessenger={() => {

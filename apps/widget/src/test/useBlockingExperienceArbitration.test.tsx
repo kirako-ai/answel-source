@@ -131,4 +131,44 @@ describe("useBlockingExperienceArbitration", () => {
       expect(result.current.allowLargeSurveyBlocking).toBe(true);
     });
   });
+
+  it("holds outbound post while a survey is already on screen until the survey closes (#479)", async () => {
+    const { result, rerender } = renderHook(
+      (props: Parameters<typeof useBlockingExperienceArbitration>[0]) =>
+        useBlockingExperienceArbitration(props),
+      {
+        initialProps: {
+          hasTourBlockingCandidate: false,
+          toursReady: true,
+          hasOutboundPostBlockingCandidate: true,
+          hasOutboundPostBlockingActive: false,
+          outboundPostsReady: true,
+          hasLargeSurveyBlockingCandidate: false,
+          hasLargeSurveyBlockingActive: false,
+          hasActiveSurvey: true,
+          tourBlockingActive: false,
+        },
+      }
+    );
+
+    expect(result.current.activeBlockingExperience).toBeNull();
+    expect(result.current.allowOutboundPostBlocking).toBe(false);
+
+    // Once the visitor closes the survey (including its thank-you screen), the post takes over.
+    rerender({
+      hasTourBlockingCandidate: false,
+      toursReady: true,
+      hasOutboundPostBlockingCandidate: true,
+      hasOutboundPostBlockingActive: false,
+      outboundPostsReady: true,
+      hasLargeSurveyBlockingCandidate: false,
+      hasLargeSurveyBlockingActive: false,
+      hasActiveSurvey: false,
+      tourBlockingActive: false,
+    });
+
+    await waitFor(() => {
+      expect(result.current.allowOutboundPostBlocking).toBe(true);
+    });
+  });
 });

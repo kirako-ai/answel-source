@@ -313,6 +313,58 @@ describe("OutboundOverlay", () => {
     });
   });
 
+  it("defers outbound chat while allowChat is false and shows it once allowed (#479)", async () => {
+    const { trackImpressionMock } = setupEligibleMessages([
+      {
+        _id: "chat_queued" as Id<"outboundMessages">,
+        type: "chat",
+        name: "queued-chat",
+        content: {
+          text: "Need a hand?",
+        },
+        triggers: {
+          type: "immediate",
+        },
+      },
+    ]);
+
+    const { rerender } = render(
+      <OutboundOverlay
+        workspaceId={workspaceId}
+        visitorId={visitorId}
+        sessionToken="wst_test"
+        sessionId="session_1"
+        currentUrl="http://localhost:4000/"
+        allowChat={false}
+      />
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Need a hand?")).not.toBeInTheDocument();
+    expect(trackImpressionMock).not.toHaveBeenCalled();
+
+    rerender(
+      <OutboundOverlay
+        workspaceId={workspaceId}
+        visitorId={visitorId}
+        sessionToken="wst_test"
+        sessionId="session_1"
+        currentUrl="http://localhost:4000/"
+        allowChat
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Need a hand?")).toBeVisible();
+    });
+    expect(trackImpressionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: "chat_queued",
+        action: "shown",
+      })
+    );
+  });
+
   it("reports hasResolved=false while eligible messages are still loading", async () => {
     const onBlockingStateChange = vi.fn();
     const mockedUseQuery = useQuery as unknown as ReturnType<typeof vi.fn>;

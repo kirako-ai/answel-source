@@ -10,6 +10,7 @@ interface UseBlockingExperienceArbitrationOptions {
   outboundPostsReady?: boolean;
   hasLargeSurveyBlockingCandidate: boolean;
   hasLargeSurveyBlockingActive: boolean;
+  hasActiveSurvey?: boolean;
   tourBlockingActive: boolean;
 }
 
@@ -21,6 +22,7 @@ export function useBlockingExperienceArbitration({
   outboundPostsReady = true,
   hasLargeSurveyBlockingCandidate,
   hasLargeSurveyBlockingActive,
+  hasActiveSurvey = false,
   tourBlockingActive,
 }: UseBlockingExperienceArbitrationOptions) {
   const [activeBlockingExperience, setActiveBlockingExperience] =
@@ -42,6 +44,12 @@ export function useBlockingExperienceArbitration({
       return;
     }
 
+    // Keep an already-open survey (including its thank-you screen) visible until the visitor
+    // closes it; a time-triggered outbound post waits its turn (#479).
+    if (hasActiveSurvey) {
+      return;
+    }
+
     if (hasOutboundPostBlockingCandidate) {
       setActiveBlockingExperience("outbound_post");
       return;
@@ -58,6 +66,7 @@ export function useBlockingExperienceArbitration({
     activeBlockingExperience,
     hasTourBlockingCandidate,
     toursReady,
+    hasActiveSurvey,
     hasOutboundPostBlockingCandidate,
     outboundPostsReady,
     hasLargeSurveyBlockingCandidate,

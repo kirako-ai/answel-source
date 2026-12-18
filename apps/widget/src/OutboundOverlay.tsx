@@ -74,6 +74,7 @@ interface OutboundOverlayProps {
   sessionId: string;
   currentUrl: string;
   allowBlockingPost?: boolean;
+  allowChat?: boolean;
   onBlockingStateChange?: (state: {
     hasPendingPost: boolean;
     hasActivePost: boolean;
@@ -104,6 +105,7 @@ export function OutboundOverlay({
   sessionId,
   currentUrl,
   allowBlockingPost = true,
+  allowChat = true,
   onBlockingStateChange,
   onStartTour,
   onOpenMessenger,
@@ -228,7 +230,7 @@ export function OutboundOverlay({
       toShow.push({ message: nextMessages.post, delay });
       delay += STAGGER_DELAY_MS;
     }
-    if (nextMessages.chat && !visibleMessages.chat) {
+    if (nextMessages.chat && !visibleMessages.chat && allowChat) {
       toShow.push({ message: nextMessages.chat, delay });
     }
 
@@ -259,6 +261,7 @@ export function OutboundOverlay({
   }, [
     nextMessages,
     allowBlockingPost,
+    allowChat,
     visibleMessages,
     visitorId,
     sessionToken,

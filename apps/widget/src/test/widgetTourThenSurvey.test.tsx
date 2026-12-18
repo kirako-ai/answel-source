@@ -389,4 +389,133 @@ describe("Widget tour, outbound post and survey arbitration (#396)", () => {
     });
     expect(surveyShownCalls()).toHaveLength(1);
   });
+
+  it("keeps the survey thank-you screen visible until closed when a time-on-page outbound post triggers (#479)", async () => {
+    vi.useFakeTimers();
+    try {
+      activeSurveysResult = [
+        {
+          ...makeSurvey("small"),
+          thankYouStep: {
+            title: "Merci !",
+            description: "Votre réponse a bien été enregistrée.",
+            buttonText: "Terminé",
+          },
+        },
+      ];
+      availableToursResult = [];
+      eligibleOutboundResult = [
+        {
+          ...makeOutboundPost(),
+          frequency: "always",
+          triggers: { type: "time_on_page", delaySeconds: 2 },
+        },
+      ];
+
+      const { rerender } = render(<Widget workspaceId={WORKSPACE_ID} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(screen.getByText("How likely are you to recommend answel?")).toBeVisible();
+      expect(screen.queryByText("Product announcement")).not.toBeInTheDocument();
+
+      // Visitor answers and submits the survey; Convex removes it from activeSurveys.
+      fireEvent.click(screen.getByRole("button", { name: "9" }));
+      fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      activeSurveysResult = [];
+      rerender(<Widget workspaceId={WORKSPACE_ID} />);
+
+      expect(screen.getByText("Merci !")).toBeVisible();
+
+      // Time on page passes the outbound post's delay while the thank-you screen is still open.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+
+      expect(screen.getByText("Merci !")).toBeVisible();
+      expect(screen.getByTestId("survey-overlay-gate")).toBeVisible();
+      expect(screen.queryByText("Product announcement")).not.toBeInTheDocument();
+      expect(outboundShownCalls()).toHaveLength(0);
+
+      // Once the visitor closes the thank-you screen, the waiting outbound post appears.
+      fireEvent.click(screen.getByRole("button", { name: "Terminé" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      expect(screen.queryByText("Merci !")).not.toBeInTheDocument();
+      expect(screen.getByText("Product announcement")).toBeVisible();
+      expect(outboundShownCalls()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("holds a time-on-page outbound chat until the survey thank-you screen is closed (#479)", async () => {
+    vi.useFakeTimers();
+    try {
+      activeSurveysResult = [
+        {
+          ...makeSurvey("small"),
+          thankYouStep: {
+            title: "Merci !",
+            buttonText: "Terminé",
+          },
+        },
+      ];
+      availableToursResult = [];
+      eligibleOutboundResult = [
+        {
+          _id: "chat_1" as Id<"outboundMessages">,
+          type: "chat" as const,
+          name: "Delayed chat",
+          frequency: "always",
+          content: {
+            text: "Besoin d'aide ?",
+          },
+          triggers: { type: "time_on_page", delaySeconds: 2 },
+        },
+      ];
+
+      const { rerender } = render(<Widget workspaceId={WORKSPACE_ID} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "10" }));
+      fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      activeSurveysResult = [];
+      rerender(<Widget workspaceId={WORKSPACE_ID} />);
+
+      expect(screen.getByText("Merci !")).toBeVisible();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+
+      expect(screen.getByText("Merci !")).toBeVisible();
+      expect(screen.queryByText("Besoin d'aide ?")).not.toBeInTheDocument();
+      expect(outboundShownCalls()).toHaveLength(0);
+
+      fireEvent.click(screen.getByRole("button", { name: "Terminé" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      expect(screen.queryByText("Merci !")).not.toBeInTheDocument();
+      expect(screen.getByText("Besoin d'aide ?")).toBeVisible();
+      expect(outboundShownCalls()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
