@@ -18,6 +18,7 @@ const submitSurveyResponseMutationRef = widgetMutationRef<
     sessionToken?: string | null;
     answers: Array<{ questionId: string; value: unknown }>;
     isComplete: boolean;
+    startedAt?: number;
   },
   null
 >("surveys:submitResponse");
@@ -50,8 +51,8 @@ export function SurveyOverlay({
   const [showThankYou, setShowThankYou] = useState(false);
   // "shown" is recorded once per survey instance, only when actually visible on screen (#396)
   const shownSurveyIdRef = useRef<string | null>(null);
-  // "started" is recorded once: on leaving the intro step, or on the first answer without one
-  const hasStartedRef = useRef(false);
+  // Timestamp when "started" was recorded: once, on leaving the intro step or on the first answer without one
+  const startedAtRef = useRef<number | null>(null);
 
   const submitResponse = useWidgetMutation(submitSurveyResponseMutationRef);
   const recordImpression = useWidgetMutation(recordSurveyImpressionMutationRef);
@@ -80,8 +81,8 @@ export function SurveyOverlay({
   }, [isVisible, recordImpression, survey._id, visitorId, sessionId, sessionToken]);
 
   const recordStarted = () => {
-    if (hasStartedRef.current) return;
-    hasStartedRef.current = true;
+    if (startedAtRef.current !== null) return;
+    startedAtRef.current = Date.now();
     void recordImpression({
       surveyId: survey._id,
       visitorId,
@@ -136,6 +137,7 @@ export function SurveyOverlay({
         sessionToken,
         answers: answerArray,
         isComplete: true,
+        ...(startedAtRef.current !== null ? { startedAt: startedAtRef.current } : {}),
       });
 
       await recordImpression({

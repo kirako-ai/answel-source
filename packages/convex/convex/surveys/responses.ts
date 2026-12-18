@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { paginationOptsValidator, type PaginationResult } from "convex/server";
-import { mutation, query } from "../_generated/server";
+import { mutation, query, type MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { getAuthenticatedUserFromSession } from "../auth";
 import { requirePermission } from "../permissions";
@@ -24,6 +24,114 @@ import {
   type SurveyRespondent,
 } from "./analytics";
 
+type AttemptImpressions = {
+  startedAt?: number;
+  shownAt?: number;
+};
+
+/**
+ * Finds the current attempt's `started` and `shown` timestamps for a visitor and survey.
+ * Impressions up to and including the latest `completed` or `dismissed` event belong to
+ * earlier attempts and are ignored.
+ */
+async function findCurrentAttemptImpressions(
+  ctx: MutationCtx,
+  visitorId: Id<"visitors">,
+  surveyId: Id<"surveys">,
+  now: number
+): Promise<AttemptImpressions> {
+  const impressions = await ctx.db
+    .query("surveyImpressions")
+    .withIndex("by_visitor_survey", (q) => q.eq("visitorId", visitorId).eq("surveyId", surveyId))
+    .collect();
+
+  const ordered = impressions
+    .filter((impression) => impression.createdAt <= now)
+    .sort((a, b) => a.createdAt - b.createdAt || a._creationTime - b._creationTime);
+
+  let attemptStartIndex = 0;
+  for (let i = ordered.length - 1; i >= 0; i--) {
+    if (ordered[i].action === "completed" || ordered[i].action === "dismissed") {
+      attemptStartIndex = i + 1;
+      break;
+    }
+  }
+
+  const currentAttempt = ordered.slice(attemptStartIndex);
+  let latestShownIndex = -1;
+  let latestStartedIndex = -1;
+  for (let i = 0; i < currentAttempt.length; i++) {
+    if (currentAttempt[i].action === "shown") {
+      latestShownIndex = i;
+    } else if (currentAttempt[i].action === "started") {
+      latestStartedIndex = i;
+    }
+  }
+
+  const shownAt = latestShownIndex >= 0 ? currentAttempt[latestShownIndex].createdAt : undefined;
+  // Ignore a stale "started" impression that predates a newer "shown" impression (e.g. reopened survey).
+  const startedAt =
+    latestStartedIndex >= 0 && latestStartedIndex >= latestShownIndex
+      ? currentAttempt[latestStartedIndex].createdAt
+      : undefined;
+
+  return { startedAt, shownAt };
+}
+
+function sanitizeClientStartedAt(
+  startedAt: number | undefined,
+  surveyCreatedAt: number,
+  now: number
+): number | undefined {
+  if (startedAt === undefined || !Number.isFinite(startedAt)) {
+    return undefined;
+  }
+  const normalized = Math.floor(startedAt);
+  if (normalized < surveyCreatedAt || normalized > now) {
+    return undefined;
+  }
+  return normalized;
+}
+
+/**
+ * Resolves when a new survey response started:
+ * 1. Current attempt's server-side "started" impression (first interaction, immune to client clock skew).
+ * 2. Caller-provided `startedAt` if finite and within `[survey.createdAt, now]`.
+ * 3. Current attempt's server-side "shown" impression (e.g. optional-only survey submitted directly).
+ * 4. Submission time (`now`) when none of the above are available.
+ */
+async function resolveResponseStartedAt(
+  ctx: MutationCtx,
+  params: {
+    authorizedVisitorId: Id<"visitors"> | undefined;
+    surveyId: Id<"surveys">;
+    surveyCreatedAt: number;
+    clientStartedAt: number | undefined;
+    now: number;
+  }
+): Promise<number> {
+  const { authorizedVisitorId, surveyId, surveyCreatedAt, clientStartedAt, now } = params;
+
+  const impressions = authorizedVisitorId
+    ? await findCurrentAttemptImpressions(ctx, authorizedVisitorId, surveyId, now)
+    : {};
+
+  if (impressions.startedAt !== undefined) {
+    return impressions.startedAt;
+  }
+
+  const validClientStartedAt = sanitizeClientStartedAt(clientStartedAt, surveyCreatedAt, now);
+  if (validClientStartedAt !== undefined) {
+    return validClientStartedAt;
+  }
+
+  if (impressions.shownAt !== undefined) {
+    return impressions.shownAt;
+  }
+
+  return now;
+}
+
 export const submitResponse = mutation({
   args: {
     surveyId: v.id("surveys"),
@@ -45,6 +153,7 @@ export const submitResponse = mutation({
       })
     ),
     isComplete: v.boolean(),
+    startedAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const survey = (await ctx.db.get(args.surveyId)) as Doc<"surveys"> | null;
@@ -104,6 +213,14 @@ export const submitResponse = mutation({
       return existingResponse._id;
     }
 
+    const startedAt = await resolveResponseStartedAt(ctx, {
+      authorizedVisitorId,
+      surveyId: args.surveyId,
+      surveyCreatedAt: survey.createdAt,
+      clientStartedAt: args.startedAt,
+      now,
+    });
+
     const responseId = await ctx.db.insert("surveyResponses", {
       surveyId: args.surveyId,
       workspaceId: survey.workspaceId,
@@ -112,7 +229,7 @@ export const submitResponse = mutation({
       sessionId: args.sessionId,
       answers: args.answers,
       status: args.isComplete ? "completed" : "partial",
-      startedAt: now,
+      startedAt,
       completedAt: args.isComplete ? now : undefined,
     });
 
