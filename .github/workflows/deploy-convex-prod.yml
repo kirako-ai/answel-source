@@ -16,6 +16,16 @@ on:
         type: string
         required: false
         default: ""
+      support_workspace_id:
+        description: Set ANSWEL_SUPPORT_WORKSPACE_ID (public id of the answel support workspace, docs/production.md) before deploying
+        type: string
+        required: false
+        default: ""
+      backfill_kirako_contacts:
+        description: After deploying, sync every existing user as a contact of the support workspace (kirakoContactSync:backfillAllUsers)
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: deploy-convex-prod
@@ -135,9 +145,28 @@ jobs:
           pnpm exec convex env set --from-file "$env_file"
           rm -f "$env_file"
 
+      # Public identifier, not a secret (docs/production.md, "Support par answel").
+      - name: Set the support workspace
+        if: inputs.support_workspace_id != ''
+        working-directory: packages/convex
+        env:
+          SUPPORT_WORKSPACE_ID: ${{ inputs.support_workspace_id }}
+        run: |
+          if ! printf '%s' "$SUPPORT_WORKSPACE_ID" | grep -qE '^[a-z0-9]{32}$'; then
+            echo "::error::support_workspace_id is not a Convex document id"
+            exit 1
+          fi
+          pnpm exec convex env set ANSWEL_SUPPORT_WORKSPACE_ID "$SUPPORT_WORKSPACE_ID"
+
       - name: Deploy backend
         working-directory: packages/convex
         run: pnpm exec convex deploy -y
+
+      # Runs in batches that schedule the next one; the log only shows counts.
+      - name: Backfill users as support workspace contacts
+        if: inputs.backfill_kirako_contacts
+        working-directory: packages/convex
+        run: pnpm exec convex run kirakoContactSync:backfillAllUsers '{}'
 
       - name: Check the discovery endpoint answers
         run: |
