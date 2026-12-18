@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import type { Doc, Id } from "../convex/_generated/dataModel";
+import { startWorkspaceTrial } from "../convex/billing/access";
+import type { SeriesEntryTrigger } from "../convex/series/contracts";
 import schema from "../convex/schema";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -62,14 +64,59 @@ afterEach(async () => {
 
 async function seedWorkspace() {
   return await t.run(async (ctx) => {
-    return await ctx.db.insert("workspaces", {
+    const now = Date.now();
+    const workspaceId = await ctx.db.insert("workspaces", {
       name: "Acme",
-      createdAt: Date.now(),
+      createdAt: now,
       identityVerificationEnabled: true,
       identityVerificationMode: "optional",
       identitySecret: SECRET,
     });
+    await startWorkspaceTrial(ctx, workspaceId, now);
+    return workspaceId;
   });
+}
+
+async function seedActiveSeries(
+  workspaceId: Id<"workspaces">,
+  name: string,
+  entryTriggers: SeriesEntryTrigger[]
+) {
+  return await t.run(async (ctx) => {
+    const now = Date.now();
+    const seriesId = await ctx.db.insert("series", {
+      workspaceId,
+      name,
+      status: "active",
+      entryTriggers,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("seriesBlocks", {
+      seriesId,
+      type: "wait",
+      position: { x: 0, y: 0 },
+      config: { waitType: "duration", waitDuration: 1, waitUnit: "days" },
+      createdAt: now,
+      updatedAt: now,
+    });
+    return seriesId;
+  });
+}
+
+async function listSeriesProgress(seriesId: Id<"series">, visitorId: Id<"visitors">) {
+  return await t.run(async (ctx) =>
+    ctx.db
+      .query("seriesProgress")
+      .withIndex("by_visitor_series", (q) => q.eq("visitorId", visitorId).eq("seriesId", seriesId))
+      .collect()
+  );
+}
+
+async function countScheduledFunctions() {
+  return await t.run(
+    async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).length
+  );
 }
 
 describe("customAttributes merge on boot and identify (#285)", () => {
@@ -219,5 +266,128 @@ describe("customAttributes merge on boot and identify (#285)", () => {
       sessionToken: boot.sessionToken,
     });
     expect(after.valid).toBe(false);
+  });
+});
+
+describe("series entry triggers on widgetSessions:boot (#547)", () => {
+  it("enrolls the contact when a custom attribute changes on boot, and schedules nothing when the next boot repeats the same value", async () => {
+    const workspaceId = await seedWorkspace();
+    const seriesId = await seedActiveSeries(workspaceId, "Upgrade onboarding", [
+      { source: "visitor_attribute_changed", attributeKey: "plan", toValue: "upgraded" },
+    ]);
+
+    const firstBoot = await t.mutation(BOOT, {
+      workspaceId,
+      sessionId: "session_series_boot",
+      email: "ada@example.com",
+      name: "Ada",
+      externalUserId: "usr_ada",
+      customAttributes: { plan: "free" },
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await listSeriesProgress(seriesId, firstBoot.visitor._id)).toHaveLength(0);
+
+    // Reload with plan changed to "upgraded": enrolls the contact in the series
+    const upgradedBoot = await t.mutation(BOOT, {
+      workspaceId,
+      sessionId: "session_series_boot",
+      email: "ada@example.com",
+      name: "Ada",
+      externalUserId: "usr_ada",
+      customAttributes: { plan: "upgraded" },
+    });
+    expect(upgradedBoot.visitor._id).toBe(firstBoot.visitor._id);
+    expect(upgradedBoot.visitor.customAttributes).toEqual({ plan: "upgraded" });
+
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const progress = await listSeriesProgress(seriesId, firstBoot.visitor._id);
+    expect(progress).toHaveLength(1);
+    const updatedSeries = await t.run((ctx) => ctx.db.get(seriesId));
+    expect(updatedSeries?.stats?.entered).toBe(1);
+
+    // Activate a second series watching the same attribute transition, then reload with the same value
+    const lateSeriesId = await seedActiveSeries(workspaceId, "Late upgrade series", [
+      { source: "visitor_attribute_changed", attributeKey: "plan", toValue: "upgraded" },
+    ]);
+    const scheduledBeforeReload = await countScheduledFunctions();
+
+    await t.mutation(BOOT, {
+      workspaceId,
+      sessionId: "session_series_boot",
+      email: "ada@example.com",
+      name: "Ada",
+      externalUserId: "usr_ada",
+      customAttributes: { plan: "upgraded" },
+    });
+
+    // No change happened, so no series trigger job is scheduled and the late series does not enroll
+    expect(await countScheduledFunctions()).toBe(scheduledBeforeReload);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await listSeriesProgress(lateSeriesId, firstBoot.visitor._id)).toHaveLength(0);
+    const lateSeries = await t.run((ctx) => ctx.db.get(lateSeriesId));
+    expect(lateSeries?.stats?.entered ?? 0).toBe(0);
+  });
+
+  it("enrolls a new visitor created with a matching custom attribute, while respecting fromValue", async () => {
+    const workspaceId = await seedWorkspace();
+    const anyFromSeriesId = await seedActiveSeries(workspaceId, "Any plan upgraded", [
+      { source: "visitor_attribute_changed", attributeKey: "plan", toValue: "upgraded" },
+    ]);
+    const fromFreeSeriesId = await seedActiveSeries(workspaceId, "Free to upgraded", [
+      {
+        source: "visitor_attribute_changed",
+        attributeKey: "plan",
+        fromValue: "free",
+        toValue: "upgraded",
+      },
+    ]);
+
+    const firstBoot = await t.mutation(BOOT, {
+      workspaceId,
+      sessionId: "session_series_new_visitor",
+      customAttributes: { plan: "upgraded" },
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await listSeriesProgress(anyFromSeriesId, firstBoot.visitor._id)).toHaveLength(1);
+    expect(await listSeriesProgress(fromFreeSeriesId, firstBoot.visitor._id)).toHaveLength(0);
+  });
+
+  it("triggers visitor_state_changed only when email, name, or externalUserId actually changes on boot", async () => {
+    const workspaceId = await seedWorkspace();
+    const emailSeriesId = await seedActiveSeries(workspaceId, "Email added", [
+      { source: "visitor_state_changed", attributeKey: "email" },
+    ]);
+
+    const anonBoot = await t.mutation(BOOT, {
+      workspaceId,
+      sessionId: "session_series_state",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await listSeriesProgress(emailSeriesId, anonBoot.visitor._id)).toHaveLength(0);
+
+    await t.mutation(BOOT, {
+      workspaceId,
+      sessionId: "session_series_state",
+      email: "grace@example.com",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await listSeriesProgress(emailSeriesId, anonBoot.visitor._id)).toHaveLength(1);
+
+    const lateEmailSeriesId = await seedActiveSeries(workspaceId, "Late email series", [
+      { source: "visitor_state_changed", attributeKey: "email" },
+    ]);
+    const scheduledBeforeReload = await countScheduledFunctions();
+
+    await t.mutation(BOOT, {
+      workspaceId,
+      sessionId: "session_series_state",
+      email: "grace@example.com",
+    });
+    expect(await countScheduledFunctions()).toBe(scheduledBeforeReload);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await listSeriesProgress(lateEmailSeriesId, anonBoot.visitor._id)).toHaveLength(0);
   });
 });

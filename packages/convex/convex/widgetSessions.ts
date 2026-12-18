@@ -16,10 +16,13 @@ import { createError, readErrorMessage } from "./utils/errors";
 import { checkIdentityHash, type IdentityHashCheck } from "./identityVerification";
 import {
   SERVER_VISITOR_SESSION_ID_PATTERN,
+  collectCustomAttributeChanges,
+  collectStateChanges,
   findVerifiedContact,
   isContactOfVerifiedUser,
   mergeCustomAttributes,
   sanitizeCustomAttributesPatch,
+  scheduleSeriesTriggerChanges,
 } from "./visitors/helpers";
 import { emitContactIdentifiedIfNew, isIdentifiedContact } from "./webhooks/emit";
 
@@ -251,6 +254,14 @@ export const boot = mutation({
 
     // Whether the contact had an e-mail or an external id before this session (webhooks, #34)
     const wasIdentified = isIdentifiedContact(visitor);
+    const previousState = {
+      email: visitor?.email,
+      name: visitor?.name,
+      externalUserId: visitor?.externalUserId,
+    };
+    const previousCustomAttributes = visitor?.customAttributes as
+      | Record<string, unknown>
+      | undefined;
 
     const patchCustomAttributes = sanitizeCustomAttributesPatch(
       args.customAttributes as Record<string, unknown> | undefined
@@ -309,6 +320,29 @@ export const boot = mutation({
     if (!visitor) {
       throw new Error("Failed to create or retrieve visitor");
     }
+
+    const stateChanges = collectStateChanges(previousState, {
+      email: visitor.email,
+      name: visitor.name,
+      externalUserId: visitor.externalUserId,
+    });
+    const attributeChanges = collectCustomAttributeChanges(
+      previousCustomAttributes,
+      patchCustomAttributes
+    );
+
+    await scheduleSeriesTriggerChanges(ctx, {
+      workspaceId: args.workspaceId,
+      visitorId: visitor._id,
+      source: "visitor_state_changed",
+      changes: stateChanges,
+    });
+    await scheduleSeriesTriggerChanges(ctx, {
+      workspaceId: args.workspaceId,
+      visitorId: visitor._id,
+      source: "visitor_attribute_changed",
+      changes: attributeChanges,
+    });
     await emitContactIdentifiedIfNew(ctx, wasIdentified, visitor._id);
 
     const identityVerified = identityCheck === "verified";
