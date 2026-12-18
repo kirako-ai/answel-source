@@ -20,13 +20,14 @@ import { useAuthOptional } from "@/contexts/AuthContext";
 import { useBackend } from "@/contexts/BackendContext";
 import { getPersonInitials } from "@/lib/personIdentity";
 import { appAnalytics, isAppAnalyticsEnabled } from "@/lib/analytics";
+import { isEditableTarget, isEventInsideWidget } from "@/lib/keyboardShortcuts";
 import { AppSidebar, getActiveSection } from "./AppSidebar";
 import { CommandPalette } from "./CommandPalette";
 import { GlobalShortcutsDialog } from "./GlobalShortcutsDialog";
 import { AnswelLogo } from "./AnswelLogo";
 import { BackendUnavailable } from "./BackendUnavailable";
 import { BillingBanner } from "./BillingBanner";
-import { SupportWidget, openSupport } from "./SupportWidget";
+import { openSupport } from "./SupportWidget";
 import { UserProfileDialog } from "./UserProfileDialog";
 import { WorkspaceSelectionModal } from "./WorkspaceSelectionModal";
 import {
@@ -55,14 +56,6 @@ function writeSidebarCollapsed(collapsed: boolean): void {
   } catch {
     // Storage blocked: the choice only lasts for this page.
   }
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  const tag = target.tagName;
-  return target.isContentEditable || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
 interface TopBarProps {
@@ -277,6 +270,7 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
         !event.shiftKey &&
         event.key.toLowerCase() === "b" &&
         !event.defaultPrevented &&
+        !isEventInsideWidget(event) &&
         !isEditableTarget(event.target)
       ) {
         event.preventDefault();
@@ -300,6 +294,7 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
         !event.ctrlKey &&
         !event.altKey &&
         !event.defaultPrevented &&
+        !isEventInsideWidget(event) &&
         !isEditableTarget(event.target)
       ) {
         event.preventDefault();
@@ -381,7 +376,7 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
 
   return (
     <TooltipProvider delayDuration={250}>
-      <div className="flex h-screen overflow-hidden bg-background">
+      <div className="flex h-[calc(100vh-var(--answel-support-banner-offset,0px))] overflow-hidden bg-background">
         {!isCompactViewport && <AppSidebar collapsed={sidebarCollapsed} />}
         {isCompactViewport ? (
           <div className="flex min-w-0 flex-1 flex-col">
@@ -458,7 +453,6 @@ export function AppLayout({ children }: AppLayoutProps): React.JSX.Element | nul
         />
         <GlobalShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
         <UserProfileDialog open={profileDialogOpen} onOpenChange={setProfileDialogOpen} />
-        <SupportWidget />
       </div>
     </TooltipProvider>
   );

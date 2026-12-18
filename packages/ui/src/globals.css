@@ -533,3 +533,12 @@
     @apply inline-flex items-center justify-center rounded border border-border-strong/70 bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground;
   }
 }
+
+/* Keep floating toasts and bottom-right composer actions clear of the in-app support widget launcher (#498). */
+[data-support-widget="active"] [data-testid="toaster"] {
+  bottom: 5rem;
+}
+
+[data-support-widget="active"] [data-composer-actions="true"] {
+  padding-right: 5rem;
+}

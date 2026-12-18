@@ -1,8 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  SUPPORT_WIDGET_HOST_ID,
   formatShortcutKeys,
   isEditableTarget,
+  isEventInsideWidget,
   isMacPlatform,
   matchShortcut,
   useKeyboardShortcuts,
@@ -82,6 +84,31 @@ describe("matchShortcut", () => {
 
   it("never binds a display-only shortcut", () => {
     expect(matchShortcut(new KeyboardEvent("keydown", { key: "Enter" }), SHORTCUTS)).toBeNull();
+  });
+
+  it("ignores all shortcuts originating inside the support widget shadow host", () => {
+    const host = document.createElement("div");
+    host.id = SUPPORT_WIDGET_HOST_ID;
+    document.body.appendChild(host);
+
+    const shadow = host.attachShadow({ mode: "open" });
+    const textarea = document.createElement("textarea");
+    shadow.appendChild(textarea);
+
+    for (const init of [
+      { key: "j" },
+      { key: "?" },
+      { key: "k", metaKey: true },
+      { key: "Escape" },
+    ]) {
+      const keyboardEvent = new KeyboardEvent("keydown", { ...init, bubbles: true, composed: true });
+      Object.defineProperty(keyboardEvent, "target", { value: host });
+      Object.defineProperty(keyboardEvent, "composedPath", {
+        value: () => [textarea, shadow, host, document.body, document, window],
+      });
+      expect(isEventInsideWidget(keyboardEvent)).toBe(true);
+      expect(matchShortcut(keyboardEvent, SHORTCUTS)).toBeNull();
+    }
   });
 });
 

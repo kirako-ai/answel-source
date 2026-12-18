@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { isEventInsideWidget } from "@/lib/keyboardShortcuts";
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -34,6 +35,7 @@ export function HelpSearchBox({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isEventInsideWidget(event)) return;
       const isPaletteKey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
       const isSlash =
         event.key === "/" &&

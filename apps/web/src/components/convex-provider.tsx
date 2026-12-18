@@ -2,12 +2,13 @@
 
 import { ConvexReactClient } from "convex/react";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { BackendProvider, useBackend } from "@/contexts/BackendContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppAnalytics } from "@/components/AppAnalytics";
+import { SupportWidget } from "@/components/SupportWidget";
 
 function ConvexWrapper({ children }: { children: ReactNode }) {
   const { convexUrl, isLoading } = useBackend();
@@ -77,6 +78,9 @@ function ConvexWrapper({ children }: { children: ReactNode }) {
       <AuthProvider>
         {children}
         <AppAnalytics />
+        <Suspense fallback={null}>
+          <SupportWidget />
+        </Suspense>
       </AuthProvider>
     </ConvexAuthProvider>
   );

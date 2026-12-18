@@ -185,7 +185,10 @@ export function SharedComposer({
 
       {attachments ? <div className="px-4 pb-2">{attachments}</div> : null}
 
-      <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-1">
+      <div
+        data-composer-actions="true"
+        className="flex items-center justify-between gap-3 px-4 pb-3 pt-1"
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {helper}
           <span className="hidden font-mono sm:inline">⌘↵ to send</span>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { appAnalytics, isAppAnalyticsEnabled } from "@/lib/analytics";
+import { isEventInsideWidget } from "@/lib/keyboardShortcuts";
 import type { AnalyticsUiSnapshot } from "@answel/web-shared/analytics";
 
 const PRIVACY_POLICY_URL = "https://answel.com/privacy";
@@ -111,7 +112,7 @@ export function AppConsentBanner(): React.JSX.Element | null {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isEventInsideWidget(event)) {
         appAnalytics.closeSettings();
       }
     };

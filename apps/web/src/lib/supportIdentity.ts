@@ -35,9 +35,10 @@ type CurrentUser = {
     email?: string;
     name?: string;
     workspaceId?: string;
+    role?: string;
     createdAt?: number;
   } | null;
-  workspaces: Array<{ _id: string; name: string }>;
+  workspaces: Array<{ _id: string; name: string; role?: string }>;
 } | null;
 
 type BillingStatus = {
@@ -92,7 +93,7 @@ export async function buildSupportIdentity(
     current.workspaces[0];
 
   const customAttributes: Record<string, string | number> = {};
-  if (typeof current.user.createdAt === "number") {
+  if (typeof current.user.createdAt === "number" && Number.isFinite(current.user.createdAt)) {
     customAttributes.signedUpAt = new Date(current.user.createdAt).toISOString().slice(0, 10);
   }
   if (workspace) {
@@ -112,6 +113,11 @@ export async function buildSupportIdentity(
     } catch {
       // Billing unreadable: support still sees who writes.
     }
+  }
+
+  const role = workspace?.role ?? current.user.role;
+  if (role) {
+    customAttributes.role = role;
   }
 
   return {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@answel/ui";
+import { isEventInsideWidget } from "@/lib/keyboardShortcuts";
 
 const DEFAULT_COMPACT_BREAKPOINT = 1024;
 
@@ -135,7 +136,7 @@ export function AdaptiveSecondaryPanel({
     }
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
+      if (event.key !== "Escape" || isEventInsideWidget(event)) {
         return;
       }
       event.preventDefault();

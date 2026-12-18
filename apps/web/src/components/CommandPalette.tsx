@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, cn, toast } from "@answel/ui";
 import { useAuth } from "@/contexts/AuthContext";
+import { isEditableTarget, isEventInsideWidget } from "@/lib/keyboardShortcuts";
 import { toggleLightDarkTheme } from "./ThemeToggle";
 import { useCommandPaletteSearchConvex } from "./hooks/useCommandPaletteSearchConvex";
 
@@ -143,17 +144,6 @@ const CHORD_ROUTES: Record<string, string> = {
 };
 
 const CHORD_TIMEOUT_MS = 1200;
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  if (target.isContentEditable) {
-    return true;
-  }
-  const tag = target.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-}
 
 /** Substring first, then in-order fuzzy match. Lower score is better; null is no match. */
 function scoreItem(item: PaletteItem, query: string): number | null {
@@ -464,6 +454,10 @@ export function CommandPalette({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isEventInsideWidget(event)) {
+        resetChord();
+        return;
+      }
       const key = event.key.toLowerCase();
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && key === "k") {
         event.preventDefault();

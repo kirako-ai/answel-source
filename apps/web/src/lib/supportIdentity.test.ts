@@ -48,11 +48,12 @@ describe("buildSupportIdentity", () => {
       email: "jane@example.com",
       name: "Jane",
       workspaceId: "ws_a",
+      role: "admin",
       createdAt: Date.UTC(2026, 11, 16, 14, 30, 0),
     },
     workspaces: [
-      { _id: "ws_a", name: "Acme" },
-      { _id: "ws_b", name: "Beta" },
+      { _id: "ws_a", name: "Acme", role: "owner" },
+      { _id: "ws_b", name: "Beta", role: "agent" },
     ],
   };
 
@@ -83,6 +84,7 @@ describe("buildSupportIdentity", () => {
           plan: "trial",
           subscriptionStatus: "trialing",
           memberCount: 3,
+          role: "agent",
         },
       },
     });
@@ -120,6 +122,7 @@ describe("buildSupportIdentity", () => {
     const identity = await buildSupportIdentity(config, "token", "someone_elses");
 
     expect(identity?.user.customAttributes.workspaceId).toBe("ws_a");
+    expect(identity?.user.customAttributes.role).toBe("owner");
   });
 
   it("keeps the identity when billing cannot be read", async () => {
@@ -132,6 +135,25 @@ describe("buildSupportIdentity", () => {
       signedUpAt: "2026-12-16",
       workspace: "Acme",
       workspaceId: "ws_a",
+      role: "owner",
+    });
+  });
+
+  it("falls back to user.role and omits signedUpAt when createdAt is missing", async () => {
+    queries.currentUser.mockResolvedValue({
+      user: { _id: "user_2", email: "alex@example.com", workspaceId: "ws_c", role: "admin" },
+      workspaces: [{ _id: "ws_c", name: "Gamma" }],
+    });
+    queries.billing.mockResolvedValue({ status: "active" });
+
+    const identity = await buildSupportIdentity(config, "token", "ws_c");
+
+    expect(identity?.user.customAttributes).toEqual({
+      workspace: "Gamma",
+      workspaceId: "ws_c",
+      plan: "standard",
+      subscriptionStatus: "active",
+      role: "admin",
     });
   });
 

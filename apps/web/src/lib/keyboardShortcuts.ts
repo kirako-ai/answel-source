@@ -24,6 +24,33 @@ export interface ShortcutDefinition<Id extends string = string> {
 /** Return false when the shortcut did nothing, so the key keeps its default behaviour. */
 export type ShortcutHandler = (event: KeyboardEvent) => boolean | void;
 
+export const SUPPORT_WIDGET_HOST_ID = "answel-widget";
+
+/**
+ * True when an event originated inside the support widget's shadow DOM host. Window/document
+ * listeners see the host element as `event.target` because of shadow DOM retargeting, so checking
+ * `composedPath()` and the host id prevents app shortcuts from firing while typing in the widget.
+ */
+export function isEventInsideWidget(
+  event: Pick<Event, "target"> & { composedPath?: () => EventTarget[] }
+): boolean {
+  if (typeof Element === "undefined") {
+    return false;
+  }
+  if (typeof event.composedPath === "function") {
+    for (const node of event.composedPath()) {
+      if (node instanceof Element && node.id === SUPPORT_WIDGET_HOST_ID) {
+        return true;
+      }
+    }
+  }
+  return (
+    event.target instanceof Element &&
+    (event.target.id === SUPPORT_WIDGET_HOST_ID ||
+      event.target.closest(`#${SUPPORT_WIDGET_HOST_ID}`) !== null)
+  );
+}
+
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) {
     return false;
@@ -40,14 +67,19 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 
 /** The shortcut an event triggers, if any. */
 export function matchShortcut<Id extends string>(
-  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "target" | "isComposing">,
+  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "target" | "isComposing"> & {
+    composedPath?: () => EventTarget[];
+  },
   shortcuts: readonly ShortcutDefinition<Id>[]
 ): ShortcutDefinition<Id> | null {
-  if (event.isComposing || event.altKey) {
+  if (event.isComposing || event.altKey || isEventInsideWidget(event)) {
     return null;
   }
   const hasMod = event.metaKey || event.ctrlKey;
-  const inField = isEditableTarget(event.target);
+  const inField =
+    isEditableTarget(event.target) ||
+    (typeof event.composedPath === "function" &&
+      event.composedPath().some((node) => isEditableTarget(node)));
   for (const shortcut of shortcuts) {
     if (shortcut.displayOnly || !shortcut.keys.includes(event.key)) {
       continue;

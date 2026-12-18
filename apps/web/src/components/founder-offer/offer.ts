@@ -200,11 +200,14 @@ export function onConversationReplied(listener: () => void): () => void {
   return () => window.removeEventListener(REPLY_EVENT, listener);
 }
 
-/** Whether the member is writing something (a reply draft, a form): never interrupt them. */
+/** Whether the member is writing something (a reply draft, a form, or inside the support widget): never interrupt them. */
 export function isUserTyping(): boolean {
   const el = document.activeElement as HTMLElement | null;
   if (!el) {
     return false;
+  }
+  if (el.id === "answel-widget") {
+    return true;
   }
   if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
     return el.value.trim() !== "";
