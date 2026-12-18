@@ -118,6 +118,14 @@ function makeListForInboxContext(conversations: InboxConversationRecord[]) {
           return makeMessageQuery(messageByConversationId);
         }
 
+        if (table === "conversationTags") {
+          return {
+            withIndex: () => ({
+              take: async () => [],
+            }),
+          };
+        }
+
         throw new Error(`Unexpected table: ${table}`);
       },
       get: async (id: Id<"visitors">) => visitors.get(id.toString()) ?? null,

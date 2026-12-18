@@ -32,7 +32,8 @@ type Member = { userId: Id<"users">; sessionId: Id<"authSessions"> };
 async function addMember(
   workspaceId: Id<"workspaces">,
   email: string,
-  role: "admin" | "agent" | "viewer"
+  role: "admin" | "agent" | "viewer",
+  permissions?: string[]
 ): Promise<Member> {
   return await t.run(async (ctx) => {
     const now = Date.now();
@@ -42,7 +43,13 @@ async function addMember(
       role: role === "admin" ? "admin" : "agent",
       createdAt: now,
     });
-    await ctx.db.insert("workspaceMembers", { userId, workspaceId, role, createdAt: now });
+    await ctx.db.insert("workspaceMembers", {
+      userId,
+      workspaceId,
+      role,
+      ...(permissions ? { permissions } : {}),
+      createdAt: now,
+    });
     const sessionId = await ctx.db.insert("authSessions", {
       userId,
       expirationTime: now + 3_600_000,
@@ -337,6 +344,175 @@ describe("conversationBulk.addTag and removeTag", () => {
         tagId: s.tagId,
       })
     ).rejects.toThrow(/Permission denied/);
+    await expect(
+      as(s.alice).mutation(api.conversationBulk.removeTag, {
+        workspaceId: s.workspaceId,
+        ids,
+        tagId: s.otherTagId,
+      })
+    ).rejects.toThrow(/not found/i);
+    await expect(
+      as(s.vera).mutation(api.conversationBulk.removeTag, {
+        workspaceId: s.workspaceId,
+        ids,
+        tagId: s.tagId,
+      })
+    ).rejects.toThrow(/Permission denied/);
+    await expect(
+      as(s.mallory).mutation(api.conversationBulk.removeTag, {
+        workspaceId: s.workspaceId,
+        ids,
+        tagId: s.tagId,
+      })
+    ).rejects.toThrow(/Not a member/);
+    await expect(
+      t.mutation(api.conversationBulk.removeTag, {
+        workspaceId: s.workspaceId,
+        ids,
+        tagId: s.tagId,
+      })
+    ).rejects.toThrow();
     expect(await tagsOf(ids[0])).toEqual([]);
+  });
+
+  it("reports cross-workspace conversations as failed when adding or removing a tag", async () => {
+    const s = await seed();
+    const [ours] = await addConversations(s.workspaceId, 1);
+    const [theirs] = await addConversations(s.otherWorkspaceId, 1);
+    await as(s.mallory).mutation(api.conversationBulk.addTag, {
+      workspaceId: s.otherWorkspaceId,
+      ids: [theirs],
+      tagId: s.otherTagId,
+    });
+
+    const added = await as(s.alice).mutation(api.conversationBulk.addTag, {
+      workspaceId: s.workspaceId,
+      ids: [ours, theirs],
+      tagId: s.tagId,
+    });
+    expect(added).toEqual({ succeeded: [ours], failed: [{ id: theirs, reason: "not_found" }] });
+    expect(await tagsOf(ours)).toEqual([s.tagId]);
+    expect(await tagsOf(theirs)).toEqual([s.otherTagId]);
+
+    const removed = await as(s.alice).mutation(api.conversationBulk.removeTag, {
+      workspaceId: s.workspaceId,
+      ids: [ours, theirs],
+      tagId: s.tagId,
+    });
+    expect(removed).toEqual({ succeeded: [ours], failed: [{ id: theirs, reason: "not_found" }] });
+    expect(await tagsOf(ours)).toEqual([]);
+    expect(await tagsOf(theirs)).toEqual([s.otherTagId]);
+  });
+});
+
+describe("conversationBulk.createAndAddTag (#478)", () => {
+  it("creates a tag, applies it to all selected conversations, and surfaces it in listForInbox", async () => {
+    const s = await seed();
+    const ids = await addConversations(s.workspaceId, 2);
+
+    const result = await as(s.bob).mutation(api.conversationBulk.createAndAddTag, {
+      workspaceId: s.workspaceId,
+      ids,
+      name: "  Priority  ",
+    });
+
+    expect(result).toEqual({ succeeded: ids, failed: [] });
+    const workspaceTags = await as(s.bob).query(api.tags.list, { workspaceId: s.workspaceId });
+    const priorityTag = workspaceTags.find((tag) => tag.name === "Priority");
+    expect(priorityTag).toBeDefined();
+    expect(await tagsOf(ids[0])).toEqual([priorityTag!._id]);
+    expect(await tagsOf(ids[1])).toEqual([priorityTag!._id]);
+
+    const inbox = await as(s.bob).query(api.conversations.listForInbox, {
+      workspaceId: s.workspaceId,
+    });
+    const rows = inbox.conversations.filter((conv) => ids.includes(conv._id));
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.tags).toEqual([{ _id: priorityTag!._id, name: "Priority" }]);
+    }
+  });
+
+  it("reuses an existing tag with the same name without duplicating it", async () => {
+    const s = await seed();
+    const ids = await addConversations(s.workspaceId, 2);
+
+    const result = await as(s.bob).mutation(api.conversationBulk.createAndAddTag, {
+      workspaceId: s.workspaceId,
+      ids,
+      name: " VIP ",
+    });
+
+    expect(result).toEqual({ succeeded: ids, failed: [] });
+    const workspaceTags = await as(s.bob).query(api.tags.list, { workspaceId: s.workspaceId });
+    expect(workspaceTags.filter((tag) => tag.name === "VIP")).toHaveLength(1);
+    expect(await tagsOf(ids[0])).toEqual([s.tagId]);
+    expect(await tagsOf(ids[1])).toEqual([s.tagId]);
+  });
+
+  it("rejects blank or overly long tag names", async () => {
+    const s = await seed();
+    const ids = await addConversations(s.workspaceId, 1);
+
+    await expect(
+      as(s.alice).mutation(api.conversationBulk.createAndAddTag, {
+        workspaceId: s.workspaceId,
+        ids,
+        name: "   ",
+      })
+    ).rejects.toThrow(/required/i);
+    await expect(
+      as(s.alice).mutation(api.conversationBulk.createAndAddTag, {
+        workspaceId: s.workspaceId,
+        ids,
+        name: "x".repeat(51),
+      })
+    ).rejects.toThrow(/at most 50/i);
+  });
+
+  it("checks permissions and does not create an orphan tag when all targets belong to another workspace", async () => {
+    const s = await seed();
+    const [ours] = await addConversations(s.workspaceId, 1);
+    const [theirs] = await addConversations(s.otherWorkspaceId, 1);
+    const assignOnly = await addMember(s.workspaceId, "assign-only@example.com", "agent", [
+      "conversations.read",
+      "conversations.assign",
+    ]);
+
+    await expect(
+      as(s.vera).mutation(api.conversationBulk.createAndAddTag, {
+        workspaceId: s.workspaceId,
+        ids: [ours],
+        name: "Blocked",
+      })
+    ).rejects.toThrow(/Permission denied/);
+
+    // Creating a new tag requires checklists.manage in addition to conversations.assign
+    await expect(
+      as(assignOnly).mutation(api.conversationBulk.createAndAddTag, {
+        workspaceId: s.workspaceId,
+        ids: [ours],
+        name: "BrandNew",
+      })
+    ).rejects.toThrow(/Permission denied: checklists.manage/);
+
+    // Reusing an existing workspace tag only needs conversations.assign
+    const reused = await as(assignOnly).mutation(api.conversationBulk.createAndAddTag, {
+      workspaceId: s.workspaceId,
+      ids: [ours],
+      name: "VIP",
+    });
+    expect(reused).toEqual({ succeeded: [ours], failed: [] });
+
+    // All targets outside the workspace -> failed, and no orphan tag created
+    const foreignOnly = await as(s.alice).mutation(api.conversationBulk.createAndAddTag, {
+      workspaceId: s.workspaceId,
+      ids: [theirs],
+      name: "Orphan",
+    });
+    expect(foreignOnly).toEqual({ succeeded: [], failed: [{ id: theirs, reason: "not_found" }] });
+    const workspaceTags = await as(s.alice).query(api.tags.list, { workspaceId: s.workspaceId });
+    expect(workspaceTags.some((tag) => tag.name === "Orphan")).toBe(false);
+    expect(await tagsOf(theirs)).toEqual([]);
   });
 });

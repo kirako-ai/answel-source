@@ -84,6 +84,12 @@
       "rationale": "Privileged raw handlers in this module are governance-reviewed via digest snapshot."
     },
     {
+      "file": "packages/convex/convex/conversationBulk.ts",
+      "handlerCount": 1,
+      "digest": "f7d830542d072bfd416cbd60fb25a1ac07b68c5ef01ad446453afae08a143225",
+      "rationale": "createAndAddTag checks conversations.assign through loadBulkTargets and additionally requires checklists.manage when creating a new tag, matching tags.create (#478)."
+    },
+    {
       "file": "packages/convex/convex/conversations.ts",
       "handlerCount": 11,
       "digest": "6894c6a1f70156ba02834172a99053a2dca3d059132e4cbd248dfb4285a25fcb",

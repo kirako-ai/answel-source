@@ -53,6 +53,8 @@ export interface InboxConversation {
     senderType?: "agent" | "visitor" | "bot";
     translation?: { text: string } | null;
   } | null;
+  // Tags applied to this conversation (#478)
+  tags?: InboxTag[];
   // Set on inbox search results (#185)
   match?: InboxSearchMatch | null;
   matchedContact?: boolean;

@@ -7,15 +7,17 @@ import { createError, throwNotAuthenticated, throwNotFound } from "./utils/error
 import { applyConversationAssignment, assertAssignableMember } from "./lib/conversationAssignment";
 import { applyConversationStatus } from "./lib/conversationStatus";
 import { applyConversationTag, removeConversationTag } from "./lib/conversationTagging";
+import { createTag } from "./tags";
 
 /**
- * Bulk actions on inbox conversations (#186). Each action takes at most
+ * Bulk actions on inbox conversations (#186, #478). Each action takes at most
  * MAX_BULK_CONVERSATIONS ids, checks the member's permission on the workspace, and applies the
  * same logic as the single action to each conversation of that workspace. A conversation that
  * does not exist or belongs to another workspace is reported as failed, without telling which.
  */
 
 export const MAX_BULK_CONVERSATIONS = 100;
+export const MAX_TAG_NAME_LENGTH = 50;
 
 const idsValidator = v.array(v.id("conversations"));
 
@@ -152,6 +154,60 @@ export const removeTag = mutation({
     await loadWorkspaceTag(ctx, args.tagId, args.workspaceId);
     for (const conversation of conversations) {
       await removeConversationTag(ctx, conversation._id, args.tagId);
+    }
+    return { succeeded: conversations.map((c) => c._id), failed };
+  },
+});
+
+/** Create a workspace tag (or reuse an existing one with the same name) and apply it to conversations. */
+export const createAndAddTag = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    ids: idsValidator,
+    name: v.string(),
+    color: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<BulkResult> => {
+    const name = args.name.trim();
+    if (!name) {
+      throw createError("INVALID_INPUT", "Tag name is required");
+    }
+    if (name.length > MAX_TAG_NAME_LENGTH) {
+      throw createError(
+        "INVALID_INPUT",
+        `Tag name must be at most ${MAX_TAG_NAME_LENGTH} characters`
+      );
+    }
+
+    const { userId, conversations, failed } = await loadBulkTargets(
+      ctx,
+      args,
+      "conversations.assign"
+    );
+
+    const existing = await ctx.db
+      .query("tags")
+      .withIndex("by_workspace_name", (q) => q.eq("workspaceId", args.workspaceId).eq("name", name))
+      .first();
+
+    if (!existing) {
+      await requirePermission(ctx, userId, args.workspaceId, "checklists.manage");
+    }
+
+    if (conversations.length === 0) {
+      return { succeeded: [], failed };
+    }
+
+    const tagId =
+      existing?._id ?? (await createTag(ctx, args.workspaceId, { name, color: args.color }));
+
+    for (const conversation of conversations) {
+      await applyConversationTag(ctx, {
+        conversationId: conversation._id,
+        tagId,
+        appliedBy: "manual",
+        appliedByUserId: userId,
+      });
     }
     return { succeeded: conversations.map((c) => c._id), failed };
   },

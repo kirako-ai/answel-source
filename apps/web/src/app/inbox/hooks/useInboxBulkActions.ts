@@ -31,12 +31,17 @@ const BULK_ADD_TAG_REF = webMutationRef<BulkTargetArgs & { tagId: Id<"tags"> }, 
 const BULK_REMOVE_TAG_REF = webMutationRef<BulkTargetArgs & { tagId: Id<"tags"> }, InboxBulkResult>(
   "conversationBulk:removeTag"
 );
+const BULK_CREATE_AND_ADD_TAG_REF = webMutationRef<
+  BulkTargetArgs & { name: string; color?: string },
+  InboxBulkResult
+>("conversationBulk:createAndAddTag");
 
 export type InboxBulkAction =
   | { type: "assign"; agentId: Id<"users"> | null }
   | { type: "status"; status: "open" | "closed" }
   | { type: "addTag"; tagId: Id<"tags"> }
-  | { type: "removeTag"; tagId: Id<"tags"> };
+  | { type: "removeTag"; tagId: Id<"tags"> }
+  | { type: "createAndAddTag"; name: string };
 
 export type InboxBulkFeedback = { tone: "success" | "error"; message: string };
 
@@ -60,6 +65,7 @@ export function useInboxBulkActions(workspaceId: Id<"workspaces"> | null | undef
   const bulkUpdateStatus = useWebMutation(BULK_UPDATE_STATUS_REF);
   const bulkAddTag = useWebMutation(BULK_ADD_TAG_REF);
   const bulkRemoveTag = useWebMutation(BULK_REMOVE_TAG_REF);
+  const bulkCreateAndAddTag = useWebMutation(BULK_CREATE_AND_ADD_TAG_REF);
   const [isRunning, setIsRunning] = useState(false);
   const [feedback, setFeedback] = useState<InboxBulkFeedback | null>(null);
 
@@ -79,7 +85,9 @@ export function useInboxBulkActions(workspaceId: Id<"workspaces"> | null | undef
               ? await bulkUpdateStatus({ ...target, status: action.status })
               : action.type === "addTag"
                 ? await bulkAddTag({ ...target, tagId: action.tagId })
-                : await bulkRemoveTag({ ...target, tagId: action.tagId });
+                : action.type === "removeTag"
+                  ? await bulkRemoveTag({ ...target, tagId: action.tagId })
+                  : await bulkCreateAndAddTag({ ...target, name: action.name });
         setFeedback(describeBulkResult(result));
         return true;
       } catch (error) {
@@ -93,7 +101,7 @@ export function useInboxBulkActions(workspaceId: Id<"workspaces"> | null | undef
         setIsRunning(false);
       }
     },
-    [bulkAddTag, bulkAssign, bulkRemoveTag, bulkUpdateStatus, workspaceId]
+    [bulkAddTag, bulkAssign, bulkCreateAndAddTag, bulkRemoveTag, bulkUpdateStatus, workspaceId]
   );
 
   return {

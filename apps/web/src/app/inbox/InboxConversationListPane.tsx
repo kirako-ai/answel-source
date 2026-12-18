@@ -406,6 +406,33 @@ export function InboxConversationListPane({
                           )}
                       </div>
                     )}
+                    {conversation.tags && conversation.tags.length > 0 && (
+                      <div
+                        className="mt-1.5 flex flex-wrap items-center gap-1"
+                        data-testid={`conversation-tags-${conversation._id}`}
+                      >
+                        {conversation.tags.slice(0, 3).map((tag) => (
+                          <span
+                            key={tag._id}
+                            className="inline-flex max-w-[120px] items-center gap-1 truncate rounded-full border border-border-strong/70 bg-surface-2/70 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground"
+                          >
+                            {tag.color ? (
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: tag.color }}
+                              />
+                            ) : null}
+                            <span className="truncate">{tag.name}</span>
+                          </span>
+                        ))}
+                        {conversation.tags.length > 3 && (
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            +{conversation.tags.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="mt-1.5 flex items-center justify-between gap-2">
                       <RowTimestamp timestamp={conversation.lastMessageAt || conversation.createdAt} />
                       <Badge

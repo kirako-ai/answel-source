@@ -80,9 +80,35 @@ describe("InboxBulkActionBar (#186)", () => {
     expect(props.onAction).toHaveBeenLastCalledWith({ type: "removeTag", tagId: vipTag });
   });
 
-  it("hides the tag menu when the workspace has no tags", () => {
-    renderBar({ tags: [] });
-    expect(screen.queryByTestId("inbox-bulk-tag")).toBeNull();
+  it("shows the tag action even when the workspace has no tags and lets an agent create and apply one (#478)", () => {
+    const props = renderBar({ tags: [] });
+    fireEvent.click(screen.getByTestId("inbox-bulk-tag"));
+    expect(screen.getByTestId("inbox-bulk-tag-empty").textContent).toContain("No tags yet");
+
+    const submit = screen.getByTestId("inbox-bulk-create-tag") as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    const input = screen.getByTestId("inbox-bulk-new-tag-input");
+    fireEvent.change(input, { target: { value: "   " } });
+    expect(submit.disabled).toBe(true);
+
+    fireEvent.change(input, { target: { value: "  Priority  " } });
+    expect(submit.disabled).toBe(false);
+    fireEvent.submit(screen.getByTestId("inbox-bulk-create-tag-form"));
+
+    expect(props.onAction).toHaveBeenLastCalledWith({
+      type: "createAndAddTag",
+      name: "Priority",
+    });
+    expect(screen.queryByTestId("inbox-bulk-tag-menu")).toBeNull();
+  });
+
+  it("closes an open menu on Escape", () => {
+    renderBar();
+    fireEvent.click(screen.getByTestId("inbox-bulk-tag"));
+    expect(screen.getByTestId("inbox-bulk-tag-menu")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("inbox-bulk-tag-menu")).toBeNull();
   });
 
   it("disables the actions while running or above the cap", () => {
@@ -176,5 +202,30 @@ describe("conversation list selection", () => {
     );
     fireEvent.click(selectAll);
     expect(props.onToggleSelectAll).toHaveBeenCalled();
+  });
+
+  it("displays tags on conversation rows with overflow count (#478)", () => {
+    renderList({
+      conversations: [
+        {
+          _id: "conv_tagged" as Id<"conversations">,
+          createdAt: 1000,
+          status: "open",
+          visitor: { name: "Tagged Visitor" },
+          tags: [
+            { _id: "tag_1" as Id<"tags">, name: "VIP", color: "#5CE1E6" },
+            { _id: "tag_2" as Id<"tags">, name: "Billing" },
+            { _id: "tag_3" as Id<"tags">, name: "Urgent" },
+            { _id: "tag_4" as Id<"tags">, name: "Enterprise" },
+          ],
+        },
+      ],
+    });
+    const rowTags = screen.getByTestId("conversation-tags-conv_tagged");
+    expect(rowTags.textContent).toContain("VIP");
+    expect(rowTags.textContent).toContain("Billing");
+    expect(rowTags.textContent).toContain("Urgent");
+    expect(rowTags.textContent).not.toContain("Enterprise");
+    expect(rowTags.textContent).toContain("+1");
   });
 });
