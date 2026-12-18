@@ -30,11 +30,31 @@ export function computeUserHash(userId: string, secret: string): string {
 }
 
 type CurrentUser = {
-  user: { _id: string; email?: string; name?: string; workspaceId?: string } | null;
+  user: {
+    _id: string;
+    email?: string;
+    name?: string;
+    workspaceId?: string;
+    createdAt?: number;
+  } | null;
   workspaces: Array<{ _id: string; name: string }>;
 } | null;
 
-type BillingStatus = { status: string };
+type BillingStatus = {
+  status: string;
+  seats?: { members?: number };
+  founder?: { current?: boolean };
+};
+
+function resolvePlanLabel(billing: BillingStatus): string {
+  if (billing.status === "none") {
+    return "none";
+  }
+  if (billing.status === "trialing" || billing.status === "trial_expired") {
+    return "trial";
+  }
+  return billing.founder?.current ? "founder" : "standard";
+}
 
 const CURRENT_USER_REF = serverQueryRef<Record<string, never>, CurrentUser>("auth:currentUser");
 const BILLING_STATUS_REF = serverQueryRef<{ workspaceId: string }, BillingStatus>(
@@ -49,7 +69,7 @@ export type SupportIdentity = {
     email?: string;
     name?: string;
     userHash: string;
-    customAttributes: Record<string, string>;
+    customAttributes: Record<string, string | number>;
   };
 };
 
@@ -71,7 +91,10 @@ export async function buildSupportIdentity(
     current.workspaces.find((candidate) => candidate._id === current.user?.workspaceId) ??
     current.workspaces[0];
 
-  const customAttributes: Record<string, string> = {};
+  const customAttributes: Record<string, string | number> = {};
+  if (typeof current.user.createdAt === "number") {
+    customAttributes.signedUpAt = new Date(current.user.createdAt).toISOString().slice(0, 10);
+  }
   if (workspace) {
     customAttributes.workspace = workspace.name;
     customAttributes.workspaceId = workspace._id;
@@ -81,7 +104,11 @@ export async function buildSupportIdentity(
         { workspaceId: workspace._id },
         authToken
       );
-      customAttributes.plan = billing.status;
+      customAttributes.plan = resolvePlanLabel(billing);
+      customAttributes.subscriptionStatus = billing.status;
+      if (typeof billing.seats?.members === "number") {
+        customAttributes.memberCount = billing.seats.members;
+      }
     } catch {
       // Billing unreadable: support still sees who writes.
     }

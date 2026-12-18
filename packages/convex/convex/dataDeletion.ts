@@ -2,6 +2,10 @@ import { v } from "convex/values";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import {
+  isKirakoContactSyncConfigured,
+  readKirakoWorkspaceIdEnv,
+} from "./lib/kirakoContactSync";
 import { emitContactDeleted } from "./webhooks/emit";
 
 /**
@@ -493,9 +497,13 @@ async function cleanupMember(
     .first();
   const user = await ctx.db.get(userId);
   if (!user) return true;
+  const isKirakoTarget = readKirakoWorkspaceIdEnv() === String(workspaceId);
   if (otherMembership) {
     if (user.workspaceId === workspaceId) {
       await ctx.db.patch(userId, { workspaceId: otherMembership.workspaceId });
+    }
+    if (!isKirakoTarget && isKirakoContactSyncConfigured()) {
+      await ctx.scheduler.runAfter(0, internal.kirakoContactSync.syncUser, { userId });
     }
     return true;
   }
@@ -505,6 +513,9 @@ async function cleanupMember(
   await ctx.db.delete(userId);
   budget.left -= 1;
   budget.deleted += 1;
+  if (!isKirakoTarget && isKirakoContactSyncConfigured()) {
+    await ctx.scheduler.runAfter(0, internal.kirakoContactSync.removeUser, { userId });
+  }
   return true;
 }
 

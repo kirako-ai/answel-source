@@ -15,6 +15,10 @@ import { logAudit } from "./auditLogs";
 import { revokeMemberGrants } from "./oauth";
 import { scheduleSeatSync } from "./billing/seats";
 import { startAccountDataDeletion, startDataDeletion } from "./dataDeletion";
+import {
+  removeUserContactInDb,
+  scheduleWorkspaceMemberContactSync,
+} from "./kirakoContactSync";
 import { createError, throwNotAuthenticated } from "./utils/errors";
 
 /**
@@ -263,6 +267,7 @@ async function deleteAccount(
     if (!item.workspace) continue;
     await revokeMemberGrants(ctx, user._id, membership.workspaceId, user._id);
     await scheduleSeatSync(ctx, membership.workspaceId);
+    await scheduleWorkspaceMemberContactSync(ctx, membership.workspaceId);
     await logAudit(ctx, {
       workspaceId: membership.workspaceId,
       actorId: user._id,
@@ -295,6 +300,7 @@ async function deleteAccount(
   }
 
   await ctx.db.delete(user._id);
+  await removeUserContactInDb(ctx, user._id);
   await startAccountDataDeletion(ctx, user._id);
   return { deletedWorkspaceCount: toDelete.length };
 }

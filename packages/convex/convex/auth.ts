@@ -4,6 +4,10 @@ import { Doc, Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { createError } from "./utils/errors";
 import { adoptHelpCenterSlugFromName, createOwnWorkspace } from "./lib/signupWorkspace";
+import {
+  scheduleUserContactSync,
+  scheduleWorkspaceMemberContactSync,
+} from "./kirakoContactSync";
 
 // Re-export Convex Auth functions so they're available as api.auth.signIn, api.auth.signOut
 export { signIn, signOut, store, isAuthenticated } from "./authConvex";
@@ -16,6 +20,7 @@ export const fixUserEmail = internalMutation({
   },
   handler: async (ctx, args) => {
     await ctx.db.patch(args.userId, { email: args.newEmail });
+    await scheduleUserContactSync(ctx, args.userId);
     return { success: true };
   },
 });
@@ -130,6 +135,7 @@ export const switchWorkspace = mutation({
     }
 
     await ctx.db.patch(user._id, { workspaceId: args.workspaceId });
+    await scheduleUserContactSync(ctx, user._id);
 
     return {
       user: {
@@ -207,6 +213,12 @@ export const completeSignupProfile = mutation({
       }
     }
 
+    if (workspaceNameUpdated && workspaceId) {
+      await scheduleWorkspaceMemberContactSync(ctx, workspaceId);
+    } else if (userNameUpdated) {
+      await scheduleUserContactSync(ctx, user._id);
+    }
+
     return { success: true, userNameUpdated, workspaceNameUpdated };
   },
 });
@@ -252,6 +264,7 @@ export const createFirstWorkspace = mutation({
       { name: user.name, email: user.email, workspaceName: trimmedName },
       Date.now()
     );
+    await scheduleUserContactSync(ctx, userId);
     return { workspaceId };
   },
 });
@@ -341,6 +354,9 @@ export const updateMyProfile = mutation({
 
     if (Object.keys(patch).length > 0) {
       await ctx.db.patch(user._id, patch);
+      if (patch.name !== undefined) {
+        await scheduleUserContactSync(ctx, user._id);
+      }
     }
 
     const updated = await ctx.db.get(user._id);

@@ -27,6 +27,10 @@ import {
 } from "./lib/helpCenterLanguages";
 import { isWidgetAvailable, startWorkspaceTrial } from "./billing/access";
 import {
+  scheduleUserContactSync,
+  scheduleWorkspaceMemberContactSync,
+} from "./kirakoContactSync";
+import {
   generateUniqueHelpCenterSlug,
   isHelpCenterSlugTaken,
   validateHelpCenterSlug,
@@ -121,6 +125,7 @@ export const create = authMutation({
       createdAt: Date.now(),
     });
     await startWorkspaceTrial(ctx, workspaceId);
+    await scheduleUserContactSync(ctx, ctx.user._id);
 
     await logAudit(ctx, {
       workspaceId,
@@ -174,6 +179,7 @@ export const rename = authMutation({
     const previousName = workspace.name;
     if (previousName !== trimmed) {
       await ctx.db.patch(args.workspaceId, { name: trimmed });
+      await scheduleWorkspaceMemberContactSync(ctx, args.workspaceId);
       await logAudit(ctx, {
         workspaceId: args.workspaceId,
         actorId: ctx.user._id,
@@ -323,6 +329,7 @@ export const getOrCreateDefault = authMutation({
       createdAt: Date.now(),
     });
     await startWorkspaceTrial(ctx, id);
+    await scheduleUserContactSync(ctx, ctx.user._id);
 
     await logAudit(ctx, {
       workspaceId: id,

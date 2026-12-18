@@ -25,6 +25,10 @@ import { logAudit } from "./auditLogs";
 import { revokeMemberGrants } from "./oauth";
 import { createError } from "./utils/errors";
 import { scheduleSeatSync } from "./billing/seats";
+import {
+  scheduleUserContactSync,
+  scheduleWorkspaceMemberContactSync,
+} from "./kirakoContactSync";
 import { isReviewDemoEmail } from "./reviewDemo";
 import {
   generateInvitationToken,
@@ -180,6 +184,7 @@ export const add = authMutation({
       createdAt: Date.now(),
     });
     await scheduleSeatSync(ctx, args.workspaceId);
+    await scheduleWorkspaceMemberContactSync(ctx, args.workspaceId);
 
     await logAudit(ctx, {
       workspaceId: args.workspaceId,
@@ -290,6 +295,8 @@ export const remove = authMutation({
     // The apps they connected by OAuth (#270) lose their access with them
     await revokeMemberGrants(ctx, membership.userId, membership.workspaceId, ctx.user._id);
     await scheduleSeatSync(ctx, membership.workspaceId);
+    await scheduleWorkspaceMemberContactSync(ctx, membership.workspaceId);
+    await scheduleUserContactSync(ctx, membership.userId);
 
     await logAudit(ctx, {
       workspaceId: membership.workspaceId,
@@ -357,6 +364,7 @@ export const createInvitation = internalMutation({
         createdAt: Date.now(),
       });
       await scheduleSeatSync(ctx, args.workspaceId);
+      await scheduleWorkspaceMemberContactSync(ctx, args.workspaceId);
 
       await logAudit(ctx, {
         workspaceId: args.workspaceId,
@@ -515,6 +523,7 @@ export const acceptInvitation = mutation({
 
     await ctx.db.patch(args.invitationId, { status: "accepted" });
     await scheduleSeatSync(ctx, invitation.workspaceId);
+    await scheduleWorkspaceMemberContactSync(ctx, invitation.workspaceId);
 
     // An account without a workspace of its own opens in the one it just joined
     if (!user.workspaceId || !user.role) {

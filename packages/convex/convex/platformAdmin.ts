@@ -38,6 +38,7 @@ import {
   platformAdminQuery,
 } from "./lib/platformAdmin";
 import { createError, throwNotFound } from "./utils/errors";
+import { scheduleWorkspaceMemberContactSync } from "./kirakoContactSync";
 
 // Bounds of the actions (#416)
 export const MAX_TRIAL_EXTENSION_DAYS = 30;
@@ -663,6 +664,7 @@ export const extendTrial = platformAdminMutation({
       // The "trial ends in 3 days" e-mail goes out again before the new end
       trialEndingReminderSentAt: undefined,
     });
+    await scheduleWorkspaceMemberContactSync(ctx, args.workspaceId);
     await logPlatformAction(ctx, ctx.admin, {
       action: "trial.extended",
       workspaceId: args.workspaceId,

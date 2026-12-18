@@ -14,6 +14,7 @@ import { buildSignInCodeEmail, emailFrom } from "./email";
 import { createOwnWorkspace, hasPendingInvitation } from "./lib/signupWorkspace";
 import { REVIEW_DEMO_PROVIDER_ID, authorizeReviewDemo, reviewDemoCrypto } from "./reviewDemo";
 import { rememberAppleRefreshToken } from "./lib/appleSignIn";
+import { scheduleUserContactSync } from "./kirakoContactSync";
 
 const EMAIL_CODE_MAX_AGE_SECONDS = 60 * 10; // 10 minutes
 const E2E_EMAIL_SUFFIX = "@test.example.com";
@@ -215,6 +216,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
           args.profile.appleRefreshToken
         );
       }
+      await scheduleUserContactSync(ctx, userId);
       return userId;
     },
   },

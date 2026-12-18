@@ -39,6 +39,7 @@ import {
 } from "./config";
 import { claimFounderSlot, founderPriceAtCheckout } from "./founder";
 import { countPendingInvitations, countWorkspaceMembers } from "./seats";
+import { scheduleWorkspaceMemberContactSync } from "../kirakoContactSync";
 
 const LIFECYCLE_BATCH_SIZE = 50;
 
@@ -358,6 +359,7 @@ export const applyStripeSubscription = internalMutation({
           })
         : {}),
     });
+    await scheduleWorkspaceMemberContactSync(ctx, row.workspaceId);
     return { applied: true };
   },
 });
@@ -397,6 +399,7 @@ export const endSubscriptionForPaymentReversal = internalMutation({
       },
       lastStripeEventAt: Math.max(row.lastStripeEventAt ?? 0, args.eventCreatedAt),
     });
+    await scheduleWorkspaceMemberContactSync(ctx, row.workspaceId);
     return { applied: true };
   },
 });
@@ -422,6 +425,7 @@ export const startTrialsForExistingWorkspaces = internalMutation({
     for (const workspace of page.page) {
       if (!(await getWorkspaceSubscription(ctx, workspace._id))) {
         await startWorkspaceTrial(ctx, workspace._id, now);
+        await scheduleWorkspaceMemberContactSync(ctx, workspace._id);
         started += 1;
       }
     }
@@ -486,6 +490,7 @@ export const runLifecycle = internalMutation({
         row._id,
         statusTransitionPatch(row, "trial_expired", now, { readOnlyFrom: row.trialEndsAt })
       );
+      await scheduleWorkspaceMemberContactSync(ctx, row.workspaceId);
       processed += 1;
     }
 

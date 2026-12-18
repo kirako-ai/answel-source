@@ -43,7 +43,13 @@ describe("buildSupportIdentity", () => {
   });
 
   const signedIn = {
-    user: { _id: "user_1", email: "jane@example.com", name: "Jane", workspaceId: "ws_a" },
+    user: {
+      _id: "user_1",
+      email: "jane@example.com",
+      name: "Jane",
+      workspaceId: "ws_a",
+      createdAt: Date.UTC(2026, 11, 16, 14, 30, 0),
+    },
     workspaces: [
       { _id: "ws_a", name: "Acme" },
       { _id: "ws_b", name: "Beta" },
@@ -52,7 +58,11 @@ describe("buildSupportIdentity", () => {
 
   it("identifies the member with a hash, attributes and the support workspace", async () => {
     queries.currentUser.mockResolvedValue(signedIn);
-    queries.billing.mockResolvedValue({ status: "trialing" });
+    queries.billing.mockResolvedValue({
+      status: "trialing",
+      founder: { current: false },
+      seats: { members: 3 },
+    });
 
     const identity = await buildSupportIdentity(config, "token", "ws_b");
 
@@ -66,9 +76,41 @@ describe("buildSupportIdentity", () => {
         email: "jane@example.com",
         name: "Jane",
         userHash: computeUserHash("user_1", "s3cret"),
-        customAttributes: { workspace: "Beta", workspaceId: "ws_b", plan: "trialing" },
+        customAttributes: {
+          signedUpAt: "2026-12-16",
+          workspace: "Beta",
+          workspaceId: "ws_b",
+          plan: "trial",
+          subscriptionStatus: "trialing",
+          memberCount: 3,
+        },
       },
     });
+  });
+
+  it("maps founder and standard paid plans consistently with backend contact sync", async () => {
+    queries.currentUser.mockResolvedValue(signedIn);
+    queries.billing.mockResolvedValue({
+      status: "active",
+      founder: { current: true },
+      seats: { members: 2 },
+    });
+
+    const founderIdentity = await buildSupportIdentity(config, "token", "ws_a");
+    expect(founderIdentity?.user.customAttributes.plan).toBe("founder");
+    expect(founderIdentity?.user.customAttributes.subscriptionStatus).toBe("active");
+    expect(founderIdentity?.user.customAttributes.memberCount).toBe(2);
+
+    queries.billing.mockResolvedValue({
+      status: "active",
+      founder: { current: false },
+      seats: { members: 5 },
+    });
+
+    const standardIdentity = await buildSupportIdentity(config, "token", "ws_a");
+    expect(standardIdentity?.user.customAttributes.plan).toBe("standard");
+    expect(standardIdentity?.user.customAttributes.subscriptionStatus).toBe("active");
+    expect(standardIdentity?.user.customAttributes.memberCount).toBe(5);
   });
 
   it("ignores a workspace the member does not belong to", async () => {
@@ -86,7 +128,11 @@ describe("buildSupportIdentity", () => {
 
     const identity = await buildSupportIdentity(config, "token", undefined);
 
-    expect(identity?.user.customAttributes).toEqual({ workspace: "Acme", workspaceId: "ws_a" });
+    expect(identity?.user.customAttributes).toEqual({
+      signedUpAt: "2026-12-16",
+      workspace: "Acme",
+      workspaceId: "ws_a",
+    });
   });
 
   it("returns nothing without a signed-in user", async () => {
