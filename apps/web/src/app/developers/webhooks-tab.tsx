@@ -386,7 +386,7 @@ export function WebhooksTab({ workspaceId, isAdmin }: WebhooksTabProps): React.J
           </div>
 
           <a
-            href="https://docs.answel.com/docs/api"
+            href="https://answel.com/docs/api"
             target="_blank"
             rel="noreferrer"
             className="group inline-flex items-center gap-1 text-sm text-primary hover:underline"

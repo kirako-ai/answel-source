@@ -84,6 +84,9 @@ const STATUS_BADGES: Record<string, { label: string; dot: BadgeDotColor }> = {
 
 const OTHER_COUNTRY = "OTHER";
 const FOUNDER_WINDOW_LABEL = "Dec 31, 2026";
+const TERMS_OF_SERVICE_URL = "https://answel.com/terms";
+const PRIVACY_POLICY_URL = "https://answel.com/privacy";
+const DPA_URL = "https://answel.com/dpa";
 
 function UsageGauge({
   label,
@@ -592,6 +595,39 @@ export function BillingSettingsSection({
               )}
             </div>
           )}
+
+          <div className="px-5 py-4" data-testid="billing-legal-links">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Subscriptions are governed by the{" "}
+              <a
+                href={TERMS_OF_SERVICE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 transition-colors hover:text-foreground"
+              >
+                Terms of Service
+              </a>{" "}
+              and{" "}
+              <a
+                href={DPA_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 transition-colors hover:text-foreground"
+              >
+                Data Processing Agreement (DPA)
+              </a>
+              . See also our{" "}
+              <a
+                href={PRIVACY_POLICY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 transition-colors hover:text-foreground"
+              >
+                Privacy Policy
+              </a>
+              .
+            </p>
+          </div>
         </>
       )}
     </SettingGroup>

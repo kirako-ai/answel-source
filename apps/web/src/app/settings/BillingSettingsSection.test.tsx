@@ -187,4 +187,29 @@ describe("BillingSettingsSection", () => {
     rerender(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
     expect(screen.queryByText(/Your payment is being confirmed/)).not.toBeInTheDocument();
   });
+
+  it("links to Terms of Service, DPA, and Privacy Policy on Settings > Billing", () => {
+    billingStatusRef.current = makeBilling({
+      status: "trialing",
+      trialEndsAt: Date.now() + 10 * 24 * 60 * 60 * 1000,
+      hasBillingAccount: false,
+    });
+
+    render(<BillingSettingsSection workspaceId={WORKSPACE_ID} />);
+
+    const termsLink = screen.getByRole("link", { name: "Terms of Service" });
+    expect(termsLink).toHaveAttribute("href", "https://answel.com/terms");
+    expect(termsLink).toHaveAttribute("target", "_blank");
+    expect(termsLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const dpaLink = screen.getByRole("link", { name: "Data Processing Agreement (DPA)" });
+    expect(dpaLink).toHaveAttribute("href", "https://answel.com/dpa");
+    expect(dpaLink).toHaveAttribute("target", "_blank");
+    expect(dpaLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const privacyLink = screen.getByRole("link", { name: "Privacy Policy" });
+    expect(privacyLink).toHaveAttribute("href", "https://answel.com/privacy");
+    expect(privacyLink).toHaveAttribute("target", "_blank");
+    expect(privacyLink).toHaveAttribute("rel", "noopener noreferrer");
+  });
 });

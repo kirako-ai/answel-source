@@ -7,7 +7,7 @@ import { Badge, Button, Snippet, cn, toast, useCopyToClipboard } from "@answel/u
 const WIDGET_SRC = "https://cdn.answel.com/widget.js";
 const IOS_PACKAGE_URL = "https://github.com/kirako-ai/answel-ios";
 const ANDROID_DEPENDENCY = 'implementation("com.answel:answel-android:0.1.0")';
-const DOCS_URL = "https://docs.answel.com/docs";
+const DOCS_URL = "https://answel.com/docs";
 
 export interface PlatformInstallSnippetsProps {
   workspaceId: string;

@@ -65,7 +65,7 @@ function DevelopersContent(): React.JSX.Element {
         actions={
           <>
             <Link
-              href="https://docs.answel.com"
+              href="https://answel.com/docs"
               target="_blank"
               rel="noreferrer"
               className={buttonVariants({ variant: "outline", size: "sm" })}

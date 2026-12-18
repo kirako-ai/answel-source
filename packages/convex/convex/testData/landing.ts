@@ -952,10 +952,10 @@ Release readiness combines functional quality checks with security and operation
         text: "Read the docs to deploy answel on your own infrastructure in minutes.",
         style: "floating" as const,
         dismissible: true,
-        buttons: [{ text: "View Docs", action: "url" as const, url: "https://docs.answel.com" }],
+        buttons: [{ text: "View Docs", action: "url" as const, url: "https://answel.com/docs" }],
         clickAction: {
           type: "open_url" as const,
-          url: "https://docs.answel.com",
+          url: "https://answel.com/docs",
         },
       },
       status: "active",

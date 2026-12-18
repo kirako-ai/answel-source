@@ -15,6 +15,14 @@ export interface LegalDoc {
   file: string;
   title: string;
   description: string;
+  /** ISO date (YYYY-MM-DD) of the latest substantive update to the legal text. */
+  lastUpdated: string;
+}
+
+export interface LoadedLegalDoc {
+  markdown: string;
+  lastUpdatedIso: string;
+  lastUpdatedLabel: string;
 }
 
 export const legalDocs = {
@@ -23,12 +31,14 @@ export const legalDocs = {
     file: "conditions-generales.md",
     title: "Terms of Service",
     description: "The terms that govern the use of answel and the purchase of subscriptions.",
+    lastUpdated: "2026-12-14",
   },
   privacy: {
     slug: "privacy",
     file: "politique-de-confidentialite.md",
     title: "Privacy Policy",
     description: "How Kirako processes personal data in connection with answel.",
+    lastUpdated: "2026-12-16",
   },
   dpa: {
     slug: "dpa",
@@ -36,22 +46,77 @@ export const legalDocs = {
     title: "Data Processing Agreement",
     description:
       "The data processing agreement (GDPR, article 28) between Kirako and answel customers.",
+    lastUpdated: "2026-12-14",
   },
   subprocessors: {
     slug: "subprocessors",
     file: "sous-traitants.md",
     title: "Sub-processors",
     description: "The providers that process data for answel, where, and under which safeguards.",
+    lastUpdated: "2026-12-16",
   },
   legal: {
     slug: "legal",
     file: "mentions-legales.md",
     title: "Legal notice",
     description: "Publisher, hosting and contact details for answel.com.",
+    lastUpdated: "2026-12-13",
   },
 } satisfies Record<string, LegalDoc>;
 
 export type LegalSlug = keyof typeof legalDocs;
+
+const legalDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function formatLegalDate(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? isoDate : legalDateFormatter.format(parsed);
+}
+
+const LAST_UPDATED_LINE = /^Last updated:\s*(.+?)\.?\s*$/i;
+
+function extractLastUpdated(
+  markdown: string,
+  fallbackIso: string
+): { markdown: string; lastUpdatedIso: string; lastUpdatedLabel: string } {
+  const lines = markdown.split("\n");
+  let extractedLabel: string | null = null;
+  const kept: string[] = [];
+
+  for (const line of lines) {
+    const match = LAST_UPDATED_LINE.exec(line.trim());
+    if (match) {
+      extractedLabel = match[1].trim();
+      continue;
+    }
+    kept.push(line);
+  }
+
+  const cleaned = kept.join("\n").trimEnd();
+  if (!extractedLabel) {
+    return {
+      markdown: cleaned,
+      lastUpdatedIso: fallbackIso,
+      lastUpdatedLabel: formatLegalDate(fallbackIso),
+    };
+  }
+
+  const parsedMs = Date.parse(`${extractedLabel} UTC`);
+  const lastUpdatedIso = Number.isNaN(parsedMs)
+    ? fallbackIso
+    : new Date(parsedMs).toISOString().slice(0, 10);
+
+  return {
+    markdown: cleaned,
+    lastUpdatedIso,
+    lastUpdatedLabel: extractedLabel,
+  };
+}
 
 const legalDir = path.join(process.cwd(), "../../docs/juridique");
 
@@ -102,7 +167,7 @@ function publicSubprocessors(markdown: string): string {
   return out.join("\n");
 }
 
-export async function loadLegalDoc(slug: LegalSlug): Promise<string | null> {
+export async function loadLegalDoc(slug: LegalSlug): Promise<LoadedLegalDoc | null> {
   const doc: LegalDoc = legalDocs[slug];
   let raw: string;
   try {
@@ -111,5 +176,6 @@ export async function loadLegalDoc(slug: LegalSlug): Promise<string | null> {
     return null;
   }
   const body = stripHeader(raw);
-  return rewriteLinks(slug === "subprocessors" ? publicSubprocessors(body) : body);
+  const publicBody = rewriteLinks(slug === "subprocessors" ? publicSubprocessors(body) : body);
+  return extractLastUpdated(publicBody, doc.lastUpdated);
 }
