@@ -919,31 +919,3 @@ function FragmentGroup({ label, rows }: { label: string; rows: FeatureRow[] }) {
     </>
   );
 }
-
-/** Compact 8-pillar scoreboard summary for the Homepage #compare section. */
-export function CompareScoreboardSummary() {
-  const pillars = [
-    { name: "Chat Widget & Live Translation", answel: "All 7 included", others: "Branding & translation gated" },
-    { name: "Shared Inbox & AI Draft Copilot", answel: "All 8 included", others: "+$29/seat Copilot or $295 plan" },
-    { name: "AI Support & Visitor Agent", answel: "500/mo included", others: "$0.99/outcome on Intercom" },
-    { name: "Help Center & Internal Docs", answel: "All 6 included", others: "$95–$295/mo on Crisp" },
-    { name: "Tours, Tooltips, Checklists & Series", answel: "All 8 included", others: "+$99/mo add-on or missing" },
-    { name: "Tickets, Kanban & Analytics", answel: "All 7 included", others: "$295/mo Plus on Crisp" },
-    { name: "Native iOS, Android & RN SDKs", answel: "All 5 included", others: "WebView / community on Chatwoot" },
-    { name: "MCP & Open Source", answel: "All 7 included", others: "Closed source or no hosted MCP" },
-  ];
-
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {pillars.map((p) => (
-        <div key={p.name} className="home-card flex flex-col gap-2 p-4 text-left">
-          <p className="text-[13.5px] font-medium leading-snug text-a-text">{p.name}</p>
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#5ce1e6]/35 bg-[#5ce1e6]/12 px-2 py-0.5 font-mono text-[10.5px] text-a-accent">
-            ✓ {p.answel}
-          </span>
-          <p className="mt-auto pt-1 text-[12px] text-a-muted">Elsewhere: {p.others}</p>
-        </div>
-      ))}
-    </div>
-  );
-}

@@ -56,3 +56,26 @@ export const competitors: Competitor[] = [
     note: "Open source and self-hostable: the Community Edition is free.",
   },
 ];
+
+/*
+ * Lowest paid plan of each vendor for a team of three, before AI overage, from the figures above
+ * (read again on December 28, 2026, unchanged). Shown on the home page. Intercom is the list price
+ * for seats billed annually, not its temporary price for new customers, which the note states.
+ */
+export const teamOfThree: { name: string; month: number; detail: string }[] = [
+  {
+    name: "Chatwoot",
+    month: 57,
+    detail: "Startups, 3 agents at $19. 300 AI credits a month.",
+  },
+  {
+    name: "Intercom",
+    month: 87,
+    detail: "Essential, 3 seats at $29 billed annually. AI at $0.99 per outcome.",
+  },
+  {
+    name: "Crisp",
+    month: 95,
+    detail: "Essentials, the first plan with a knowledge base. $25 of AI credits.",
+  },
+];

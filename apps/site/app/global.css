@@ -264,7 +264,7 @@ html:not(.dark) .site-mega-panel {
 }
 
 /*
- * Home page (direction C in dark, decision of 2026-12-14, refined by
+ * Home page (direction C in dark, decision of 2026-12-14, shortened on 2026-12-28, refined by
  * docs/design/homepage-improvements-2026-12-14.md): an architectural light system on a deeper
  * black, real captures lit from behind, hairlines instead of borders. Motion stays off with
  * prefers-reduced-motion; scroll parallax needs animation-timeline and degrades to static.
@@ -380,11 +380,6 @@ html:not(.dark) .home-install {
   background: rgb(255 255 255 / 0.06);
 }
 .home-copy:focus-visible,
-.home-tab:focus-visible,
-.home-chip-live:focus-visible,
-.home-swatch:focus-visible,
-.home-nps:focus-visible,
-.home-segmented button:focus-visible,
 .home-faq summary:focus-visible {
   outline: 2px solid var(--answel-accent);
   outline-offset: 2px;
@@ -405,35 +400,9 @@ html:not(.dark) .home-install {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 78%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 78%, transparent 100%);
 }
-.home-shot {
-  position: relative;
-  margin: 0;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #0b0b0c;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 50px 100px -40px rgb(0 0 0 / 0.9);
-}
-.home-shot::after {
-  /* Specular top edge. */
-  content: "";
-  position: absolute;
-  inset: 0 8% auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
-  pointer-events: none;
-}
 .home-fade {
   -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
   mask-image: linear-gradient(to bottom, #000 62%, transparent);
-}
-.home-float {
-  overflow: hidden;
-  border-radius: 16px;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    0 40px 80px -20px rgb(0 0 0 / 0.9);
 }
 
 /*
@@ -491,14 +460,6 @@ html:not(.dark) .home-install {
   padding: 10px 8px 10px 6px;
   border-bottom: 1px solid var(--hw-border);
 }
-.hw-icon-btn {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 8px;
-  color: var(--hw-muted);
-}
 .hw-logo {
   display: grid;
   width: 30px;
@@ -528,139 +489,6 @@ html:not(.dark) .home-install {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hw-dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 999px;
-  background: var(--hw-ok);
-}
-.hw-thread {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-  overflow: hidden;
-  padding: 12px;
-}
-.hw-msg {
-  display: flex;
-  max-width: 88%;
-  flex-direction: column;
-  gap: 4px;
-}
-.hw-msg-me {
-  align-self: flex-end;
-  align-items: flex-end;
-}
-.hw-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.hw-bubble {
-  border-radius: 16px;
-  padding: 8px 11px;
-  font-size: 12.5px;
-}
-.hw-msg-me .hw-bubble {
-  border-bottom-right-radius: 4px;
-  background: var(--hw-fill);
-  color: var(--hw-on-fill);
-}
-.hw-msg-them .hw-bubble {
-  border: 1px solid var(--hw-border);
-  border-bottom-left-radius: 4px;
-  background: var(--hw-surface-2);
-}
-.hw-ai {
-  border: 1px solid color-mix(in srgb, var(--hw-accent) 35%, transparent);
-  border-radius: 6px;
-  padding: 3px 6px;
-  background: color-mix(in srgb, var(--hw-accent) 8%, transparent);
-  color: var(--hw-accent);
-  font: 600 9.5px/1 var(--hw-mono);
-  letter-spacing: 0.08em;
-}
-.hw-sources {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 9px;
-  border-top: 1px solid var(--hw-border);
-  padding-top: 9px;
-}
-.hw-source {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--hw-accent);
-  font-size: 12px;
-  font-weight: 500;
-}
-.hw-source svg {
-  width: 13px;
-  height: 13px;
-}
-.hw-fb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--hw-muted);
-}
-.hw-fb button {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border: 1px solid var(--hw-border);
-  border-radius: 999px;
-  color: var(--hw-muted);
-  cursor: pointer;
-  transition:
-    border-color 150ms ease,
-    color 150ms ease;
-}
-.hw-fb button:hover {
-  border-color: var(--hw-border-strong);
-  color: var(--hw-text);
-}
-.hw-fb button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--hw-accent) 45%, var(--hw-border));
-  color: var(--hw-accent);
-}
-.hw-fb svg {
-  width: 13px;
-  height: 13px;
-}
-.hw-composer {
-  margin: 0 10px 10px;
-  border: 1px solid var(--hw-border-strong);
-  border-radius: 14px;
-  padding: 9px 8px 7px 11px;
-  background: var(--hw-surface);
-}
-.hw-composer-acts {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 6px;
-}
-.hw-send {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--hw-fill);
-  color: var(--hw-on-fill);
-}
-@media (prefers-reduced-motion: reduce) {
-  .hw-fb button {
-    transition: none;
-  }
-}
 .home-stage [data-only] {
   display: block;
 }
@@ -671,27 +499,8 @@ html:not(.dark) .home-install {
     display: none;
   }
 }
-.home-segmented {
-  display: inline-flex;
-  gap: 2px;
-  border-radius: 999px;
-  padding: 3px;
-  background: rgb(255 255 255 / 0.04);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-}
-.home-segmented button {
-  min-height: 36px;
-  min-width: 88px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: var(--answel-text-muted);
-}
-.home-segmented button[aria-pressed="true"] {
-  background: rgb(255 255 255 / 0.1);
-  color: var(--answel-text);
-}
 
-/* App window chrome (dots and address) and the iPhone frame. */
+/* App window chrome (dots and address). */
 .home-window {
   margin: 0;
   overflow: hidden;
@@ -702,34 +511,8 @@ html:not(.dark) .home-install {
     inset 0 1px 0 rgb(255 255 255 / 0.08),
     0 40px 80px -30px rgb(0 0 0 / 0.85);
 }
-.home-iphone {
-  position: relative;
-  border-radius: 54px;
-  padding: 11px;
-  background: linear-gradient(145deg, #3a3b3e, #1a1b1d 30%, #0c0c0d 60%, #2a2b2e);
-  box-shadow:
-    inset 0 0 0 1.5px rgb(255 255 255 / 0.16),
-    inset 0 0 0 4px #050506,
-    0 0 0 1px rgb(0 0 0 / 0.9),
-    0 60px 120px -40px rgb(0 0 0 / 0.95),
-    0 0 90px -30px rgb(92 225 230 / 0.25);
-}
-.home-iphone img {
-  border-radius: 44px;
-}
-.home-push {
-  position: absolute;
-  border-radius: 22px;
-  padding: 11px 13px;
-  background: rgb(34 34 38 / 0.9);
-  backdrop-filter: blur(24px) saturate(1.6);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    0 20px 40px -12px rgb(0 0 0 / 0.7);
-}
 
-/* Proof band under the hero: four verifiable facts between hairlines. */
+/* Proof band: four verifiable facts between hairlines. */
 .home-proof {
   position: relative;
   display: grid;
@@ -786,30 +569,9 @@ html:not(.dark) .home-proof::after {
 }
 
 /*
- * "Works with" row under the proof band: each brand's official logo, unmodified, on a neutral tile
- * of fixed size (so marks published only in colour sit next to monochrome ones without being
- * recoloured), with its name underneath. Hover lifts the tile border and the name, never the logo.
+ * Brand tile: the official logo, unmodified, on a neutral tile of fixed size (so marks published
+ * only in colour sit next to monochrome ones without being recoloured).
  */
-.home-works-with {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  row-gap: 18px;
-  max-width: 1180px;
-}
-/* Equal columns keep the tiles on a regular rhythm whatever the length of the name. */
-.home-works-with li {
-  display: flex;
-  width: 84px;
-  justify-content: center;
-}
-.home-works-with a {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  border-radius: 12px;
-}
 .home-logo-tile {
   display: flex;
   width: 48px;
@@ -831,25 +593,6 @@ html:not(.dark) .home-proof::after {
   height: 32px;
   border-radius: 8px;
 }
-.home-logo-name {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.25;
-  text-align: center;
-  text-wrap: balance;
-  color: rgb(255 255 255 / 0.6);
-  transition: color 200ms ease;
-}
-.home-works-with a:hover .home-logo-tile {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
-}
-.home-works-with a:hover .home-logo-name {
-  color: rgb(255 255 255 / 1);
-}
-.home-works-with a:focus-visible {
-  outline: 2px solid var(--answel-accent);
-  outline-offset: 4px;
-}
 /* Brands that publish a variant per background: show the one for the current theme. */
 .logo-on-light {
   display: none !important;
@@ -864,33 +607,8 @@ html:not(.dark) .home-logo-tile {
   background: #fff;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.09);
 }
-html:not(.dark) .home-logo-name {
-  color: rgb(0 0 0 / 0.55);
-}
-html:not(.dark) .home-works-with a:hover .home-logo-tile {
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.22);
-}
-html:not(.dark) .home-works-with a:hover .home-logo-name {
-  color: rgb(0 0 0 / 1);
-}
-/* One row of 13 on wide screens, otherwise balanced rows: 7 + 6, then 5 + 5 + 3 on phones. */
-@media (max-width: 1139px) {
-  .home-works-with {
-    max-width: calc(7 * 84px);
-  }
-}
-@media (max-width: 639px) {
-  .home-works-with {
-    max-width: calc(5 * 62px);
-    row-gap: 16px;
-  }
-  .home-works-with li {
-    width: 62px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .home-logo-tile,
-  .home-logo-name {
+  .home-logo-tile {
     transition: none;
   }
 }
@@ -1000,71 +718,6 @@ html:not(.dark) .home-works-with a:hover .home-logo-name {
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-.home-tablist {
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  align-self: stretch;
-  margin-left: -8px;
-}
-.home-tablist::after {
-  /* Sliding indicator under the active tab. */
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  height: 1.5px;
-  width: calc(100% / var(--tab-n));
-  transform: translateX(calc(var(--tab-i) * 100%));
-  background: var(--answel-accent);
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.home-tab {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0 12px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  white-space: nowrap;
-  color: rgb(255 255 255 / 0.5);
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-.home-tab:hover,
-.home-tab[aria-selected="true"] {
-  color: #ededed;
-}
-.home-chip {
-  display: inline-flex;
-  min-height: 30px;
-  align-items: center;
-  gap: 7px;
-  border-radius: 8px;
-  padding: 0 9px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: rgb(255 255 255 / 0.6);
-  background: rgb(255 255 255 / 0.03);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-}
-.home-chip-live {
-  color: #ededed;
-  cursor: pointer;
-}
-.home-chip-live i {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #4ade80;
-}
-.home-chip-live[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1px rgb(92 225 230 / 0.6);
-  color: #5ce1e6;
-}
 
 /* MCP session: a prompt, then tool calls with status and latency. */
 .home-mcp-call {
@@ -1077,126 +730,6 @@ html:not(.dark) .home-works-with a:hover .home-logo-name {
 .home-mcp-call[data-lit="true"] {
   background: rgb(92 225 230 / 0.05);
   box-shadow: inset 0 0 0 1px rgb(92 225 230 / 0.35);
-}
-
-/* Brand signature: a thin blinking text cursor, like the one in the logo bubble. */
-.home-cursor {
-  display: inline-block;
-  width: 0.09em;
-  min-width: 2px;
-  height: 0.82em;
-  margin-left: 0.06em;
-  vertical-align: -0.04em;
-  background: var(--answel-accent);
-}
-
-/* Bento demos. */
-.home-swatch {
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
-  transition: transform 150ms ease, box-shadow 150ms ease;
-}
-.home-swatch[aria-pressed="true"] {
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.14),
-    0 0 0 2px #090a0b,
-    0 0 0 3.5px rgb(255 255 255 / 0.7);
-}
-.home-widget-demo {
-  --demo-accent: #2563eb;
-  --demo-fg: #fff;
-}
-/* Shapes of the widget (apps/widget): bubble radius 16 with a 4 px author corner, flat 56 px launcher. */
-.home-demo-bubble {
-  max-width: 220px;
-  border-radius: 16px 16px 4px 16px;
-  padding: 9px 12px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 13.5px;
-  line-height: 1.45;
-  background: var(--demo-accent);
-  color: var(--demo-fg);
-  transition: background-color 200ms ease, color 200ms ease;
-}
-.home-demo-launcher {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--demo-accent);
-  color: var(--demo-fg);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.12),
-    0 8px 20px -6px rgb(0 0 0 / 0.3);
-  transition: background-color 200ms ease, color 200ms ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-demo-bubble,
-  .home-demo-launcher {
-    transition: none;
-  }
-}
-.home-tour {
-  position: relative;
-  padding-bottom: 4px;
-}
-.home-tour-target {
-  flex: 1;
-  border-radius: 8px;
-  padding: 7px 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--answel-text-muted);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  transition: box-shadow 250ms ease, color 250ms ease;
-}
-.home-tour-target[data-on="true"] {
-  color: var(--answel-text);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.2),
-    0 0 0 2px #090a0b,
-    0 0 0 3.5px rgb(92 225 230 / 0.7);
-}
-.home-tour-tip {
-  position: relative;
-  margin-top: 14px;
-  width: min(250px, 100%);
-  border-radius: 12px;
-  padding: 11px 12px;
-  background: #141518;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.09),
-    0 16px 32px -12px rgb(0 0 0 / 0.8);
-  margin-left: calc(var(--x) * (100% - min(250px, 100%)) / 2);
-  transition: margin-left 300ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.home-nps {
-  display: flex;
-  height: 34px;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  border-radius: 7px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--answel-text-muted);
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  transition: background-color 150ms ease, color 150ms ease;
-}
-.home-nps:hover {
-  color: var(--answel-text);
-  background: rgb(255 255 255 / 0.05);
-}
-.home-nps[aria-pressed="true"] {
-  background: var(--answel-accent);
-  color: var(--answel-accent-fg);
 }
 
 /* Outbound series: nodes joined by 1px lines, a cyan dot travelling along. */
@@ -1328,9 +861,6 @@ html:not(.dark) .home-faq details:last-child {
   .home-js .home-reveal:not([data-shown]) {
     opacity: 0;
     transform: translateY(16px);
-  }
-  .home-cursor {
-    animation: home-blink 1s steps(2, start) infinite;
   }
   .home-series-dot {
     animation: home-travel 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
